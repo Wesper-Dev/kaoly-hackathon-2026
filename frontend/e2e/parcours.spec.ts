@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test as base, type Page } from '@playwright/test'
+import { remettreAZero } from './remise-a-zero.ts'
 
 /** Chaque parcours est un visiteur distinct : l'API limite les écritures par adresse, la suite entière la dépasserait. */
 const test = base.extend({
@@ -20,7 +21,7 @@ async function cocherLesPoints(page: Page) {
 }
 
 test.beforeEach(async ({ request }) => {
-  expect((await request.post('/api/demo/reset')).ok()).toBeTruthy()
+  await remettreAZero(request)
 })
 
 test('de la dictée à la facture validée, avec un second navigateur sur le même dossier', async ({ page, browser }) => {
@@ -290,7 +291,7 @@ test('un point à vérifier non coché bloque la confirmation puis la validation
   await valider.click()
   expect((await envoi).postDataJSON().points_regles).toEqual(['QUANTITE_SUPPOSEE'])
   await expect(page.getByText(/Facture validée par/)).toBeVisible()
-  await page.request.post('/api/demo/reset')
+  await remettreAZero(page.request)
 
   await page.goto('/t?dossier=' + BON)
   await page.getByLabel('Compte rendu').fill('Compresseur remplacé, référence COMP-KAL-100.')

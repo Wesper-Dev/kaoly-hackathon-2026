@@ -112,4 +112,14 @@ valider_une_facture
 redemarrer_avec_une_base_plus_recente
 ! facture_validee || echec "avec RELAIS_DEMO=1, la démo doit repartir de zéro"
 ok "avec RELAIS_DEMO=1, la démo repart de zéro"
+
+RELAIS_RESET_JETON="${RELAIS_RESET_JETON:-jeton-jetable-$$}"
+export RELAIS_RESET_JETON
+lancer relais -e RELAIS_DEMO=1 -e RELAIS_RESET_JETON
+valider_une_facture
+refus="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/api/demo/reset")"
+[ "$refus" = 403 ] && facture_validee || echec "sans le jeton, la remise à zéro doit être refusée (reçu $refus)"
+curl -fsS -X POST -H "X-Relais-Reset: $RELAIS_RESET_JETON" "$BASE/api/demo/reset" >/dev/null
+! facture_validee || echec "avec le jeton, la démo doit repartir de zéro"
+ok "la remise à zéro exige le jeton quand RELAIS_RESET_JETON est défini"
 echo "COMPLET : l'image sert l'application."

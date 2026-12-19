@@ -66,7 +66,7 @@ the table says otherwise.
 | On a Premium contract, correcting the quantity of one included part changed another | One seal goes to 4, the other stays at 2 | **Fixed** |
 | A model answering 9 seals and 2 hours for "un joint remplacé" went through without a question | With a simulated model answer: 1 seal, no duration, and two questions | **Fixed** for this case. Not tried with a real model making that mistake |
 | The second visitor was sent to a job already approved by the first | A browser test plays two visitors in a row, without a reset | **Fixed** for visitors in turn. Two people on the same job at the same moment can still overwrite each other's report |
-| Any visitor could reset the demo and erase other people's entries | The button is gone, but `POST /api/demo/reset` still answers anyone in demo mode | **Partly fixed** |
+| Any visitor could reset the demo and erase other people's entries | The button is gone. With `RELAIS_RESET_JETON` set, as `render.yaml` does, `POST /api/demo/reset` answers 403 without the token. Replayed in the Docker image after `de4d3e5` | **Fixed** for the hosted app. Without the variable, anyone can still reset a demo |
 | "Confiance 100 %" only meant that one part matched | The screen now says "référence trouvée" | **Fixed**, read in the code |
 | README figures that did not match their label: coverage, the 95% of disagreements, "518 completed jobs" | Recomputed by `db/verifier_readme.py`, same figures as the juror | **Fixed** |
 | Claims with no script: XML schema, agent counts, juror scores, blind test | Schema claim and scores removed, agent counts marked as not reproducible. The 20 reports and a script are now included | **Partly fixed**: the original 120 model outputs are not in the repository |

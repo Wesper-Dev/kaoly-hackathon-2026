@@ -67,6 +67,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   L'adresse est le dernier élément de `X-Forwarded-For`, ajouté par le proxy de l'hébergeur.
 - **`RELAIS_DEMO`** (0 par défaut) : seule la valeur 1 autorise `POST /api/demo/reset` (sinon 403) et le remplacement de la copie
   de travail quand la base de départ est plus récente. Hors démonstration, les saisies ne sont jamais écrasées au démarrage.
+- **`RELAIS_RESET_JETON`** : s'il est défini, la remise à zéro exige l'en-tête `X-Relais-Reset` de même valeur, sinon 403. Sans
+  cette variable, elle reste ouverte en démonstration, pour les essais locaux.
 - **Qui valide ou corrige une facture** : le rôle « Comptabilité » ou un salarié en poste à la facturation, à la comptabilité, à la
   direction financière ou à la direction de l'agence de Lyon ; sinon 403. Le nom reste déclaré, pas prouvé : ce contrôle
   évite une erreur de profil, il n'arrête pas quelqu'un qui se ferait passer pour un autre.

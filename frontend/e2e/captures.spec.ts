@@ -1,4 +1,5 @@
 import { test, type Page } from '@playwright/test'
+import { remettreAZero } from './remise-a-zero.ts'
 
 const BON = 'LY25-0646'
 const DICTEE = 'Compresseur remplacé, référence COMP-KAL-100, une heure sur place, tout refonctionne. Le client veut un devis pour remplacer la vitrine.'
@@ -8,7 +9,7 @@ const TAILLES = { telephone: { width: 390, height: 844 }, ecran: { width: 1440, 
 for (const [nom, taille] of Object.entries(TAILLES)) {
   test(`captures ${nom} @captures`, async ({ page, request }) => {
     const capturer = (p: Page, ecran: string) => p.screenshot({ path: `captures/${nom}-${ecran}.png`, fullPage: true })
-    await request.post('/api/demo/reset')
+    await remettreAZero(request)
     await page.setViewportSize(taille)
     await page.goto('/')
     await page.getByRole('region', { name: 'Recherche de dossier' }).getByRole('link').first().waitFor()
@@ -40,6 +41,6 @@ for (const [nom, taille] of Object.entries(TAILLES)) {
     await capturer(page, '6-preuve')
     await page.goto('/vision')
     await capturer(page, '7-vision')
-    await request.post('/api/demo/reset')
+    await remettreAZero(request)
   })
 }

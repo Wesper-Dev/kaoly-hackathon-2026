@@ -1,3 +1,4 @@
+import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
@@ -11,9 +12,12 @@ const serveurLance = process.env.RELAIS_URL
 const ecrans = serveurLance ?? `http://${hote}:${portEcrans}`
 const api = `http://${hote}:${portApi}`
 
+/** Un dossier de traces par lancement, transmis aux processus de test : deux suites simultanées s'effaçaient les leurs. */
+process.env.RELAIS_TRACES ??= mkdtempSync(join(tmpdir(), 'relais-traces-'))
+
 export default defineConfig({
   testDir: 'e2e',
-  outputDir: serveurLance ? 'node_modules/.playwright-serveur' : 'node_modules/.playwright',
+  outputDir: process.env.RELAIS_TRACES,
   workers: 1,
   reporter: 'list',
   use: { baseURL: ecrans, locale: 'fr-FR', timezoneId: 'Europe/Paris', trace: 'retain-on-failure' },

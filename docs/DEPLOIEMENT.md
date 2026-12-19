@@ -22,7 +22,7 @@ L'application travaille sur une copie de la base de départ, dans `/travail`. Ce
 3. À côté du dépôt `kaoly-hackathon-2026`, cliquer **Connect**. S'il n'apparaît pas, autoriser Render à lire ce
    dépôt dans GitHub, puis revenir.
 4. **Blueprint Name** : `relais`. **Branch** : `main`. Laisser **Blueprint Path** vide : `render.yaml` est à la racine.
-5. Cinq variables à connaître. **Render ne demande que les deux clés** ; le reste est déjà réglé :
+5. Six variables à connaître. **Render ne demande que les deux clés** ; le reste est déjà réglé :
 
    | Variable | Valeur |
    |---|---|
@@ -31,12 +31,20 @@ L'application travaille sur une copie de la base de départ, dans `/travail`. Ce
    | `LLM_PROVIDER` | déjà réglé : `anthropic` (`openrouter` est aussi accepté) |
    | `LLM_MODEL` | déjà réglé : `claude-sonnet-5-5`, le modèle conseillé |
    | `RELAIS_SECRET` | rien à saisir : Render génère ce secret, qui signe les liens de suivi client |
+   | `RELAIS_RESET_JETON` | rien à saisir : Render génère ce jeton, exigé pour remettre la démo à zéro |
 
    Sans clé d'IA valable, l'application fonctionne en mode secours et l'affiche. Sans clé Stripe de test, le lien de
    paiement reste inactif. `RELAIS_DEMO=1` est déjà fixé dans `render.yaml` : il autorise la remise à zéro de la démo.
 
    **Service déjà créé ?** Render ignore les nouvelles variables sans valeur : ajouter `STRIPE_SECRET_KEY` à la main dans
-   l'onglet **Environment**, et vérifier que les quatre autres y figurent avec les valeurs ci-dessus.
+   l'onglet **Environment**, et vérifier que les cinq autres y figurent avec les valeurs ci-dessus.
+   **Remettre la démo à zéro**, ce qui efface les saisies de tous les visiteurs. Lire le jeton dans Render, onglet
+   **Environment**, et ne jamais l'écrire dans le dépôt :
+   ```sh
+   RELAIS_RESET_JETON='jeton lu dans Render'
+   curl -X POST -H "X-Relais-Reset: $RELAIS_RESET_JETON" https://ADRESSE/api/demo/reset
+   ```
+   Sans cette variable sur le service, n'importe qui peut remettre la démo à zéro.
 6. Cliquer **Deploy Blueprint**. Ouvrir le service `relais`, onglet **Logs**, et attendre qu'il passe à **Live**.
 7. Copier l'adresse `https://….onrender.com` affichée en haut du service.
 8. Contrôler :

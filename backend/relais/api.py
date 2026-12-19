@@ -4,6 +4,8 @@ Aucune authentification : le règlement du hackathon interdit tout mur de connex
 qu'une copie de travail ; elles sont signées, bornées et limitées en nombre par adresse.
 """
 
+import hmac
+import os
 import sqlite3
 import time
 from collections import deque
@@ -11,7 +13,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field, StringConstraints, model_validator
@@ -233,9 +235,12 @@ def exporter_preuve(agence: Agence, mois: Mois):
 
 
 @app.post("/api/demo/reset")
-def restaurer_demo():
+def restaurer_demo(x_relais_reset: Annotated[str, Header()] = ""):
     if not memoire.en_demonstration():
         raise HTTPException(403, "Remise à zéro réservée à la démonstration")
+    jeton = os.environ.get("RELAIS_RESET_JETON")
+    if jeton and not hmac.compare_digest(x_relais_reset.encode(), jeton.encode()):
+        raise HTTPException(403, "Remise à zéro protégée : en-tête X-Relais-Reset absent ou incorrect")
     memoire.restaurer()
     return {"etat": "ok"}
 

@@ -288,7 +288,7 @@ Hosting steps, in French: [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 - **The live demo has no accounts, on purpose.** The event rules forbid any login wall, so anyone can write. Entries are
   signed with a role picked on screen, not a verified identity. The server refuses an approval or a correction from anyone
   outside accounting, but it trusts the name it is given. Writes are capped at 60 a minute per address.
-  `POST /api/demo/reset` restores the original data. In production, identity would come from the company's own session.
+  `POST /api/demo/reset` restores the original data, and needs a token when `RELAIS_RESET_JETON` is set, as in `render.yaml`. In production, identity would come from the company's own session.
 - **Data leaves for the AI provider** when a key is set. Each dictation sends the dictated text, the name and city of that job's
   customer, the type, brand and model of the machine, the list of part families, and up to 40 part names and references from
   the catalogue. If the machine's brand is unknown, the list of brands in the catalogue goes too. Relais adds no staff or

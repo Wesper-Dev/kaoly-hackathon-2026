@@ -24,6 +24,7 @@ DICTEE = "J'ai remplacé le compresseur COMP-KAL-100, une heure, ça marche. Le 
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("RELAIS_DB", str(tmp_path / "travail.sqlite"))
     monkeypatch.setenv("RELAIS_DEMO", "1")
+    monkeypatch.delenv("RELAIS_RESET_JETON", raising=False)
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     with TestClient(api.app) as client:
         yield client
@@ -272,6 +273,20 @@ def test_reset_reserve_a_la_demonstration(client, monkeypatch, valeur):
     confirmer(client)
     assert client.post("/api/demo/reset").status_code == 403
     assert client.get(f"/api/dossiers/{BON}").json()["ticket"]
+
+
+@pytest.mark.parametrize("demo, entetes, code", [
+    ("1", {}, 403), ("1", {"X-Relais-Reset": ""}, 403), ("1", {"X-Relais-Reset": "jeton-fau"}, 403), ("1", {"X-Relais-Reset": "é".encode()}, 403),
+    ("1", {"X-Relais-Reset": "jeton-secret"}, 200), ("0", {"X-Relais-Reset": "jeton-secret"}, 403),
+])
+def test_reset_protege_par_un_jeton(client, monkeypatch, demo, entetes, code):
+    monkeypatch.setenv("RELAIS_DEMO", demo)
+    monkeypatch.setenv("RELAIS_RESET_JETON", "jeton-secret")
+    confirmer(client)
+    reponse = client.post("/api/demo/reset", headers=entetes)
+    assert reponse.status_code == code
+    assert "jeton-secret" not in reponse.text
+    assert bool(client.get(f"/api/dossiers/{BON}").json()["ticket"]) == (code == 403)
 
 
 @pytest.mark.parametrize("demo, gardee", [("0", True), ("1", False)])
