@@ -65,15 +65,25 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   lettres, 11 références attendues. Premier essai 7 sur 11, aucune fausse ; après correction, 11 sur 11 sur dix dictées
   nouvelles, 2,7 s en moyenne. Mode secours sur ces dernières : 10 sur 11. Petit échantillon, écrit par l'équipe et tapé, sans
   passer par le micro. OpenRouter reste testé avec des réponses HTTP simulées.
-- **Fournisseur injoignable** : connexion abandonnée après 3 s, appel après 12 s au total, puis mode secours.
+- **Vingt autres dictées, écrites par une autre session** (`claude-sonnet-5-5`, modèle conseillé) : 16 bons sur 20 sans écart, aucune
+  pièce posée fausse ou manquée ; les quatre autres finissent en question à confirmer. Mode secours : 10 sur 20. Ces phrases
+  ont servi à corriger les règles : ce n'est plus une mesure à l'aveugle.
+- **Fournisseur injoignable** : trois essais de connexion de 2 s, appel abandonné après 12 s au total, puis mode secours
+  (6,0 s mesurées sur une adresse muette). Une requête déjà partie n'est jamais renvoyée.
+- **Glossaire du dossier** envoyé au modèle pour rattraper les mots déformés : nom et ville du client, marque et modèle de la
+  machine, 40 références compatibles au plus, sans prix ni nom de personne. « Site » est la ville : la base n'a pas d'autre nom
+  de site. Un numéro que la dictée ne contient pas est ignoré, même si le modèle le propose. Machine non identifiée
+  (5 978 bons lyonnais sur 12 989) : les sept marques et les 40 pièces les plus posées. Essai réel sur treize dictées déformées,
+  écrites par l'équipe : 12 sur 13, la dernière en question. Le secours (10 sur 13) ne rapproche que la marque et « cent », pas
+  les noms de pièces.
 - **Marques reconnues à l'oral** : liste des sept marques dans `ia.py` ; un test échoue si le catalogue en gagne une.
 - **Correction rattachée à la référence exacte** : deux joints de même libellé ne se corrigent plus ensemble.
 - **Points à confirmer** : ticket et facture refusés (409) tant qu'il en reste dans `a_confirmer`. L'écran retire ceux que
   le technicien coche ; le serveur ne vérifie pas comment ils ont été réglés.
 - **Points à vérifier** : la validation attend les codes réglés (`points_regles`), sinon 409. Le serveur contrôle qu'ils sont
   tous déclarés, pas qu'ils ont vraiment été vérifiés ; ils sont notés dans la ligne de temps.
-- **Le texte prime sur l'IA** : négation, futur, commande ou quantité impossible lus par les règles sortent la pièce de
-  `pieces`, même si le modèle la dit posée. Une tournure que les règles ne connaissent pas leur échappe encore.
+- **Le texte prime sur l'IA** : négation, futur, doute, commande ferme ou quantité impossible dits en toutes lettres sortent la
+  pièce de `pieces`, même si le modèle la dit posée. Une tournure que les règles ne connaissent pas ne dément plus le modèle.
 - **Bon annulé** : un ticket est gardé, mais le dossier reste clos, sans facture. **Client absent déjà facturé** : ni
   correction ni nouvelle validation.
 - **Suivi client, facture structurée, paiement** : ajoutés après la spec, à la demande de la session pilote.

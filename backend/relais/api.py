@@ -143,7 +143,8 @@ def comprendre_dictee(corps: Dictee) -> ia.Ticket:
         dossier = charger_dossier(conn, corps.intervention_id)
         catalogue = memoire.lire_catalogue(conn)
         frequentes = memoire.references_frequentes(conn, dossier["machine"])
-    ticket = ia.comprendre(corps.texte, dossier["machine"], catalogue, ia.references_citees(dossier), frequentes)
+    ticket = ia.comprendre(corps.texte, dossier["machine"], catalogue, ia.references_citees(dossier), frequentes,
+                           dossier["client"])
     with memoire.ecriture() as conn:
         memoire.noter_dictee(conn, corps.intervention_id, ticket.mode, ticket.motif_secours)
     return ticket

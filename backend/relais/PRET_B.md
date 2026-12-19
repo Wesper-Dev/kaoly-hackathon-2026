@@ -457,6 +457,8 @@ Réponse 200 :
 
 ## POST /api/dictee
 
+Avec IA : `LLM_PROVIDER=anthropic`, `LLM_MODEL=claude-sonnet-5-5` (modèle conseillé) et `LLM_API_KEY`. Sans ces trois variables : mode secours.
+
 Corps : `{"texte":"J'ai remplacé le compresseur, une heure, ça marche. Le client veut un devis pour une vitrine neuve.","intervention_id":"LY25-0646"}`
 
 Réponse 200 :

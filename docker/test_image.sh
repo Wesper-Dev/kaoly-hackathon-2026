@@ -7,8 +7,10 @@ cd "$(dirname "$0")/.."
 MODE="${1:-souple}"
 TMP="$(mktemp -d)"
 CONTENEURS=()
+VOLUME=""
 nettoyer() {
   for c in "${CONTENEURS[@]:-}"; do [ -z "$c" ] || docker rm -f "$c" >/dev/null 2>&1 || true; done
+  [ -z "$VOLUME" ] || docker volume rm "$VOLUME" >/dev/null 2>&1 || true
   rm -rf "$TMP"
 }
 trap nettoyer EXIT
@@ -16,10 +18,16 @@ trap nettoyer EXIT
 echec() { echo "ÉCHEC : $*" >&2; exit 1; }
 ok() { echo "ok : $*"; }
 
-# lancer <image> : démarre sur un PORT imposé (comme Render) et place l'adresse dans BASE
+# lancer <image> [options docker] : démarre sur un PORT imposé (comme Render) et place l'adresse dans BASE
 lancer() {
-  CID="$(docker run -d -e PORT=10000 -p 127.0.0.1::10000 "$1")"
+  local image="$1"; shift
+  CID="$(docker run -d -e PORT=10000 -p 127.0.0.1::10000 "$@" "$image")"
   CONTENEURS+=("$CID")
+  attendre
+}
+
+# attendre : l'adresse change à chaque démarrage, car Docker choisit le port libre
+attendre() {
   BASE="http://$(docker port "$CID" 10000/tcp | head -1)"
   for _ in $(seq 1 40); do
     curl -fs "$BASE/api/sante" >"$TMP/sante.json" 2>/dev/null && return 0
@@ -28,6 +36,26 @@ lancer() {
   done
   docker logs "$CID" >&2
   echec "/api/sante ne répond pas"
+}
+
+envoyer() { curl -fsS -H 'Content-Type: application/json' -d "$2" "$BASE/api/$1"; }
+
+valider_une_facture() {
+  local ticket
+  ticket="$(envoyer dictee '{"intervention_id":"LY25-0646","texte":"Un compresseur hermétique remplacé, référence COMP-KAL-100, une heure sur place, ça marche."}')"
+  envoyer dossiers/LY25-0646/ticket "{\"ticket\":$ticket,\"auteur\":\"Technicien\"}" >/dev/null
+  envoyer dossiers/LY25-0646/facture/valider '{"auteur":"Comptabilité"}' >/dev/null
+  facture_validee || echec "la facture n'a pas été validée"
+}
+
+facture_validee() { curl -fs "$BASE/api/dossiers/LY25-0646" | grep -q '"validee_par":"Comptabilité"'; }
+
+# Comme après un redéploiement : la base de départ de l'image est plus récente que la copie de travail.
+redemarrer_avec_une_base_plus_recente() {
+  sleep 1
+  docker exec -u root "$CID" touch /app/db/relais.sqlite
+  docker restart "$CID" >/dev/null
+  attendre
 }
 
 echo "== contexte incomplet (ni backend, ni base, ni frontend) =="
@@ -64,4 +92,21 @@ ok "copie de travail de la base"
 curl -fs "$BASE/d/LY25-0646" | grep -qi "<!doctype html" || echec "lien direct /d/:id cassé"
 curl -fs "$BASE/api/dossiers/LY25-0646" | grep -q "LY25-0646" || echec "dossier LY25-0646 introuvable"
 ok "lien direct et dossier LY25-0646"
+
+echo "== redémarrages =="
+VOLUME="$(docker volume create)"
+lancer relais -v "$VOLUME:/travail"
+valider_une_facture
+redemarrer_avec_une_base_plus_recente
+facture_validee || echec "sans RELAIS_DEMO, la facture validée est perdue au redémarrage"
+docker rm -f "$CID" >/dev/null
+lancer relais -v "$VOLUME:/travail"
+facture_validee || echec "sans RELAIS_DEMO, la facture validée est perdue dans un nouveau conteneur"
+ok "sans RELAIS_DEMO, les saisies survivent au redémarrage et au remplacement du conteneur"
+
+lancer relais -e RELAIS_DEMO=1
+valider_une_facture
+redemarrer_avec_une_base_plus_recente
+! facture_validee || echec "avec RELAIS_DEMO=1, la démo doit repartir de zéro"
+ok "avec RELAIS_DEMO=1, la démo repart de zéro"
 echo "COMPLET : l'image sert l'application."

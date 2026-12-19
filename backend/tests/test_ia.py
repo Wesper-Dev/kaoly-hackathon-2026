@@ -197,6 +197,10 @@ def test_fluide_au_kilo():
     ("resté 2 heures", 2), ("1h30 sur place", 1.5), ("une heure et demie", 1.5), ("deux heures trente", 2.5),
     ("quarante-cinq minutes", 0.75), ("une demi-heure", 0.5), ("trois quarts d'heure", 0.75), ("1,5 heure", 1.5),
     ("une heure et quart", 1.25), ("deux heures de travail, trente minutes de trajet", 2),
+    ("une heure dix", 1.17), ("deux heures cinq", 2.08), ("une petite heure", 1), ("une bonne demi-heure", 0.5),
+    ("bonne température après quarante minutes", None), ("ok au bout de vingt minutes", None), ("repart après environ dix minutes", None),
+    ("se coupe toutes les dix minutes", None), ("vingt minutes après ça gelait", None), ("une heure dix de route", None),
+    ("après dix minutes ça refroidit, une heure sur place", 1),
     ("arrivé à 14h30, une heure sur place", 1), ("en panne depuis deux heures", None), ("rien", None),
 ])
 def test_duree(texte, heures):
@@ -281,6 +285,50 @@ def test_non_posee_a_prendre_au_depot_est_a_commander():
     assert refs(ticket.pieces_a_commander) == ["JOINT-UNI-100"]
 
 
+@pytest.mark.parametrize("texte", [
+    "le compresseur COMP-POL-100 je le change pas", "COMP-POL-100, j'ai pas changé", "COMP-POL-100 pas remplacé",
+    "le COMP-POL-100 on y touche pas", "le COMP-POL-100 j'y ai pas touché", "COMP-POL-100 : on remplace rien", "je pose pas le COMP-POL-100",
+    "le client veut pas qu'on change le COMP-POL-100", "j'ai pas remis de COMP-POL-100", "j'ai failli monter un COMP-POL-100, posé nulle part",
+    "le COMP-POL-100 je le mets pas aujourd'hui", "j'ai jamais posé le COMP-POL-100", "le COMP-POL-100, on le change plus",
+])
+def test_negation_orale_sans_ne(texte):
+    ticket = comprendre(texte)
+    assert ticket.pieces == []
+    assert any("COMP-POL-100" in question for question in ticket.a_confirmer)
+
+
+def test_plus_qui_ajoute_n_est_pas_une_negation():
+    assert refs(comprendre("compresseur COMP-POL-100 changé plus vingt minutes de route").pieces) == ["COMP-POL-100"]
+
+
+@pytest.mark.parametrize("texte, kilos", [
+    ("rechargé un kilo et demi de fluide", 1.5), ("j'ai rajouté deux kilos de gaz", 2), ("j'ai remis 800 grammes de fluide", 0.8),
+    ("remis un demi-kilo de fluide", 0.5), ("rechargé en fluide, deux kilos et quart", 2.25), ("ajouté un kilo deux cents de gaz", 1.2),
+    ("manque de gaz, rechargé 1,5 kg de fluide", 1.5), ("fuite de fluide réparée, j'ai rechargé trois kilos de fluide", 3),
+])
+def test_fluide_recharge_est_une_piece_posee(texte, kilos):
+    ticket = comprendre(texte)
+    assert [(p.reference, p.quantite) for p in ticket.pieces] == [("FLUID-UNI-100", kilos)]
+    assert ticket.pieces_a_commander == []
+    assert not any("uantité" in question or "posée" in question for question in ticket.a_confirmer)
+
+
+def test_fluide_sans_poids_a_confirmer():
+    assert any("Quantité non dite" in q for q in comprendre("j'ai remis du fluide").a_confirmer)
+
+
+@pytest.mark.parametrize("texte", ["manque de gaz", "la machine manque de fluide, rien touché", "j'ai pas rechargé le fluide"])
+def test_manque_de_gaz_n_est_ni_pose_ni_commande(texte):
+    ticket = comprendre(texte)
+    assert ticket.pieces == ticket.pieces_a_commander == []
+
+
+@pytest.mark.parametrize("texte, quantite", [
+    ("le joint était mort, j'en ai monté deux neufs", 2), ("deux joints morts, j'en ai changé un", 1), ("le joint a été changé", 1)])
+def test_nombre_vraiment_pose(texte, quantite):
+    assert [p.quantite for p in comprendre(texte).pieces] == [quantite]
+
+
 def test_demande_de_devis():
     ticket = comprendre("Compresseur COMP-KAL-100 remplacé. Le client veut un devis pour remplacer la vitrine et son compresseur.")
     assert ticket.demande_devis.objet == "Remplacer la vitrine et son compresseur"
@@ -306,7 +354,7 @@ def test_sans_cle_le_mode_secours_est_dit():
 LECTURE = {
     "pieces": [{"extrait": "compresseur remplacé", "famille": "COMP", "reference_dite": None, "marque_dite": "Kalda 107",
                 "quantite": 1, "etat": "posee"}],
-    "duree_heures": 2.0, "resolu": True, "devis_objet": None,
+    "duree_minutes": 120, "resolu": True, "devis_objet": None,
 }
 
 
@@ -333,7 +381,7 @@ def test_fournisseur(monkeypatch, fournisseur, hote):
         return httpx.Response(200, json=reponse(fournisseur, json.dumps(LECTURE)))
 
     brancher(monkeypatch, fournisseur, traiter)
-    ticket = comprendre("compresseur remplacé, deux heures, ça marche")
+    ticket = comprendre("compresseur remplacé, un Kalda 107, deux heures, ça marche")
     assert (ticket.mode, ticket.motif_secours) == ("ia", None)
     assert refs(ticket.pieces) == ["COMP-KAL-107"]
     assert recues[0].url.host == hote
@@ -373,7 +421,7 @@ def test_le_texte_prime_sur_le_modele(monkeypatch, texte, piece):
 def test_tournure_inconnue_des_regles_laissee_au_modele(monkeypatch):
     lecture = {**LECTURE, "pieces": [{**LECTURE["pieces"][0], "extrait": "le compresseur est neuf"}]}
     brancher(monkeypatch, "openrouter", lambda r: httpx.Response(200, json=reponse("openrouter", json.dumps(lecture))))
-    assert refs(comprendre("le compresseur est neuf, ça tourne").pieces) == ["COMP-KAL-107"]
+    assert refs(comprendre("le compresseur est neuf, un Kalda 107, ça tourne").pieces) == ["COMP-KAL-107"]
 
 
 @pytest.mark.parametrize("piece, attendue", [
@@ -386,12 +434,13 @@ def test_tournure_inconnue_des_regles_laissee_au_modele(monkeypatch):
 def test_nombre_en_lettres_rendu_par_le_modele(monkeypatch, piece, attendue):
     lecture = {**LECTURE, "pieces": [{**LECTURE["pieces"][0], "extrait": "le compresseur", **piece}]}
     brancher(monkeypatch, "anthropic", lambda r: httpx.Response(200, json=reponse("anthropic", json.dumps(lecture))))
-    lue = comprendre("j'ai changé le compresseur, un polarys cent, ça marche").pieces[0]
+    numero = "cent sept" if attendue.endswith("107") else "cent"
+    lue = comprendre(f"j'ai changé le compresseur, un polarys {numero}, ça marche").pieces[0]
     assert (lue.reference, lue.confiance) == (attendue, 1)
 
 
 def test_numero_oublie_par_le_modele_relu_dans_le_texte(monkeypatch):
-    lecture = {**LECTURE, "duree_heures": 0.6667, "pieces": [{**LECTURE["pieces"][0], "extrait": "le compresseur a grillé", "marque_dite": None}]}
+    lecture = {**LECTURE, "duree_minutes": 40, "pieces": [{**LECTURE["pieces"][0], "extrait": "le compresseur a grillé", "marque_dite": None}]}
     brancher(monkeypatch, "anthropic", lambda r: httpx.Response(200, json=reponse("anthropic", json.dumps(lecture))))
     ticket = comprendre("le compresseur a grillé, remplacé par un cent sept, ça marche")
     assert refs(ticket.pieces) == ["COMP-KAL-107"]
@@ -411,9 +460,9 @@ def test_numero_dicte_prime_sur_la_reference_du_dossier():
 def test_choix_de_la_marque_de_la_machine_en_tete(monkeypatch):
     lecture = {**LECTURE, "pieces": [{**LECTURE["pieces"][0], "extrait": "le compresseur", "marque_dite": "numéro cent"}]}
     brancher(monkeypatch, "anthropic", lambda r: httpx.Response(200, json=reponse("anthropic", json.dumps(lecture))))
-    piece = comprendre("j'ai changé le compresseur", {"marque": None}).pieces[0]
+    piece = comprendre("j'ai changé le compresseur, numéro cent", {"marque": None}).pieces[0]
     assert [c.reference for c in piece.choix] == ["COMP-KAL-100", "COMP-POL-100"]
-    polarys = comprendre("j'ai changé le compresseur", {"type": "vitrine", "marque": "Polarys"}).pieces[0]
+    polarys = comprendre("j'ai changé le compresseur, numéro cent", {"type": "vitrine", "marque": "Polarys"}).pieces[0]
     assert polarys.reference == "COMP-POL-100"
 
 
@@ -433,12 +482,181 @@ def test_delais_du_fournisseur(monkeypatch):
         return httpx.Response(200, json=reponse("anthropic", json.dumps(LECTURE)))
 
     brancher(monkeypatch, "anthropic", lent)
-    assert (ia.DELAI_CONNEXION_S, ia.DELAI_TOTAL_S) == (3, 12)
+    assert (ia.DELAI_CONNEXION_S, ia.DELAI_TOTAL_S) == (2, 12)
     monkeypatch.setattr(ia, "DELAI_TOTAL_S", 0.1)
     depart = time.monotonic()
     assert comprendre("rien").motif_secours == "IA injoignable"
     assert time.monotonic() - depart < 0.4
-    assert delais[0]["connect"] == 3
+    assert delais[0]["connect"] == 2
+
+
+CLIENT = {"id": "C-1", "nom": "Boulangerie des Tests", "ville": "Lyon 3e"}
+
+
+def glossaire_envoye(monkeypatch, machine, catalogue=CATALOGUE, frequentes=()):
+    recues = []
+
+    def traiter(requete):
+        recues.append(json.loads(json.loads(requete.content)["messages"][0]["content"]))
+        return httpx.Response(200, json=reponse("anthropic", json.dumps({**LECTURE, "pieces": []})))
+
+    brancher(monkeypatch, "anthropic", traiter)
+    ia.comprendre("rien", machine, catalogue, frequentes=frequentes, client=CLIENT)
+    return recues[0]["glossaire"]
+
+
+def test_glossaire_borne_au_dossier(monkeypatch):
+    machine = {"id": "EQ-1", "type": "vitrine", "marque": "Kalda", "modele": "KAL-VR100", "source": "parc.csv, ligne 3"}
+    glossaire = glossaire_envoye(monkeypatch, machine)
+    pieces = glossaire.pop("pieces")
+    assert glossaire == {"client": "Boulangerie des Tests", "site": "Lyon 3e", "marque": "Kalda", "modele": "KAL-VR100"}
+    assert set(pieces) == {"COMP-KAL-100", "COMP-KAL-107", "REGUL-KAL-100", "JOINT-UNI-100", "FLUID-UNI-100"}
+
+
+def test_glossaire_sans_marque_connue(monkeypatch):
+    glossaire = glossaire_envoye(monkeypatch, {"type": "la vitrine du sous-sol", "marque": None}, frequentes=["COMP-POL-100"])
+    assert glossaire["marque"] == ["Kalda", "Polarys"]
+    assert next(iter(glossaire["pieces"])) == "COMP-POL-100"
+
+
+@pytest.mark.parametrize("texte, reference", [
+    ("j'ai changé le compresseur, le calda sans", "COMP-KAL-100"), ("compresseur remplacé, un polaris cent", "COMP-POL-100")])
+def test_marque_deformee_sans_machine_identifiee(texte, reference):
+    assert refs(comprendre(texte, {"type": "la vitrine du sous-sol", "marque": None}).pieces) == [reference]
+
+
+def test_glossaire_de_40_pieces_au_plus_la_marque_et_les_plus_posees_d_abord(monkeypatch):
+    sans_marque = [{"reference": f"JOINT-UNI-{n}", "libelle": "Joint", "famille": "JOINT", "marque": None} for n in range(200, 260)]
+    glossaire = glossaire_envoye(monkeypatch, KALDA, CATALOGUE + sans_marque, ["JOINT-UNI-259"])
+    assert len(glossaire["pieces"]) == 40
+    assert list(glossaire["pieces"])[:4] == ["COMP-KAL-100", "COMP-KAL-107", "REGUL-KAL-100", "JOINT-UNI-259"]
+
+
+@pytest.mark.parametrize("marque, texte, reference", [
+    ("Kalda", "compresseur changé, un calda cent sept", "COMP-KAL-107"),
+    ("Kalda", "j'ai changé le compresseur, le kalda sans", "COMP-KAL-100"),
+    ("Kalda", "j'ai changé le compresseur, un calda sans sept, ça repart", "COMP-KAL-107"),
+    ("Frigonord", "compresseur remplacé par un frigo vert cent sept", "COMP-FRI-107"),
+    ("Frigonord", "compresseur remplacé par un frigo nord sans", "COMP-FRI-100"),
+    ("Polarys", "compresseur remplacé, un polaris sans", "COMP-POL-100"),
+])
+def test_marque_deformee_par_la_dictee(marque, texte, reference):
+    catalogue = CATALOGUE + [{"reference": f"COMP-{code}-{n}", "libelle": f"Compresseur {nom} {n}", "famille": "COMP", "marque": nom}
+                             for code, nom, n in (("FRI", "Frigonord", 100), ("FRI", "Frigonord", 107), ("POL", "Polarys", 107))]
+    assert refs(ia.comprendre(texte, {"type": "vitrine", "marque": marque}, catalogue).pieces) == [reference]
+
+
+@pytest.mark.parametrize("texte", [
+    "compresseur kalda remplacé sans problème", "j'ai changé le compresseur du frigo vert", "compresseur remplacé sur la kalda sans deux vis"])
+def test_mots_ordinaires_pas_pris_pour_un_numero(texte):
+    assert refs(comprendre(texte).pieces) == [None]
+
+
+@pytest.mark.parametrize("dite", [{"reference_dite": "COMP-KAL-107"}, {"marque_dite": "Kalda 107"}])
+def test_reference_du_glossaire_jamais_dite_est_ignoree(monkeypatch, dite):
+    ticket = lire_avec_modele(monkeypatch, "compresseur remplacé", pieces=[
+        {**piece_lue("compresseur remplacé", "posee"), "marque_dite": None, **dite}])
+    assert refs(ticket.pieces) == [None]
+    assert any("Référence à choisir" in question for question in ticket.a_confirmer)
+
+
+@pytest.mark.parametrize("texte, extrait", [
+    ("manque de gaz, j'ai refait le plein", "j'ai refait le plein"), ("manque de gaz, complété de deux kilos", "complété de deux kilos"),
+    ("manque de gaz, refait la charge, deux kilos", "manque de gaz"), ("il faut dire que le gaz manquait, remise à niveau", "le gaz manquait"),
+])
+def test_verbe_inconnu_des_regles_n_annule_pas_la_pose_du_modele(monkeypatch, texte, extrait):
+    ticket = lire_avec_modele(monkeypatch, texte, pieces=[piece_lue(extrait, "posee", 2, famille="FLUID", marque_dite=None)])
+    assert refs(ticket.pieces) == ["FLUID-UNI-100"]
+
+
+@pytest.mark.parametrize("texte", [
+    "pas rechargé le gaz", "le gaz sera rechargé lundi", "pas complété le gaz", "j'ai pas fait l'appoint de gaz", "gaz à recharger"])
+def test_fluide_nie_ou_futur_annule_la_pose_du_modele(monkeypatch, texte):
+    ticket = lire_avec_modele(monkeypatch, texte, pieces=[piece_lue(texte, "posee", 2, famille="FLUID", marque_dite=None)])
+    assert ticket.pieces == []
+    assert comprendre(texte).pieces == []
+
+
+@pytest.mark.parametrize("texte", ["fait l'appoint de gaz, 2 kg", "complété en fluide, 2 kg", "recharge de gaz 2 kg", "recharge fluide frigorigène 2 kg"])
+def test_appoint_et_recharge_valent_pose(texte):
+    assert [(p.reference, p.quantite) for p in comprendre(texte).pieces] == [("FLUID-UNI-100", 2)]
+
+
+def test_recharge_hs_n_est_pas_une_pose():
+    assert comprendre("recharge fluide frigorigène HS").pieces == []
+    assert refs(comprendre("recharge fluide frigorigène usée, pas en stock, à commander").pieces_a_commander) == ["FLUID-UNI-100"]
+
+
+def test_failli_changer_n_efface_pas_la_commande():
+    ticket = comprendre("Compresseur HS. J'ai failli le changer mais c'était pas le bon. Il faut un Polarys cent.", {"marque": "Polarys"})
+    assert ticket.pieces == []
+    assert refs(ticket.pieces_a_commander) == ["COMP-POL-100"]
+
+
+def lire_avec_modele(monkeypatch, texte, **lecture):
+    contenu = json.dumps({**LECTURE, "pieces": [], **lecture})
+    brancher(monkeypatch, "anthropic", lambda r: httpx.Response(200, json=reponse("anthropic", contenu)))
+    return comprendre(texte)
+
+
+@pytest.mark.parametrize("texte, minutes, heures, question", [
+    ("une heure dix sur place", 70, 1.17, None), ("température bonne après quarante minutes", 40, None, "Durée sur place non dite"),
+    ("une heure dix sur place", 110, 1.83, "Durée à confirmer : 1.83 h"), ("une heure le matin, deux heures le soir", 180, 3, "Durée à confirmer : 3 h"),
+    ("arrivé à neuf heures, reparti à onze", 120, 2, "Durée à confirmer : 2 h"), ("toute la matinée", 240, 4, None),
+])
+def test_duree_du_modele_confrontee_au_texte(monkeypatch, texte, minutes, heures, question):
+    ticket = lire_avec_modele(monkeypatch, texte, duree_minutes=minutes)
+    assert ticket.duree_heures == heures
+    assert [q for q in ticket.a_confirmer if q.startswith("Durée")] == ([question] if question else [])
+
+
+def piece_lue(extrait, etat, quantite=1, **reste):
+    return {"extrait": extrait, "famille": "COMP", "reference_dite": None, "marque_dite": "Kalda 100", "quantite": quantite, "etat": etat, **reste}
+
+
+@pytest.mark.parametrize("marque", ["Kalda 100", None])
+def test_piece_citee_deux_fois_commandee_une_fois(monkeypatch, marque):
+    texte = "le compresseur est mort, faut commander le compresseur"
+    ticket = lire_avec_modele(monkeypatch, texte, pieces=[
+        piece_lue("le compresseur est mort", "a_commander", marque_dite=marque),
+        piece_lue("faut commander le compresseur", "a_commander", marque_dite=marque)])
+    assert len(ticket.pieces_a_commander) == 1
+    assert len(ticket.a_confirmer) == len(set(ticket.a_confirmer))
+
+
+def test_piece_posee_citee_deux_fois_jamais_facturee_deux_fois(monkeypatch):
+    ticket = lire_avec_modele(monkeypatch, "compresseur changé, c'est le compresseur du bas, remplacé", pieces=[
+        piece_lue("compresseur changé", "posee"), piece_lue("c'est le compresseur du bas", "posee")])
+    assert [p.quantite for p in ticket.pieces] == [1]
+    assert any("citée plusieurs fois" in question for question in ticket.a_confirmer)
+
+
+def test_fluide_lu_par_le_modele(monkeypatch):
+    ticket = lire_avec_modele(monkeypatch, "manque de gaz, j'ai rechargé un kilo et demi de fluide", pieces=[
+        piece_lue("rechargé un kilo et demi de fluide", "posee", 1.5, famille="FLUID", marque_dite=None)])
+    assert [(p.reference, p.quantite) for p in ticket.pieces] == [("FLUID-UNI-100", 1.5)]
+
+
+def test_negation_orale_prime_sur_le_modele(monkeypatch):
+    ticket = lire_avec_modele(monkeypatch, "compresseur mort, je le change pas", pieces=[piece_lue("compresseur mort", "posee")])
+    assert ticket.pieces == []
+
+
+@pytest.mark.parametrize("erreur, echecs, essais, mode", [
+    (httpx.ConnectTimeout, 2, 3, "ia"), (httpx.ConnectError, 1, 2, "ia"), (httpx.ConnectTimeout, 9, 3, "secours"),
+    (httpx.ReadTimeout, 9, 1, "secours"), (httpx.RemoteProtocolError, 9, 1, "secours"),
+])
+def test_seule_la_connexion_est_reessayee(monkeypatch, erreur, echecs, essais, mode):
+    recues = []
+
+    def traiter(requete):
+        recues.append(requete)
+        if len(recues) <= echecs:
+            raise erreur("réseau", request=requete)
+        return httpx.Response(200, json=reponse("anthropic", json.dumps(LECTURE)))
+
+    brancher(monkeypatch, "anthropic", traiter)
+    assert (comprendre("compresseur remplacé").mode, len(recues)) == (mode, essais)
 
 
 def expirer(requete):
