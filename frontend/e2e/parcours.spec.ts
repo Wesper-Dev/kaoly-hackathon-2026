@@ -38,7 +38,7 @@ test('de la dictée à la facture validée, avec un second navigateur sur le mê
 
   await page.goto('/d/' + BON)
   await jeSuis(page, 'Service devis')
-  const nom = await page.getByLabel('Nom affiché').inputValue()
+  const nom = await page.getByLabel('Nom affiché').innerText()
   expect(nom).not.toBe('')
   await page.getByRole('button', { name: 'Je prends' }).click()
   await expect(conseiller.getByText(new RegExp('Pris par ' + nom + '.*\\d{2}:\\d{2}'))).toBeVisible({ timeout: 3000 })
@@ -111,8 +111,28 @@ test('une référence incertaine se choisit parmi les candidats ou dans le catal
   await posees.getByRole('searchbox').fill('COMP-KAL-100')
   await posees.getByRole('button', { name: /COMP-KAL-100/ }).last().click()
   await expect(posees.getByText('COMP-KAL-100')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Confirmer' })).toBeEnabled()
+
+  await page.getByRole('button', { name: 'Ajouter une pièce' }).last().click()
+  await page.getByRole('searchbox').fill('CONTA-UNI-100')
+  await page.getByRole('button', { name: /CONTA-UNI-100/ }).click()
+  await expect(page.getByRole('list', { name: 'Pièces à commander' }).getByText('CONTA-UNI-100')).toBeVisible()
+  await page.getByRole('button', { name: 'Confirmer' }).click()
+  await expect(page.getByRole('heading', { name: 'La suite de ton dossier' })).toBeVisible()
 })
+
+for (const bon of ['PLAN-2026-0010', 'INT-IDF-2026-18297']) {
+  test(`${bon} : de la dictée à la facture validée`, async ({ page }) => {
+    await page.goto('/t?dossier=' + bon)
+    await page.getByLabel('Compte rendu').fill('Contacteur remplacé, référence CONTA-UNI-100, deux heures sur place, panne résolue.')
+    await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
+    await page.getByRole('button', { name: 'Confirmer' }).click()
+    await page.getByRole('link', { name: 'Voir le dossier' }).click()
+    await page.getByRole('button', { name: 'Valider la facture' }).click()
+    await expect(page.getByText(/Facture validée par/)).toBeVisible()
+    await page.goto('/t?dossier=' + bon)
+    await expect(page.getByRole('alert')).toContainText('déjà validée')
+  })
+}
 
 test('la preuve sépare couverture, justesse et oublis, et montre un faux positif écarté', async ({ page }) => {
   await page.goto('/preuve')

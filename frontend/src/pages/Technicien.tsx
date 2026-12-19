@@ -37,6 +37,9 @@ function CompteRendu({ id }: { id: string }) {
   if (erreur) return <Alerte>{erreur.statut === 404 ? `Dossier ${id} introuvable.` : erreur.message} <Link className="lien" to="/t">Choisir un autre dossier</Link></Alerte>
   if (!dossier) return <Chargement quoi="du dossier" />
   if (confirme) return <Suite dossier={confirme} />
+  if (dossier.facture_preparee?.validee_par) {
+    return <Alerte>La facture de {dossier.client.nom} est déjà validée par {dossier.facture_preparee.validee_par} : ce compte rendu ne peut plus changer. <Link className="lien" to="/t">Choisir un autre dossier</Link></Alerte>
+  }
   return (
     <>
       <div className="mb-6 flex items-start justify-between gap-4">

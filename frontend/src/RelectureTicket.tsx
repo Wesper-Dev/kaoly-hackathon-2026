@@ -58,8 +58,8 @@ function Pieces({ titre, vide, liste, ticket, modifier }: PropsPieces) {
   const autre: ListePieces = liste === 'pieces' ? 'pieces_a_commander' : 'pieces'
   const sans = (index: number) => pieces.filter((_, i) => i !== index)
 
-  function ajouter(choisie: PieceCatalogue) {
-    modifier({ [liste]: [...pieces, { ...choisie, quantite: 1, confiance: 1, extrait: '', choix: [] }] })
+  function ajouter({ reference, libelle }: PieceCatalogue) {
+    modifier({ [liste]: [...pieces, { reference, libelle, quantite: 1, confiance: 1, extrait: '', choix: [] }] })
     setAjout(false)
   }
 
@@ -104,7 +104,7 @@ function PieceRelue({ piece, deplacer, modifier, surDeplacement, surRetrait }: P
         </label>
       </div>
       {piece.extrait && <blockquote className="mt-2 text-gris">« {piece.extrait} »</blockquote>}
-      {piece.reference === null && <ChoixPiece candidats={piece.choix} surChoix={(choisie) => modifier({ ...choisie, confiance: 1 })} />}
+      {piece.reference === null && <ChoixPiece candidats={piece.choix} surChoix={({ reference, libelle }) => modifier({ reference, libelle, confiance: 1 })} />}
       <div className="mt-2 flex flex-wrap gap-x-6">
         {piece.reference !== null && <button type="button" className="lien min-h-11" onClick={() => modifier({ reference: null })}>Changer la référence</button>}
         <button type="button" className="lien min-h-11" onClick={surDeplacement}>{deplacer}</button>

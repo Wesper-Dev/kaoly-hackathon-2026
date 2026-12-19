@@ -61,13 +61,14 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 ## Lot C — Écrans
 
 - **« Je suis »** : la spec demande un nom et interdit les comptes. Quatre personnes fictives de `data/rh/salaries.csv`
-  sont proposées, une par métier, et le nom reste modifiable. Le rôle ne limite aucune action : n'importe qui peut valider.
+  sont proposées, une par métier. Le nom n'est pas modifiable : l'API refuse un auteur absent de l'export RH. Le rôle ne limite aucune action : n'importe qui peut valider.
 - **Mois de `/preuve`** : par défaut le dernier mois clos, calculé depuis `date_base` moins six semaines. Le lot A conseille
   `2026-04`, qui reste accessible dans la liste ou par `/preuve?mois=2026-04`.
 - **« Je prends » sans demande de devis** : le bouton reste visible, car l'étape 1 de la démo (§ 2) précède la dictée.
 - **Facture d'origine** : son montant est masqué jusqu'au clic, mais la ligne de temps cite déjà son numéro et sa date.
 - **Bon de démonstration** : `LY25-0646` est le seul identifiant écrit dans l'interface (deux liens de l'accueil). Aucun montant n'y est écrit.
 - **Machine et contrat** : l'API ne donne pas de date par information. L'écran affiche la source et la date de l'export.
+- **`127.0.0.1` dans `vite.config.ts` et `playwright.config.ts`** (§ 10, critère 7) : outils de développement seulement. `src/` n'appelle que `/api`.
 - **« Qui d'autre ? »** : la route existe, pas l'écran. Décision prévue à 15h00 (§ 11).
 - **Micro** : reconnaissance vocale du navigateur, donc absente de Firefox et soumise à HTTPS. Selon le navigateur, la voix
   peut être traitée par les serveurs de son éditeur. Le champ de texte est toujours là.

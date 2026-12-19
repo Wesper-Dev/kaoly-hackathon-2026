@@ -14,7 +14,7 @@ const LIBELLES: Record<string, string> = {
   a_revoir: 'À revoir',
   faux_positif_ecarte: 'Faux positif écarté',
   preventive: 'Visite préventive',
-  rien_a_facturer: 'Rien à facturer (compris dans le contrat)',
+  rien_a_facturer: 'Rien à facturer',
   retard_normal: 'Délai de facturation normal',
 }
 

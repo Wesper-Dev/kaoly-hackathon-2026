@@ -91,8 +91,8 @@ function JustesseParContrat({ justesse: { hors_contrat, sous_contrat } }: { just
     <section>
       <h2 className="text-xl font-bold">Où le calcul et la facture se séparent</h2>
       <p className="mt-2 max-w-2xl">
-        Sans contrat, {enNombre(hors_contrat.nombre)} factures sur {enNombre(hors_contrat.sur)} concordent.
-        Sous contrat, {enNombre(sous_contrat.nombre)} sur {enNombre(sous_contrat.sur)} : c'est là que des clients couverts ont été facturés.
+        Sans contrat, {enNombre(hors_contrat.nombre)} factures sur {enNombre(hors_contrat.sur)} concordent. Sous contrat, {enNombre(sous_contrat.nombre)} sur {enNombre(sous_contrat.sur)}.
+        Ces nombres ne comptent que les visites facturées : les visites sous contrat restées sans facture, normales, n'y sont pas.
       </p>
     </section>
   )
