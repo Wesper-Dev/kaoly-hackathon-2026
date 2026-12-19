@@ -16,6 +16,9 @@ from relais.modele import BASE_DE_DEPART, charger_dossier, ouvrir, sans_accent
 from relais.regles import calculer_facture
 
 ROLES = ("Technicien", "Comptabilité", "Service devis", "Service client")
+# Postes de l'export RH qui tiennent la facturation ou en répondent.
+POSTES_DE_FACTURATION = ("Assistante facturation", "Comptable", "Comptable (agence Lyon)", "Responsable comptable",
+                         "Directeur administratif et financier", "Directeur d'agence Lyon")
 
 TABLES = """
 CREATE TABLE IF NOT EXISTS dossier (
@@ -29,6 +32,8 @@ CREATE TABLE IF NOT EXISTS ticket (
   id INTEGER PRIMARY KEY, dossier_id TEXT NOT NULL REFERENCES intervention(id), contenu TEXT NOT NULL,
   auteur TEXT NOT NULL, date TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS evenement_dossier ON evenement(dossier_id, id);
+CREATE INDEX IF NOT EXISTS ticket_dossier ON ticket(dossier_id, id);
 CREATE TABLE IF NOT EXISTS facture_preparee (
   dossier_id TEXT PRIMARY KEY REFERENCES intervention(id), contenu TEXT NOT NULL, validee_par TEXT NOT NULL,
   validee_le TEXT NOT NULL
@@ -65,6 +70,10 @@ class Invalide(Exception):
     pass
 
 
+class Interdit(Exception):
+    pass
+
+
 # --- Copie de travail ---
 
 
@@ -75,10 +84,14 @@ def chemin_travail() -> Path:
     return chemin
 
 
+def en_demonstration() -> bool:
+    return os.environ.get("RELAIS_DEMO") == "1"
+
+
 def preparer_travail() -> None:
-    """Garde la copie de travail, sauf si la base de départ a été reconstruite depuis."""
+    """Garde la copie de travail ; en démonstration seulement, une base de départ plus récente la remplace."""
     travail = chemin_travail()
-    if not travail.exists() or travail.stat().st_mtime < BASE_DE_DEPART.stat().st_mtime:
+    if not travail.exists() or (en_demonstration() and travail.stat().st_mtime < BASE_DE_DEPART.stat().st_mtime):
         restaurer()
         return
     with lecture() as conn:
@@ -120,6 +133,16 @@ def ecriture_signee(auteur: str):
         en_poste = conn.execute("SELECT 1 FROM salarie WHERE nom = ? AND date_sortie IS NULL", (auteur,)).fetchone()
         if auteur not in ROLES and not en_poste:
             raise Invalide(f"Signature inconnue : choisir un salarié en poste ou un rôle ({', '.join(ROLES)})")
+        yield conn
+
+
+@contextmanager
+def ecriture_de_facture(auteur: str):
+    """Valider ou corriger une facture revient à la comptabilité ; l'identité reste déclarée."""
+    with ecriture_signee(auteur) as conn:
+        postes = [ligne["poste"] for ligne in conn.execute("SELECT poste FROM salarie WHERE nom = ? AND date_sortie IS NULL", (auteur,))]
+        if auteur != "Comptabilité" and not set(postes) & set(POSTES_DE_FACTURATION):
+            raise Interdit("Valider ou corriger une facture revient à la comptabilité ou à son responsable : changer de profil")
         yield conn
 
 

@@ -61,6 +61,8 @@ flowchart TD
     LA & LB & LC & LD --> INT
     INT --> QA
     QA -->|defects| INT
+    INT --> AUD["GPT auditor, read-only<br/>architecture and scaling"]
+    AUD -->|weak points| INT
     INT --> LIVE
 ```
 
@@ -162,6 +164,7 @@ All measurements, and how the matching was tested by hiding known references: [`
 | A customer can follow their job on a signed public page, with no amount on it | `backend/relais/suivi.py` | `test_suivi.py` | `POST /api/dossiers/{id}/suivi/lien`, then `GET /api/suivi/{token}` |
 | An approved invoice exports as structured XML with the same totals | `backend/relais/facture_electronique.py` | `test_facture_electronique.py` | `GET /api/dossiers/{id}/facture/export.xml` |
 | An approved invoice can get a Stripe test payment link, and a live key is refused | `backend/relais/paiement.py` | `test_paiement.py` | `POST /api/dossiers/{id}/paiement/lien` |
+| Outside demo mode, an approved invoice survives a restart and a new container | `docker/entree.sh` | `docker/test_image.sh` | `docker/test_image.sh complet` |
 | One image serves the screens and the API | `Dockerfile` | `docker/test_image.sh` | `make image` |
 
 Python tests live in `backend/tests/`.
@@ -238,7 +241,10 @@ flowchart LR
     API --> DB
 ```
 
-One container serves the screens and the API on one port. Patterns, where they are used:
+One container serves the screens and the API on one port. What holds at 300, 500 and 1,500 employees, and what breaks first:
+[`docs/PASSAGE-A-L-ECHELLE.md`](docs/PASSAGE-A-L-ECHELLE.md), from an independent architecture audit.
+
+Patterns, where they are used:
 
 | Pattern | Where | Why |
 |---|---|---|
@@ -252,7 +258,8 @@ One container serves the screens and the API on one port. Patterns, where they a
 - Schema: [`db/schema.sql`](db/schema.sql).
 - A copy is in this repository: [`db/relais.sqlite`](db/relais.sqlite), built from `data/`, with no visitor input.
 - Rebuild it: `uv run db/build_db.py` (or `make db`).
-- The hosted app works on a copy made at startup. `POST /api/demo/reset` restores the original.
+- The app works on a copy of it. In demo mode (`RELAIS_DEMO=1`), every start makes a fresh copy and `POST /api/demo/reset`
+  restores it. Otherwise the copy is kept across restarts.
 
 ## Check it yourself
 
@@ -277,13 +284,16 @@ Hosting steps, in French: [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 - **Matching a past invoice does not make it right.** Agreement with history can reproduce a historical mistake, which is
   why the replay starts from jobs and lists the cases to review separately.
 - **Quantities are often missing from Lyon work orders.** Relais then counts one part and flags it for review.
-- **The working copy starts from scratch every time the service restarts.** Tickets, approvals, corrections and payments
-  entered in the demo are lost.
+- **The live demo starts from scratch every time the service restarts.** Tickets, approvals, corrections and payments entered
+  in it are lost. Outside demo mode they are kept, but there is no database migration yet.
 - **The live demo has no accounts, on purpose.** The event rules forbid any login wall, so anyone can write. Entries are
-  signed with a role picked on screen, not a verified identity. Writes are capped at 60 a minute per address.
-  `POST /api/demo/reset` restores the original data. In production, identity would come from the company's own session and roles would be enforced
-  on the server.
-- **Dictated text is sent to the configured AI provider** when a key is set.
+  signed with a role picked on screen, not a verified identity. The server refuses an approval or a correction from anyone
+  outside accounting, but it trusts the name it is given. Writes are capped at 60 a minute per address.
+  `POST /api/demo/reset` restores the original data. In production, identity would come from the company's own session.
+- **Data leaves for the AI provider** when a key is set. Each dictation sends the dictated text, the name and city of that job's
+  customer, the type, brand and model of the machine, the list of part families, and up to 40 part names and references from
+  the catalogue. If the machine's brand is unknown, the list of brands in the catalogue goes too. Relais adds no staff or
+  contact name, no other customer and no amount. The dictated text itself is not filtered: whatever the technician says is sent.
 - **Not built:** reminders, projects and deposits, leak inspections, photos of paper work orders.
 
 Where we departed from our own specification: [`ECARTS.md`](ECARTS.md).

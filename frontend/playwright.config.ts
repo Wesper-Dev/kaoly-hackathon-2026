@@ -6,7 +6,9 @@ import { defineConfig, devices } from '@playwright/test'
 const hote = '127.0.0.1'
 const portEcrans = 5184
 const portApi = 8799
-const ecrans = `http://${hote}:${portEcrans}`
+/** RELAIS_URL vise un serveur déjà lancé (RELAIS_DEMO=1), qui sert dist/ : les parcours y remettent la démonstration à zéro. */
+const serveurLance = process.env.RELAIS_URL
+const ecrans = serveurLance ?? `http://${hote}:${portEcrans}`
 const api = `http://${hote}:${portApi}`
 
 export default defineConfig({
@@ -16,7 +18,7 @@ export default defineConfig({
   reporter: 'list',
   use: { baseURL: ecrans, locale: 'fr-FR', timezoneId: 'Europe/Paris', trace: 'retain-on-failure' },
   projects: [{ name: 'ordinateur', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
-  webServer: [
+  webServer: serveurLance ? undefined : [
     {
       command: `uv run --project backend uvicorn relais.api:app --host ${hote} --port ${portApi}`,
       cwd: '..',

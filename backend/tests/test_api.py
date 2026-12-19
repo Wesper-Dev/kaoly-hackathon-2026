@@ -1,7 +1,9 @@
 """Contrat des routes du § 6, sur une copie temporaire de la vraie base de départ."""
 
 import json
+import os
 import re
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -10,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from relais import api, memoire
 from relais.memoire import ROLES
+from relais.modele import ouvrir
 
 DEPART = Path(__file__).parents[2] / "db" / "relais.sqlite"
 BON = "LY25-0646"
@@ -19,6 +22,7 @@ DICTEE = "J'ai remplacé le compresseur COMP-KAL-100, une heure, ça marche. Le 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("RELAIS_DB", str(tmp_path / "travail.sqlite"))
+    monkeypatch.setenv("RELAIS_DEMO", "1")
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     with TestClient(api.app) as client:
         yield client
@@ -71,7 +75,7 @@ def test_dossier_complet(client):
 
 def test_dossier_inconnu(client):
     for methode, route, corps in [
-        ("GET", "", None), ("GET", "/facture", None), ("POST", "/facture/valider", {"auteur": "Technicien"}),
+        ("GET", "", None), ("GET", "/facture", None), ("POST", "/facture/valider", {"auteur": "Comptabilité"}),
         ("POST", "/devis/prendre", {"auteur": "Technicien"}), ("POST", "/ticket", {"auteur": "Technicien", "ticket": {"mode": "ia"}}),
     ]:
         assert client.request(methode, f"/api/dossiers/INCONNU{route}", json=corps).status_code == 404
@@ -252,9 +256,84 @@ def test_corriger_un_joint_ne_touche_pas_l_autre_joint(client):
     assert (apres[-2]["montant"], apres[-1]) == (40, second)
 
 
-def test_reset_reserve_a_la_demonstration(client, monkeypatch):
-    monkeypatch.setenv("RELAIS_DEMO", "0")
+@pytest.mark.parametrize("valeur", [None, "", "0", "oui"])
+def test_reset_reserve_a_la_demonstration(client, monkeypatch, valeur):
+    monkeypatch.delenv("RELAIS_DEMO")
+    if valeur is not None:
+        monkeypatch.setenv("RELAIS_DEMO", valeur)
+    confirmer(client)
     assert client.post("/api/demo/reset").status_code == 403
+    assert client.get(f"/api/dossiers/{BON}").json()["ticket"]
+
+
+@pytest.mark.parametrize("demo, gardee", [("0", True), ("1", False)])
+def test_base_de_depart_plus_recente_n_efface_les_saisies_qu_en_demonstration(client, monkeypatch, tmp_path, demo, gardee):
+    confirmer(client)
+    monkeypatch.setenv("RELAIS_DEMO", demo)
+    os.utime(tmp_path / "travail.sqlite", (0, 0))
+    memoire.preparer_travail()
+    assert bool(client.get(f"/api/dossiers/{BON}").json()["ticket"]) == gardee
+
+
+def agir_sur_la_facture(client, auteur):
+    ligne = client.get(f"/api/dossiers/{BON}/facture").json()["lignes"][0]
+    correction = {"ligne_id": ligne["id"], "champ": "prix_unitaire", "valeur": 12, "raison": "essai", "auteur": auteur}
+    return [client.post(f"/api/dossiers/{BON}/facture/corriger", json=correction), valider(client, auteur=auteur)]
+
+
+@pytest.mark.parametrize("auteur", ["Technicien", "Service devis", "Service client", "Romain Maillard", "Hélène Mercier", "Lucas Vidal"])
+def test_facture_fermee_aux_autres_metiers(client, auteur):
+    confirmer(client)
+    avant = client.get(f"/api/dossiers/{BON}").json()
+    for refus in agir_sur_la_facture(client, auteur):
+        assert refus.status_code == 403
+        assert "comptabilité" in refus.json()["detail"]
+    assert client.get(f"/api/dossiers/{BON}").json() == avant
+
+
+@pytest.mark.parametrize("auteur", ["Comptabilité", "Maxime Rodriguez", "Laura Lefebvre", "Julien Nguyen", "Laurent Olivier"])
+def test_facture_ouverte_a_la_comptabilite_et_a_ses_responsables(client, auteur):
+    confirmer(client)
+    assert [reponse.status_code for reponse in agir_sur_la_facture(client, auteur)] == [200, 200]
+
+
+def test_signature_inconnue_reste_une_saisie_refusee(client):
+    confirmer(client)
+    assert valider(client, auteur="Personne Inconnue").status_code == 422
+
+
+def test_base_occupee_repond_503(client, monkeypatch, tmp_path):
+    def ouvrir_presse(chemin):
+        conn = ouvrir(chemin)
+        conn.execute("PRAGMA busy_timeout = 20")
+        return conn
+
+    ticket = dicter(client) | {"a_confirmer": []}
+    monkeypatch.setattr(memoire, "ouvrir", ouvrir_presse)
+    verrou = sqlite3.connect(tmp_path / "travail.sqlite")
+    verrou.execute("BEGIN EXCLUSIVE")
+    for reponse in (client.post(f"/api/dossiers/{BON}/ticket", json={"ticket": ticket, "auteur": "Technicien"}),
+                    client.get(f"/api/dossiers/{BON}")):
+        assert (reponse.status_code, reponse.json()["detail"]) == (503, "Réessayez dans un instant")
+    verrou.rollback()
+    verrou.close()
+    assert client.post(f"/api/dossiers/{BON}/ticket", json={"ticket": ticket, "auteur": "Technicien"}).status_code == 200
+
+
+def test_autre_erreur_de_base_n_est_pas_un_503(client, monkeypatch):
+    def echouer(*_):
+        raise sqlite3.OperationalError("no such table")
+
+    monkeypatch.setattr(memoire, "chercher_pieces", echouer)
+    with pytest.raises(sqlite3.OperationalError):
+        client.get("/api/catalogue")
+
+
+@pytest.mark.parametrize("table", ["ticket", "evenement"])
+def test_lecture_d_un_dossier_par_index(client, table):
+    with memoire.lecture() as conn:
+        plan = conn.execute(f"EXPLAIN QUERY PLAN SELECT * FROM {table} WHERE dossier_id = ? ORDER BY id DESC", (BON,)).fetchall()
+    assert [ligne["detail"] for ligne in plan] == [f"SEARCH {table} USING INDEX {table}_dossier (dossier_id=?)"]
 
 
 def test_validation_fige_la_facture(client):
@@ -265,8 +344,8 @@ def test_validation_fige_la_facture(client):
     assert (facture["etat"], facture["validee_par"]) == ("validee", "Comptabilité")
     assert facture["validee_le"]
     assert (facture["total_ht"], facture["lignes"]) == (attendue["total_ht"], attendue["lignes"])
-    assert client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Service client"}).status_code == 409
-    correction = {"ligne_id": facture["lignes"][0]["id"], "champ": "quantite", "valeur": 2, "raison": "x", "auteur": "Service client"}
+    assert client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).status_code == 409
+    correction = {"ligne_id": facture["lignes"][0]["id"], "champ": "quantite", "valeur": 2, "raison": "x", "auteur": "Comptabilité"}
     assert client.post(f"/api/dossiers/{BON}/facture/corriger", json=correction).status_code == 409
     nouveau = {"ticket": {"mode": "secours"}, "auteur": "Technicien"}
     assert client.post(f"/api/dossiers/{BON}/ticket", json=nouveau).status_code == 409

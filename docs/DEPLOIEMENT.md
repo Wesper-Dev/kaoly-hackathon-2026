@@ -1,7 +1,13 @@
 # Mettre Relais en ligne
 
 L'application tient dans une seule image Docker : écrans, API et base de départ, sur un seul port (`PORT`).
-Au démarrage, la base de départ est copiée vers une copie de travail. **Chaque redémarrage efface donc les saisies.**
+L'application travaille sur une copie de la base de départ, dans `/travail`. Ce qui arrive au redémarrage dépend de
+`RELAIS_DEMO` :
+
+| `RELAIS_DEMO` | Au démarrage | Usage |
+|---|---|---|
+| `1` | La copie est refaite : **toutes les saisies sont effacées** | Démo publique, réglage de `render.yaml` |
+| absente ou autre | La copie existante est gardée, et créée seulement si elle manque | Essai réel, **avec un volume sur `/travail`** |
 
 ## Avant de commencer
 
@@ -69,11 +75,12 @@ docker build -t relais .
 
 # Clé hors du dépôt, lisible par vous seul
 install -m 600 /dev/null ~/relais.env
-nano ~/relais.env          # une variable par ligne : RELAIS_DEMO=1, LLM_PROVIDER=anthropic, LLM_MODEL=claude-sonnet-5-5, LLM_API_KEY=…,
+nano ~/relais.env          # une variable par ligne : LLM_PROVIDER=anthropic, LLM_MODEL=claude-sonnet-5-5, LLM_API_KEY=…,
                            # STRIPE_SECRET_KEY=sk_test_…, RELAIS_SECRET=… (valeur : openssl rand -base64 32)
 
 docker network create web
-docker run -d --name relais --network web --restart unless-stopped --env-file ~/relais.env relais
+docker run -d --name relais --network web --restart unless-stopped \
+  -v relais_travail:/travail --env-file ~/relais.env relais
 ```
 
 `~/Caddyfile` (Caddy obtient et renouvelle seul le certificat HTTPS) :
@@ -94,8 +101,21 @@ Mettre à jour :
 
 ```sh
 git pull && docker build -t relais . && docker rm -f relais
-docker run -d --name relais --network web --restart unless-stopped --env-file ~/relais.env relais
+docker run -d --name relais --network web --restart unless-stopped \
+  -v relais_travail:/travail --env-file ~/relais.env relais
 ```
+
+### Garder les saisies
+
+Le volume `relais_travail` garde tickets, factures validées et corrections quand le conteneur redémarre ou est remplacé.
+Ne pas mettre `RELAIS_DEMO=1` dans `relais.env` : la copie serait effacée à chaque démarrage, volume ou non.
+
+- **Sauvegarder** (arrêt de quelques secondes, pour une copie cohérente) :
+  ```sh
+  docker stop relais && docker cp relais:/travail/relais.sqlite ~/relais-$(date +%F).sqlite && docker start relais
+  ```
+- **Limite** : de nouveaux exports ou une nouvelle structure de base n'entrent pas dans une copie existante. Il n'y a pas
+  encore de migration : repartir d'un volume neuf fait perdre les saisies.
 
 ## En cas de problème
 
@@ -104,7 +124,7 @@ docker run -d --name relais --network web --restart unless-stopped --env-file ~/
 | Page « Relais arrive » | L'API, la base ou les écrans manquent dans le commit ; `/api/sante` dit lesquels |
 | Le déploiement échoue sur le contrôle de santé | L'API ne démarre pas : lire l'onglet **Logs** |
 | « Mode secours » affiché | Clé absente, refusée, ou fournisseur injoignable |
-| Les saisies ont disparu | Redémarrage ou veille : c'est le fonctionnement prévu de la démo |
+| Les saisies ont disparu | Avec `RELAIS_DEMO=1`, c'est prévu à chaque redémarrage ou réveil. Sinon, vérifier le volume sur `/travail` |
 
 Le parcours Render décrit ici suit la documentation du 19/12/2026 ; il n'a pas été exécuté par l'agent qui l'a écrit.
 Pour le VPS, le couple Docker + Caddy a été essayé en local en HTTP ; ni un vrai serveur, ni le certificat HTTPS ne l'ont été.

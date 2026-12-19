@@ -46,7 +46,12 @@ ses salariés, et consulte ses représentants du personnel si la loi l'exige, av
 - Le Client est responsable de traitement, le Prestataire est sous-traitant. Un accord de sous-traitance conforme à
   l'article 28 du RGPD est annexé avant tout traitement de données réelles (TODO : annexe).
 - Hébergement dans l'Union européenne.
-- Le texte des dictées est transmis à un fournisseur de modèle d'IA. Son nom, son pays et ses conditions figurent
+- Pour chaque dictée, Relais transmet à un fournisseur de modèle d'IA : le texte dicté ; le nom et la ville du client du
+  dossier ; le type, la marque et le modèle de la machine ; les familles de pièces ; jusqu'à 40 libellés et références du
+  catalogue ; et, si la marque de la machine est inconnue, la liste des marques du catalogue. Relais n'ajoute aucun nom de
+  salarié ou de contact, aucun autre client et aucun montant. Le texte dicté n'est pas filtré : ce que dit le technicien est
+  transmis tel quel.
+- Le fournisseur : son nom, son pays et ses conditions figurent
   dans l'annexe. Le Client peut refuser : Relais fonctionne alors sans IA, par règles.
 
 ## 9. Engagements et limites

@@ -45,6 +45,8 @@ flowchart TD
     LA & LB & LC & LD --> INT
     INT --> QA
     QA -->|defects| INT
+    INT --> AUD["GPT auditor, read-only<br/>architecture and scaling"]
+    AUD -->|weak points| INT
     INT --> LIVE
 ```
 
@@ -60,7 +62,8 @@ flowchart TD
 | Simulated jury | 2 GPT agents | Scores and objections over three review rounds | 62 and 64 on the first pitch, 75 and 76 on the last one |
 | Contradiction | 1 second Claude session | Counter-arguments to the pitch | Keep the pilot from defending its own idea |
 | Build | 4 Claude agents, one lot each | Data and rules, AI and API, screens, delivery | Separate folders, one written contract, no shared files |
-| Review | 1 GPT agent | Code review and end-to-end tests | The model that wrote the code does not sign it off |
+| Review | 1 GPT agent | Independent review: new dictations, recomputed invoices, README claims ([findings](REVUE.md)) | The model that wrote the code does not sign it off |
+| Architecture audit | 1 GPT agent, read-only | Load measurements and weak points ([summary](PASSAGE-A-L-ECHELLE.md)) | Know what breaks first before anyone asks |
 
 The juror scores come from simulated jurors reading a pitch. They measured our progress, they say nothing about
 the real jury.

@@ -4,7 +4,7 @@ Aucune authentification : le règlement du hackathon interdit tout mur de connex
 qu'une copie de travail ; elles sont signées, bornées et limitées en nombre par adresse.
 """
 
-import os
+import sqlite3
 import time
 from collections import deque
 from contextlib import asynccontextmanager
@@ -96,9 +96,18 @@ app.include_router(paiement.routeur)
 @app.exception_handler(memoire.Introuvable)
 @app.exception_handler(memoire.Conflit)
 @app.exception_handler(memoire.Invalide)
+@app.exception_handler(memoire.Interdit)
 def refuser(_: Request, erreur: Exception):
-    codes = {memoire.Introuvable: 404, memoire.Conflit: 409, memoire.Invalide: 422}
+    codes = {memoire.Introuvable: 404, memoire.Conflit: 409, memoire.Invalide: 422, memoire.Interdit: 403}
     return JSONResponse({"detail": str(erreur)}, codes[type(erreur)])
+
+
+@app.exception_handler(sqlite3.OperationalError)
+def patienter(_: Request, erreur: sqlite3.OperationalError):
+    """Une autre écriture tient la base : passager. Toute autre erreur reste une panne."""
+    if getattr(erreur, "sqlite_errorcode", None) not in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+        raise erreur
+    return JSONResponse({"detail": "Réessayez dans un instant"}, 503, {"Retry-After": "1"})
 
 
 @app.exception_handler(RequestValidationError)
@@ -166,14 +175,14 @@ def lire_facture(dossier_id: str):
 
 @app.post("/api/dossiers/{dossier_id}/facture/valider")
 def valider_facture(dossier_id: str, corps: Validation):
-    with memoire.ecriture_signee(corps.auteur) as conn:
+    with memoire.ecriture_de_facture(corps.auteur) as conn:
         memoire.valider_facture(conn, dossier_id, corps.auteur, corps.points_regles)
         return memoire.lire_dossier(conn, dossier_id)
 
 
 @app.post("/api/dossiers/{dossier_id}/facture/corriger")
 def corriger_facture(dossier_id: str, corps: DemandeCorrection):
-    with memoire.ecriture_signee(corps.auteur) as conn:
+    with memoire.ecriture_de_facture(corps.auteur) as conn:
         correction = memoire.corriger(conn, dossier_id, **corps.model_dump())
         return {"correction": correction, "dossier": memoire.lire_dossier(conn, dossier_id)}
 
@@ -200,7 +209,7 @@ def prouver(agence: Literal["lyon", "idf"], mois: Annotated[str, Query(pattern=r
 
 @app.post("/api/demo/reset")
 def restaurer_demo():
-    if os.environ.get("RELAIS_DEMO", "1") != "1":
+    if not memoire.en_demonstration():
         raise HTTPException(403, "Remise à zéro réservée à la démonstration")
     memoire.restaurer()
     return {"etat": "ok"}

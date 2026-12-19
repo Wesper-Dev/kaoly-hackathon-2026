@@ -58,7 +58,12 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   salarié en poste dans l'export RH ou un des quatre rôles de démonstration ; quantités et prix bornés ; totaux
   vérifiés avant enregistrement ; 60 écritures par minute et par adresse. La signature reste déclarée, pas prouvée.
   L'adresse est le dernier élément de `X-Forwarded-For`, ajouté par le proxy de l'hébergeur.
-- **`RELAIS_DEMO`** (1 par défaut) : à toute autre valeur, `POST /api/demo/reset` répond 403.
+- **`RELAIS_DEMO`** (0 par défaut) : seule la valeur 1 autorise `POST /api/demo/reset` (sinon 403) et le remplacement de la copie
+  de travail quand la base de départ est plus récente. Hors démonstration, les saisies ne sont jamais écrasées au démarrage.
+- **Qui valide ou corrige une facture** : le rôle « Comptabilité » ou un salarié en poste à la facturation, à la comptabilité, à la
+  direction financière ou à la direction de l'agence de Lyon ; sinon 403. Le nom reste déclaré, pas prouvé : ce contrôle
+  évite une erreur de profil, il n'arrête pas quelqu'un qui se ferait passer pour un autre.
+- **Base occupée** : après 5 s d'attente, 503 « Réessayez dans un instant ».
 - **Référence non dictée** : si le dossier cite déjà une seule pièce de cette famille, elle est proposée, et
   `a_confirmer` dit qu'elle vient du dossier et non de la dictée (cas de `LY25-0646`).
 - **IA mesurée avec une vraie clé** (Anthropic, `claude-haiku-5-5`, 19/12/2026) : dix dictées orales inventées, nombres en
@@ -100,7 +105,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 ## Lot C — Écrans
 
 - **« Je suis »** : la spec demande un nom et interdit les comptes. Quatre personnes fictives de `data/rh/salaries.csv`
-  sont proposées, une par métier. Le nom n'est pas modifiable : l'API refuse un auteur absent de l'export RH. Le rôle ne limite aucune action : n'importe qui peut valider.
+  sont proposées, une par métier. Le nom n'est pas modifiable : l'API refuse un auteur absent de l'export RH. Valider et corriger une facture
+  sont réservés à la comptabilité ; sans comptes, un bouton change de profil en un clic : c'est un garde-fou, pas une sécurité.
 - **Mois de `/preuve`** : `2026-04` par défaut, fixé dans `Preuve.tsx` (décision de la session pilote, conseil du lot A).
   Les autres mois clos, calculés depuis `date_base` moins six semaines, restent au choix.
 - **Facture d'origine** : son montant est masqué jusqu'au clic, mais la ligne de temps cite déjà son numéro et sa date.
@@ -121,5 +127,6 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **Page d'attente** si l'API, la base ou les écrans manquent dans l'image. `/api/sante` répond alors
   `"etat": "attente"` et nomme ce qui manque ; les autres routes `/api` répondent 503. Si les trois sont présents
   mais que l'API plante, le conteneur s'arrête : Render garde la version précédente.
-- **La copie de travail vit dans `/travail`**, hors du dépôt, et repart de zéro à chaque démarrage.
+- **La copie de travail vit dans `/travail`**, hors du dépôt. Elle repart de zéro à chaque démarrage si `RELAIS_DEMO=1` ;
+  sinon elle est gardée, et créée seulement si elle manque.
 - **`docs/CONTRAT.md`, `docs/DEPLOIEMENT.md` et `.github/workflows/ci.yml` ajoutés** à la demande de la session pilote.

@@ -6,7 +6,7 @@ API ?= 8765
 ECRANS ?= 5183
 dev:
 	@trap 'kill 0' INT TERM EXIT; \
-	uv run --project backend uvicorn relais.api:app --app-dir backend --port $(API) --reload & \
+	RELAIS_DEMO=1 uv run --project backend uvicorn relais.api:app --app-dir backend --port $(API) --reload & \
 	(cd frontend && npm install && RELAIS_API=http://127.0.0.1:$(API) PORT_ECRANS=$(ECRANS) npm run dev) & \
 	wait
 

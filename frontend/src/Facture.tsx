@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, type Contrat, type Dossier, type Doute, type FacturePreparee, type LigneFacture } from './api.ts'
 import { useEnvoi } from './donnees.ts'
-import { useAuteur } from './identite.tsx'
+import { useAuteur, useComptabilite } from './identite.tsx'
 import { enDate, enEuros, enJour, enNombre, enPeriode, libelle } from './libelles.ts'
 import { ExportFacture, PaiementFacture } from './SuiteFacture.tsx'
 import { Alerte, Attention, ModeSecours, PointsAVerifier, tousVerifies } from './ui.tsx'
@@ -74,6 +74,7 @@ function estValidable({ etat, facture_preparee: facture }: Dossier): boolean {
 function Validation({ dossier, surChangement }: Props) {
   const auteur = useAuteur()
   const [verifies, setVerifies] = useState<string[]>([])
+  const { estComptable } = useComptabilite()
   const { enCours, erreur, envoyer } = useEnvoi()
   const facture = dossier.facture_preparee!
   if (facture.validee_par) {
@@ -90,12 +91,27 @@ function Validation({ dossier, surChangement }: Props) {
   return (
     <div className="mt-5 space-y-3">
       {points.length > 0 && <PointsAVerifier points={points} verifies={verifies} changer={setVerifies} />}
-      {aVerifier && <p className="text-alerte">Coche chaque point à vérifier pour valider.</p>}
-      <button type="button" className="bouton-plein w-full" disabled={enCours || aVerifier} onClick={() => envoyer(async () => surChangement(await api.valider(dossier.id, auteur, codesRegles)))}>
-        {rienAFacturer(facture) ? 'Confirmer : rien à facturer' : 'Valider la facture'}
-      </button>
-      <p className="text-sm text-gris">Signé {auteur}. Rien n'est envoyé au client.</p>
+      {!estComptable && <ReserveComptabilite />}
+      {estComptable && aVerifier && <p className="text-alerte">Coche chaque point à vérifier pour valider.</p>}
+      {estComptable && (
+        <>
+          <button type="button" className="bouton-plein w-full" disabled={enCours || aVerifier} onClick={() => envoyer(async () => surChangement(await api.valider(dossier.id, auteur, codesRegles)))}>
+            {rienAFacturer(facture) ? 'Confirmer : rien à facturer' : 'Valider la facture'}
+          </button>
+          <p className="text-sm text-gris">Signé {auteur}. Rien n'est envoyé au client.</p>
+        </>
+      )}
       {erreur && <Alerte>{erreur}</Alerte>}
+    </div>
+  )
+}
+
+function ReserveComptabilite() {
+  const { devenirComptable } = useComptabilite()
+  return (
+    <div className="space-y-2">
+      <p className="font-semibold">Réservé à la comptabilité</p>
+      <button type="button" className="bouton-clair w-full py-2" onClick={devenirComptable}>Continuer en tant que Comptabilité</button>
     </div>
   )
 }
@@ -116,6 +132,7 @@ function FactureDOrigine({ numero, total_ht, date }: NonNullable<Dossier['factur
 type PropsLigne = Props & { ligne: LigneFacture; corrigeable: boolean }
 
 function Ligne({ ligne, dossier, corrigeable, surChangement }: PropsLigne) {
+  const { estComptable } = useComptabilite()
   const [ouverte, setOuverte] = useState(false)
   const [correction, setCorrection] = useState(false)
   return (
@@ -136,8 +153,9 @@ function Ligne({ ligne, dossier, corrigeable, surChangement }: PropsLigne) {
               {libelle(ligne.correction.champ)} corrigé par {ligne.correction.auteur}, le {enDate(ligne.correction.date)} (avant : {enNombre(ligne.correction.ancienne_valeur)}). Raison : {ligne.correction.raison}
             </p>
           )}
-          {corrigeable && !correction && <button type="button" className="bouton-clair mt-4" onClick={() => setCorrection(true)}>Corriger cette ligne</button>}
-          {corrigeable && correction && (
+          {corrigeable && !estComptable && <div className="mt-4"><ReserveComptabilite /></div>}
+          {corrigeable && estComptable && !correction && <button type="button" className="bouton-clair mt-4" onClick={() => setCorrection(true)}>Corriger cette ligne</button>}
+          {corrigeable && estComptable && correction && (
             <Correction ligne={ligne} dossierId={dossier.id} surAbandon={() => setCorrection(false)} surEnregistrement={(d) => { setCorrection(false); surChangement(d) }} />
           )}
         </div>

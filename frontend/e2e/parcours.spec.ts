@@ -165,6 +165,7 @@ for (const bon of ['PLAN-2026-0010', 'INT-IDF-2026-18297']) {
     await cocherLesPoints(page)
     await page.getByRole('button', { name: 'Confirmer' }).click()
     await page.getByRole('link', { name: 'Voir le dossier' }).click()
+    await jeSuis(page, 'Comptabilité')
     await page.getByRole('button', { name: 'Valider la facture' }).click()
     await expect(page.getByText(/Facture validée par/)).toBeVisible()
     await page.goto('/t?dossier=' + bon)
@@ -201,6 +202,7 @@ test('un client sous contrat ne paie rien, et la comptabilité le confirme', asy
 
 test('un point à vérifier non coché bloque la confirmation puis la validation', async ({ page }) => {
   await page.goto('/d/' + BON)
+  await jeSuis(page, 'Comptabilité')
   const valider = page.getByRole('button', { name: 'Valider la facture' })
   await expect(page.getByRole('checkbox', { name: /Quantité de pièce non écrite/ })).toBeVisible()
   await expect(valider).toBeDisabled()
@@ -222,10 +224,34 @@ test('un point à vérifier non coché bloque la confirmation puis la validation
   await expect(page.getByRole('heading', { name: 'La suite de ton dossier' })).toBeVisible()
 })
 
+test('hors comptabilité, la facture se lit, et un clic suffit pour pouvoir la valider', async ({ page }) => {
+  await page.goto('/d/' + BON)
+  const valider = page.getByRole('button', { name: 'Valider la facture' })
+  const corriger = page.getByRole('button', { name: 'Corriger cette ligne' })
+  const ligne = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Compresseur/ }) })
+  await ligne.getByRole('button', { name: /^Compresseur/ }).click()
+  await expect(ligne.getByText('Tarif', { exact: true })).toBeVisible()
+  await expect(page.getByText('Total HT')).toBeVisible()
+  await expect(page.getByText('Réservé à la comptabilité')).toHaveCount(2)
+  await expect(valider).toHaveCount(0)
+  await expect(corriger).toHaveCount(0)
+
+  await cocherLesPoints(page)
+  await page.getByRole('button', { name: 'Continuer en tant que Comptabilité' }).last().click()
+  await expect(page).toHaveURL(new RegExp('/d/' + BON + '$'))
+  await expect(page.getByLabel('Je suis')).toHaveValue('comptabilite')
+  await expect(page.getByText('Réservé à la comptabilité')).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: /Quantité de pièce non écrite/ })).toBeChecked()
+  await expect(corriger).toBeVisible()
+  await valider.click()
+  await expect(page.getByText(/Facture validée par Maxime Rodriguez/)).toBeVisible()
+})
+
 test('le refus de l’API pour un point non réglé s’affiche tel quel', async ({ page }) => {
   const detail = "Points à régler d'abord : Durée sur place non dite"
   await page.route('**/valider', (route) => route.fulfill({ status: 409, json: { detail } }))
   await page.goto('/d/' + BON)
+  await jeSuis(page, 'Comptabilité')
   await cocherLesPoints(page)
   await page.getByRole('button', { name: 'Valider la facture' }).click()
   await expect(page.getByRole('alert')).toContainText(detail)
@@ -257,6 +283,7 @@ test('le client suit sa réparation depuis son lien, sans montant ni menu intern
 test('une facture validée s’exporte en XML ; sans clé Stripe, aucun bouton de paiement', async ({ page }) => {
   await page.goto('/d/INT-IDF-2026-18297')
   await expect(page.getByRole('link', { name: /Exporter la facture/ })).toHaveCount(0)
+  await jeSuis(page, 'Comptabilité')
   await page.getByRole('button', { name: 'Valider la facture' }).click()
   const telechargement = page.waitForEvent('download')
   await page.getByRole('link', { name: 'Exporter la facture structurée (XML)' }).click()
@@ -274,6 +301,7 @@ test('le lien de paiement passe de créé à payé', async ({ page }) => {
   await page.route('**/paiement', (route) => route.fulfill({ json: paiement() }))
   await page.route('**/paiement/lien', (route) => { etat = 'en_attente'; return route.fulfill({ json: paiement() }) })
   await page.goto('/d/INT-IDF-2026-18297')
+  await jeSuis(page, 'Comptabilité')
   await page.getByRole('button', { name: 'Valider la facture' }).click()
   await page.getByRole('button', { name: 'Créer un lien de paiement (mode test)' }).click()
   await expect(page.getByLabel('Lien de paiement')).toHaveValue(/checkout\.stripe\.com/)

@@ -12,7 +12,8 @@ Lancer depuis la racine de `relais/` : `uv run --project backend uvicorn relais.
 - `responsable.depuis` : heure du « Je prends ». `ligne.correction` : qui a corrigé, quand, pourquoi, même si la correction vient d'un autre dossier.
 - `facture_preparee.a_verifier` : doutes du moteur à afficher, à régler avant de valider.
 - `auteur` : salarié en poste (nom exact de l'export RH) ou rôle « Technicien », « Comptabilité », « Service devis », « Service client » ; sinon 422.
-- 60 écritures par minute et par adresse, dictées comprises ; au-delà, 429. `POST /demo/reset` : 403 si `RELAIS_DEMO` ne vaut pas 1.
+- 60 écritures par minute et par adresse, dictées comprises ; au-delà, 429. `POST /demo/reset` : 403 si `RELAIS_DEMO` ne vaut pas 1 (0 par défaut).
+- Valider ou corriger une facture : 403 hors comptabilité (profil « Comptabilité » ou poste de facturation). Base occupée : 503, réessayer.
 - **Suivi client** : `POST /dossiers/{id}/suivi/lien` (sans corps) renvoie `adresse`, à ouvrir telle quelle ; la page lit `GET /api/suivi/{jeton}`. `derniere_etape`, `prochaine_etape`, `machine` et `devis` peuvent être `null`. Jeton faux : 404.
 - **Facture structurée** : `GET /dossiers/{id}/facture/export.xml` télécharge un brouillon de facture structurée, non transmis à une plateforme agréée. 409 avant validation.
 - **Paiement (mode test)** : `POST /dossiers/{id}/paiement/lien` (sans corps) et `GET /dossiers/{id}/paiement` renvoient `{"etat", "mode": "test", "session_id", "url", "montant_ttc", "paye_le"}`, avec `etat` parmi `aucun`, `en_attente`, `expire`, `paye`. 409 si la facture n'est pas validée ou déjà réglée, 502 si Stripe échoue, 503 sans clé `sk_test_` (réponses ci-dessous : aucune clé sur ce serveur).

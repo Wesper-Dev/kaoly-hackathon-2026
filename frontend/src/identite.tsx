@@ -41,6 +41,12 @@ function useIdentite() {
 /** Le nom envoyé à l'API avec chaque écriture. */
 export const useAuteur = (): string => PROFILS[useIdentite().profil].nom
 
+/** L'API réserve la validation et la correction des factures à la comptabilité. */
+export function useComptabilite() {
+  const { profil, choisir } = useIdentite()
+  return { estComptable: profil === 'comptabilite', devenirComptable: () => choisir('comptabilite') }
+}
+
 export function ChoixIdentite() {
   const { profil, choisir } = useIdentite()
   return (
