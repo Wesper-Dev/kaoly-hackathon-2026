@@ -246,14 +246,14 @@ def lire_avec_ia(texte: str, machine: dict, catalogue: list[dict]) -> Lecture:
     try:
         return Lecture.model_validate_json(FOURNISSEURS[nom](cle, modele, rediger_demande(texte, machine, catalogue)))
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as erreur:
-        journal.warning("Lecture par %s impossible : %s", nom, decrire_echec(erreur).replace(cle, "***"))
+        journal.warning("Lecture par %s impossible : %s", nom, decrire_echec(erreur))
         raise FournisseurIndisponible(f"L'IA ({nom}) n'a pas donné de réponse exploitable") from erreur
 
 
 def decrire_echec(erreur: Exception) -> str:
-    if isinstance(erreur, httpx.HTTPStatusError):
-        return f"HTTP {erreur.response.status_code}, {erreur.response.text[:300]}"
-    return f"{type(erreur).__name__}, {str(erreur)[:300]}"
+    """Ni réponse ni message d'erreur : ils peuvent contenir la dictée."""
+    code = f"HTTP {erreur.response.status_code}, " if isinstance(erreur, httpx.HTTPStatusError) else ""
+    return f"{code}{type(erreur).__name__}"
 
 
 def rediger_demande(texte: str, machine: dict, catalogue: list[dict]) -> str:

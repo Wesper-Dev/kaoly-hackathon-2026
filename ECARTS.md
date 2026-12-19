@@ -49,8 +49,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   totaux eux-mêmes viennent de `regles/`.
 - **Aucune authentification, c'est voulu** (règlement : pas de mur de connexion). En contrepartie : `auteur` doit être un
   salarié en poste dans l'export RH ou un des quatre rôles de démonstration ; quantités et prix bornés ; totaux
-  vérifiés avant enregistrement ; 60 écritures par minute et par adresse. La signature reste déclarée, pas prouvée, et
-  l'adresse vient de `X-Forwarded-For`, qu'un client peut falsifier.
+  vérifiés avant enregistrement ; 60 écritures par minute et par adresse. La signature reste déclarée, pas prouvée.
+  L'adresse est le dernier élément de `X-Forwarded-For`, ajouté par le proxy de l'hébergeur.
 - **`RELAIS_DEMO`** (1 par défaut) : à toute autre valeur, `POST /api/demo/reset` répond 403.
 - **Référence non dictée** : si le dossier cite déjà une seule pièce de cette famille, elle est proposée, et
   `a_confirmer` dit qu'elle vient du dossier et non de la dictée (cas de `LY25-0646`).

@@ -242,11 +242,15 @@ def test_echec_du_fournisseur_bascule_en_secours(monkeypatch, traiter):
     assert refs(ticket.pieces) == ["COMP-KAL-100"]
 
 
-def test_echec_journalise_sans_la_cle(monkeypatch, caplog):
-    brancher(monkeypatch, "openrouter", lambda r: httpx.Response(402, text="crédit épuisé pour cle-de-test"))
-    comprendre("rien")
-    assert "402" in caplog.text and "crédit épuisé" in caplog.text
-    assert "cle-de-test" not in caplog.text
+@pytest.mark.parametrize("traiter, attendu", [
+    (lambda r: httpx.Response(402, text="refus pour cle-de-test : digicode 4321"), "HTTP 402, HTTPStatusError"),
+    (lambda r: httpx.Response(200, json=reponse("openrouter", '{"pieces": "digicode 4321"}')), "ValidationError"),
+])
+def test_journal_sans_dictee_ni_reponse_ni_cle(monkeypatch, caplog, traiter, attendu):
+    brancher(monkeypatch, "openrouter", traiter)
+    comprendre("digicode 4321, joint changé")
+    assert "openrouter" in caplog.text and attendu in caplog.text
+    assert "4321" not in caplog.text and "cle-de-test" not in caplog.text
 
 
 def test_fournisseur_inconnu(monkeypatch):

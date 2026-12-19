@@ -82,8 +82,9 @@ def refuser_saisie(_: Request, erreur: RequestValidationError):
 
 
 def limiter_ecritures(requete: Request) -> None:
-    """L'adresse vient de X-Forwarded-For derrière l'hébergeur : un frein aux abus, pas une protection."""
-    adresse = requete.headers.get("x-forwarded-for", requete.client.host).split(",")[0].strip()
+    """Dernier élément de X-Forwarded-For : celui du proxy de l'hébergeur, les précédents viennent du client."""
+    transmises = requete.headers.getlist("x-forwarded-for")
+    adresse = transmises[-1].split(",")[-1].strip() if transmises else requete.client.host
     instant = time.monotonic()
     while ecritures_recentes and ecritures_recentes[0][0] < instant - 60:
         ecritures_recentes.popleft()

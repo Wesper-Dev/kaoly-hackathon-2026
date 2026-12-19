@@ -158,6 +158,14 @@ def test_limite_d_ecritures_par_adresse(client, monkeypatch):
     assert client.get("/api/sante", headers={"x-forwarded-for": "1.1.1.1"}).status_code == 200
 
 
+def test_limite_insensible_a_une_adresse_falsifiee(client, monkeypatch):
+    """Le proxy ajoute la vraie adresse à la fin ; tout ce qui précède vient du client."""
+    monkeypatch.setattr(api, "ECRITURES_PAR_MINUTE", 2)
+    codes = [client.post("/api/demo/reset", headers=[("x-forwarded-for", f"9.9.9.{n}"), ("x-forwarded-for", f"8.8.8.{n}, 1.1.1.1")])
+             .status_code for n in range(3)]
+    assert codes == [200, 200, 429]
+
+
 def test_reset_reserve_a_la_demonstration(client, monkeypatch):
     monkeypatch.setenv("RELAIS_DEMO", "0")
     assert client.post("/api/demo/reset").status_code == 403
