@@ -6,7 +6,9 @@ un dossier **vierge** montre que rien n'est figé. Voix en français ; sous-titr
 ## Avant de commencer
 
 - Application en ligne, dans Chrome, en navigation privée. Deux fenêtres : **téléphone** (390 px de large) et **bureau**.
-- Accueil, « Remettre la démonstration à zéro », avant chaque prise. **Pas pendant le passage du public** : cela efface ses saisies.
+- Avant chaque prise, remettre la démo à zéro : `curl -X POST https://ADRESSE/api/demo/reset`. **Pas pendant le passage du
+  public** : cela efface ses saisies. Si `PLAN-2026-0182` est déjà pris, cliquer « Un autre dépannage » à l'accueil ; les montants
+  ci-dessous ne valent alors plus.
 - Vérifier que l'IA répond. Si « Mode secours, sans IA » s'affiche, le dire au lieu de parler d'IA.
 - La dictée est une **simulation** : dire « simulons ». Si le micro échoue, taper le texte.
 - Ne jamais annoncer un montant avant qu'il soit à l'écran. Si le résultat surprend, commenter ce qui s'affiche.
