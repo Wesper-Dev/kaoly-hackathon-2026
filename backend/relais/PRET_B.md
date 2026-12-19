@@ -18,7 +18,7 @@ Lancer depuis la racine de `relais/` : `uv run --project backend uvicorn relais.
 - `ligne.correction` : qui a corrigé, quand, pourquoi, même si la correction vient d'un autre dossier.
 - `facture_preparee.a_verifier` : doutes du moteur à afficher, à régler avant de valider.
 - `auteur` : salarié en poste (nom exact de l'export RH) ou rôle « Technicien », « Comptabilité », « Service devis », « Service client » ; sinon 422.
-- 60 écritures par minute et par adresse, dictées comprises ; au-delà, 429. `POST /demo/reset` : 403 si `RELAIS_DEMO` ne vaut pas 1 (0 par défaut), ou si `RELAIS_RESET_JETON` est défini et que l'en-tête `X-Relais-Reset` n'a pas cette valeur.
+- 60 écritures par minute et par adresse (`RELAIS_ECRITURES_PAR_MINUTE`, lue au lancement), dictées comprises ; au-delà, 429. `POST /demo/reset` : 403 si `RELAIS_DEMO` ne vaut pas 1 (0 par défaut), ou si `RELAIS_RESET_JETON` est défini et que l'en-tête `X-Relais-Reset` n'a pas cette valeur.
 - Valider ou corriger une facture : 403 hors comptabilité (profil « Comptabilité » ou poste de facturation). Base occupée : 503, réessayer.
 - **Suivi client** : `POST /dossiers/{id}/suivi/lien` (sans corps) renvoie `adresse`, à ouvrir telle quelle ; la page lit `GET /api/suivi/{jeton}`. `derniere_etape`, `prochaine_etape`, `machine` et `devis` peuvent être `null`. Jeton faux : 404.
 - **Facture structurée** : `GET /dossiers/{id}/facture/export.xml` télécharge un brouillon de facture structurée, non transmis à une plateforme agréée. 409 avant validation.

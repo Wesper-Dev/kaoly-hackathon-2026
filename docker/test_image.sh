@@ -21,7 +21,7 @@ ok() { echo "ok : $*"; }
 # lancer <image> [options docker] : démarre sur un PORT imposé (comme Render) et place l'adresse dans BASE
 lancer() {
   local image="$1"; shift
-  CID="$(docker run -d -e PORT=10000 -p 127.0.0.1::10000 "$@" "$image")"
+  CID="$(docker run -d -e PORT=10000 -e RELAIS_ECRITURES_PAR_MINUTE=600 -p 127.0.0.1::10000 "$@" "$image")"
   CONTENEURS+=("$CID")
   attendre
 }

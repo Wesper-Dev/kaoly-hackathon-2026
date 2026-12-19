@@ -30,7 +30,7 @@ export default defineConfig({
       command: `uv run --project backend uvicorn relais.api:app --host ${hote} --port ${portApi}`,
       cwd: '..',
       url: `${api}/api/sante`,
-      env: { RELAIS_DB: join(dossier, 'base.sqlite'), LLM_API_KEY: '', STRIPE_SECRET_KEY: '', RELAIS_DEMO: '1' },
+      env: { RELAIS_DB: join(dossier, 'base.sqlite'), LLM_API_KEY: '', STRIPE_SECRET_KEY: '', RELAIS_DEMO: '1', RELAIS_ECRITURES_PAR_MINUTE: '600' },
     },
     {
       // Une version construite à part : modifier le code pendant les parcours ne les perturbe pas.

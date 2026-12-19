@@ -4,6 +4,8 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -314,6 +316,15 @@ def test_remise_a_zero_attend_la_fin_d_une_lecture(client):
         lecture.fetchall()
         assert remise.result(timeout=10).status_code == 200
         assert conn.execute("SELECT count(*) FROM ticket").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("valeur, limite", [(None, 60), ("600", 600)])
+def test_limite_d_ecritures_reglable_au_lancement(valeur, limite):
+    reglage = {"RELAIS_ECRITURES_PAR_MINUTE": valeur} if valeur else {}
+    environnement = {cle: v for cle, v in os.environ.items() if cle != "RELAIS_ECRITURES_PAR_MINUTE"} | reglage
+    lu = subprocess.run([sys.executable, "-c", "from relais import api; print(api.ECRITURES_PAR_MINUTE)"],
+                        cwd=Path(api.__file__).parents[1], env=environnement, capture_output=True, text=True, check=True)
+    assert int(lu.stdout) == limite
 
 
 @pytest.mark.parametrize("demo, entetes, code", [

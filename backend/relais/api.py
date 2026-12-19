@@ -30,7 +30,7 @@ from relais.preuve import rejouer_mois
 from relais.simulation import routeur as routeur_simulation
 
 INTERFACE = Path(__file__).parents[2] / "frontend" / "dist"
-ECRITURES_PAR_MINUTE = 60
+ECRITURES_PAR_MINUTE = int(os.environ.get("RELAIS_ECRITURES_PAR_MINUTE", "60"))
 MONTANT_MAX = 100_000
 
 ecritures_recentes: deque[tuple[float, tuple[str, bool]]] = deque()
