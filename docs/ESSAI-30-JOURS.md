@@ -4,7 +4,7 @@ Pour le dirigeant, en une page. Le cadre juridique est dans [`CONTRAT.md`](CONTR
 
 ## Ce que vous recevez à J+30
 
-1. **Un mois clos que vous choisissez**, recalculé à partir de toutes les interventions terminées, facturées ou non.
+1. **Un mois clos par agence, Paris et Lyon**, que vous choisissez, recalculé à partir de toutes les interventions terminées, facturées ou non.
 2. **Chaque écart classé par votre comptable**, bon et facture en main : confirmé, trop facturé, déjà corrigé sans Relais, ou
    fausse alerte. C'est son classement qui compte, pas celui de Relais.
 3. **La liste complète en CSV** : tous les bons du mois, avec le client, le montant calculé, le montant facturé, le verdict et le
@@ -16,8 +16,9 @@ Exemple sur les données fictives, Lyon, avril 2026 : 518 bons, 54 écarts poten
 
 ## Le seuil d'achat
 
-**Vous signez si les encaissements supplémentaires HT d'un mois comparable, moins les avoirs à rendre et moins le coût du
-temps passé, dépassent 490 € par agence. Sinon, l'essai s'arrête et vous ne devez rien.**
+**L'essai porte sur les deux agences, et chacune est jugée seule. Vous signez pour une agence si ses encaissements supplémentaires
+HT d'un mois comparable, moins ses avoirs à rendre et moins le coût du temps passé, dépassent 490 €. Sinon, l'essai s'arrête pour elle
+et vous ne devez rien.** Un bon résultat à Paris ne fait pas payer Lyon.
 
 Trente jours peuvent ne pas suffire pour voir l'argent rentrer. À Lyon, pour avril 2026, 246 des 266 factures réglées qui citent
 leur bon ont été payées plus de 30 jours après le passage. Sans recul suffisant, l'essai s'arrête aussi : votre DAF attend les
@@ -25,13 +26,30 @@ règlements, puis décide. Aucune économie de poste n'entre dans le calcul.
 
 ## Ce que l'année pourrait donner
 
-**De 33 à 95 k€ HT par an pour les deux agences : une hypothèse, pas une promesse**, sans les contrôles d'étanchéité, exclus du
-contrat. Si tous les trop-perçus sont rendus et 70 % des oublis encaissés, la fourchette descend à 16 à 78 k€. Ni l'abonnement ni le
-temps de contrôle ne sont déduits.
+**Scénarios d'écarts : de 33 à 95 k€ HT par an pour les deux agences, avant abonnement et temps de contrôle. C'est une hypothèse, pas
+une promesse**, sans les contrôles d'étanchéité, exclus du contrat. Le bas ne valorise pas les pièces à quantité supposée dans les
+écarts positifs. La décote de 30 % utilisée ici réduit aussi les avoirs à rendre.
 
-**Lyon est le point fragile.** Sans quantité supposée, et contrôles d'étanchéité compris, Paris porte 29,6 k€ et Lyon 9,7 k€. Dans
-le scénario prudent, Lyon seul passe à −7,2 k€. Sa rentabilité dépend donc des quantités : à confirmer une par une pour les
-anciens bons, demandées au technicien par Relais pour les nouveaux. Détail : [`db/MESURES.md`](../db/MESURES.md).
+Le scénario prudent rend tous les trop-perçus et n'encaisse que 70 % des oublis :
+
+| Par an, HT | Avant abonnement | Après abonnement |
+|---|---:|---:|
+| Les deux agences, bas / haut | 15 948 / 77 625 € | **4 188 / 65 865 €** |
+| Paris | 24 948 € | **19 068 €** |
+| Lyon, bas / haut | −9 000 / 52 677 € | **−14 880 / 46 797 €** |
+
+**Lyon seul perd de l'argent en bas du scénario prudent, même si Relais était gratuit.** Sa rentabilité dépend des quantités : à confirmer
+une par une pour les anciens bons, demandées au technicien par Relais pour les nouveaux.
+
+**La marge d'erreur est mince.** En bas de la fourchette, les deux agences ensemble sont à l'équilibre si 66,1 % des oublis sont encaissés ;
+notre hypothèse est de 70 %. Le temps de contrôle n'est pas déduit : l'essai doit le chronométrer. Détail :
+[`db/MESURES.md`](../db/MESURES.md), et `uv run --project backend python db/verifier_business.py`.
+
+## L'accord à obtenir
+
+Deux agences coûtent 11 760 € HT par an, plus que le plafond de 10 k€ de la sauvegarde. Ce plafond vise les investissements, et Relais est
+une charge mensuelle résiliable. Mais l'administratrice judiciaire valide les dépenses importantes : demandez son accord avant de
+signer, même pour une seule agence.
 
 ## Ce qui n'est pas encore en place
 
@@ -63,5 +81,7 @@ Avec l'IA, le fournisseur reçoit notamment le texte brut, le nom et la ville du
 son identité, son pays et ses conditions ne sont pas dans l'annexe, restons sur du texte fictif, en mode sans IA.
 
 **« On a déjà l'application terrain, Sage et EBP. »**
-Paris facture déjà à J+2, et Lyon a reporté l'application : licences non budgétées, EBP non relié. Testons sur les mêmes bons ce
-que Relais trouve de plus que vos outils, en comptant la ressaisie.
+C'est le vrai concurrent. Étendre à Lyon l'application de Paris coûterait 702 € par mois de licences (18 techniciens à 39 €), non
+budgétées, et EBP n'y est pas relié. Le délai médian entre le passage et la facture est de 2 jours à Paris et de 15 jours à Lyon, sur les
+factures émises. Pour les interventions oubliées, l'application est peut-être le meilleur choix. Testons donc sur les mêmes bons ce que
+Relais trouve de plus, en comptant la ressaisie. S'il ne trouve rien de plus, prenez l'application.

@@ -73,8 +73,8 @@ Préparer les deux fenêtres sur `PLAN-2026-0182`, dossier libre et non validé.
 | 2:20 | Les deux montants | « Sur 9 259 € à examiner, 5 752 € dépendent de quantités supposées. » |
 | 2:29 | `LY26-1551`, révéler la facture d'origine | « Ici, le client a réglé une facture de 284 € HT pour un dépannage couvert. » |
 | 2:38 | Même écran | « Face aux 660 000 € de perte prévue, commençons par facturer juste, sans recruter. » |
-| 2:47 | Accueil | « Votre comptable choisit un mois clos à Lyon et vérifie les écarts pendant 30 jours gratuits. » |
-| 2:54 | Accueil | « Avec votre accord écrit, 490 € HT par mois et par agence. » |
+| 2:47 | Accueil | « Votre comptable choisit un mois clos par agence et vérifie les écarts pendant 30 jours gratuits. » |
+| 2:54 | Accueil | « Ensuite, 490 € HT par mois, seulement pour une agence dont l'essai passe le seuil. » |
 | 3:00 | Fin | |
 
 ## D'où vient chaque chiffre
@@ -83,7 +83,7 @@ Préparer les deux fenêtres sur `PLAN-2026-0182`, dossier libre et non validé.
 |---|---|
 | 518 bons, 54 écarts (9 259 €, dont 5 752 € à quantité supposée), 16, 73 et 52 | `db/MESURES.md`, « Le mois de preuve » |
 | 86 € et 1 244,52 € HT ; dates du 4, 15 et 18 mars 2025 | `GET /api/dossiers/LY25-0646` |
-| Facture `LY25-0646` déjà réglée, le 27/03/2025 | `data/finance/factures_lyon_ebp.csv`, ligne 895 |
+| Facture `LY-F2025-00651` (bon `LY25-0646`) déjà réglée, le 27/03/2025 | `data/finance/factures_lyon_ebp.csv`, ligne 895 |
 | 126,01 € et 0 € | `POST /api/dictee`, puis `POST /api/dossiers/PLAN-2026-0182/ticket` |
 | 284 € HT, réglés le 10/06/2026, contrat Confort | `GET /api/dossiers/LY26-1551` ; `data/finance/factures_lyon_ebp.csv`, ligne 6476 |
 | 660 000 € de perte prévue en 2026 | `data/documents/comptes_simplifies_2024-2026.md` |

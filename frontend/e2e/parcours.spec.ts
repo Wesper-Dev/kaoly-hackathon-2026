@@ -195,6 +195,7 @@ test('la preuve sépare couverture, justesse et écarts potentiels, et montre un
   await expect(page.getByText('sans quantité supposée')).toBeVisible()
   await expect(page.getByText(/^à quantité supposée/)).toBeVisible()
   await expect(page.locator('main')).not.toContainText(/oubli/i)
+  await expect(page.getByText(/^dont 2 contrôles d'étanchéité, hors de notre offre : 52 écarts, 8\s988,87\s€ au périmètre de notre offre$/)).toBeVisible()
   for (const nom of ['Trop-facturations possibles', 'À revoir']) await expect(page.getByRole('term').filter({ hasText: nom })).toBeVisible()
   const telechargement = page.waitForEvent('download')
   await page.getByRole('link', { name: 'Télécharger la liste complète (CSV)' }).click()

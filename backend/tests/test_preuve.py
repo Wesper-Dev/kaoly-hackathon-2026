@@ -81,6 +81,12 @@ def test_les_quantites_supposees_sont_comptees_a_part(preuve):
     assert preuve["oublie_quantite_supposee"] == 35
 
 
+def test_les_controles_hors_du_contrat_sont_comptes_a_part(preuve):
+    assert preuve["hors_contrat"] == {"nombre": 2, "montant": 270.0}
+    assert preuve["au_contrat"] == {"nombre": 52, "montant": 8988.87}
+    assert (preuve["oublie"], preuve["euros"]["oublie"]) == (54, 9258.87)
+
+
 def test_un_ecart_est_potentiel_jamais_certain(preuve):
     motifs = {bon["motif"] for bon in preuve["bons"] if bon["classement"] == "oublie"}
     assert motifs == {"écart potentiel : aucune facture retrouvée",

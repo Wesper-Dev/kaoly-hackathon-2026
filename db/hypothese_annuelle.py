@@ -10,13 +10,12 @@ from datetime import date
 
 from build_db import BASE
 from relais.modele import ouvrir
-from relais.preuve import rejouer_mois
+from relais.preuve import TYPE_HORS_CONTRAT, rejouer_mois
 
 MESURES = BASE.with_name("MESURES.md")
 TITRE = "## Hypothèse annuelle"
 DECOTE = 0.30
 PART_ENCAISSEE = 0.70
-CONTROLE = "controle_etancheite"
 MOIS_DE_PREUVE = "2026-04"
 AGENCES = ("idf", "lyon")
 POSTES = {
@@ -60,7 +59,7 @@ def bons_de_l_annee(conn) -> dict[str, list[dict]]:
 
 
 def sans_controles(bons: list[dict]) -> list[dict]:
-    return [bon for bon in bons if bon["type"] != CONTROLE]
+    return [bon for bon in bons if bon["type"] != TYPE_HORS_CONTRAT]
 
 
 def ecarts_recents(bons: list[dict]) -> list[dict]:
@@ -119,7 +118,7 @@ def _tableau_par_agence(par_agence: dict[str, list[dict]], tous: list[dict]) -> 
 
 
 def _fourchette_controles(par_agence: dict[str, list[dict]], tous: list[dict]) -> list[str]:
-    en_ecart = {agence: [bon for bon in bons if bon["type"] == CONTROLE and bon["piste"]["classement"] == "oublie"]
+    en_ecart = {agence: [bon for bon in bons if bon["type"] == TYPE_HORS_CONTRAT and bon["piste"]["classement"] == "oublie"]
                 for agence, bons in par_agence.items()}
     euros = {agence: montant(sum(bon["piste"]["euros"] for bon in bons)) for agence, bons in en_ecart.items()}
     avec, sans = (totaliser(bons, avec_doutes=True) for bons in (tous, sans_controles(tous)))

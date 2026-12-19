@@ -93,6 +93,9 @@ def section_mois(conn) -> list[str]:
         "| Classement | Bons | Euros HT |", "|---|---:|---:|",
         *[f"| {LIBELLES[classe]} | {preuve[classe]} | {montant(euros[classe])} |" for classe in CLASSES],
         *[f"| exclu : {motif} | {nombre} | |" for motif, nombre in preuve["exclus"].items()], "",
+        f"- Au périmètre du contrat : {preuve['au_contrat']['nombre']} écarts, {montant(preuve['au_contrat']['montant'], 2)}. Les "
+        f"{preuve['hors_contrat']['nombre']} autres sont des contrôles d'étanchéité, hors contrat "
+        f"({montant(preuve['hors_contrat']['montant'])}).",
         f"- Écarts potentiels à quantité écrite ou sans pièce : {montant(euros['oublie_quantite_ecrite'])}.",
         f"- Écarts potentiels à quantité supposée : {montant(euros['oublie_quantite_supposee'])}, "
         f"sur {preuve['oublie_quantite_supposee']} bons, dont {montant(fluide_sans_poids(conn, preuve['bons']))} de fluide "

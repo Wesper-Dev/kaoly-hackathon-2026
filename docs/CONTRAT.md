@@ -10,23 +10,26 @@ Relais donne un responsable à chaque dossier d'intervention et prépare la fact
 et du tarif, jusqu'à la validation par un salarié du Client.
 
 ## 2. Périmètre de départ
-- Agences : Île-de-France et Lyon. Le Client peut commencer par une seule.
+- Agences : Île-de-France et Lyon. L'essai porte sur les deux ; l'abonnement se décide ensuite agence par agence.
 - Lecture des exports des logiciels en place. **Relais n'écrit ni dans Sellsy, ni dans Sage, ni dans EBP.**
 - Non compris : relances, chantiers et acomptes, contrôles d'étanchéité, reprise de bons papier en photo.
 
 ## 3. Prix
 - **490 € HT par mois et par agence**, soit 11 760 € HT pour deux agences sur douze mois payants.
+- **Chaque agence ne paie que si son propre essai passe le seuil d'achat** et que le Client l'accepte par écrit. Une seule agence
+  retenue coûte 5 880 € HT sur douze mois payants.
 - Les 30 premiers jours sont gratuits. Aucun frais de mise en service.
 - Facturation mensuelle à terme échu. Le prix ne dépend ni du nombre d'utilisateurs, ni des sommes retrouvées.
 
 ## 4. Essai de 30 jours et preuve
-1. Le Client choisit un mois clos et fournit les exports de ce mois.
+1. Pour chacune des deux agences, le Client choisit un mois clos et fournit les exports de ce mois.
 2. Relais rejoue **toutes les interventions terminées**, pas seulement celles qui ont été facturées.
 3. La comptabilité du Client examine les écarts et décide lesquels sont réels.
 4. Le bilan présente séparément les écarts confirmés, les erreurs en faveur du client final, les cas à revoir et les
    signalements à tort.
 
-Sans accord écrit du Client à la fin de l'essai, le contrat s'arrête et rien n'est dû. Le contenu du bilan et le seuil
+Le bilan est établi séparément pour chaque agence : le résultat de l'une ne compense pas celui de l'autre. Sans accord écrit du Client
+pour une agence à la fin de l'essai, le contrat s'arrête pour elle et rien n'est dû. Le contenu du bilan et le seuil
 d'achat conseillé sont décrits dans [`ESSAI-30-JOURS.md`](ESSAI-30-JOURS.md).
 
 ## 5. Durée et arrêt
@@ -57,14 +60,19 @@ ses salariés, et consulte ses représentants du personnel si la loi l'exige, av
 
 ## 9. Engagements et limites
 - Le Prestataire corrige une règle fausse dès qu'elle est signalée et indique les dossiers concernés.
-- Aucun gain n'est garanti. L'estimation de 33 à 95 k€ par an pour les deux agences, sans les contrôles
-  d'étanchéité, est une hypothèse : 95 k€ en comptant une unité pour chaque pièce dont le bon ne dit pas la quantité, 33 k€
-  sans ces pièces. Le scénario prudent donne 16 à 78 k€. Ni l'abonnement ni le temps de contrôle ne sont déduits. Le calcul est
-  dans [`db/MESURES.md`](../db/MESURES.md).
+- Aucun gain n'est garanti. Les scénarios d'écarts vont de 33 à 95 k€ HT par an pour les deux agences, sans les contrôles
+  d'étanchéité, avant abonnement et temps de contrôle. Le haut compte une unité pour chaque pièce dont le bon ne dit pas la quantité ;
+  le bas ne valorise pas ces pièces dans les écarts positifs. La décote de 30 % appliquée réduit aussi les avoirs à rendre.
+- Scénario prudent, 70 % des sommes dues encaissées et tous les trop-perçus rendus : 16 à 78 k€, soit 4 188 à 65 865 € après
+  abonnement. En bas de cette fourchette, l'équilibre demande d'encaisser 66,1 % des sommes dues, et **Lyon seul est négatif :
+  −9,0 k€ avant abonnement, −14,9 k€ après**. Paris garde 19,1 k€ après abonnement.
+- Le temps de contrôle n'est jamais déduit. Calculs : [`db/MESURES.md`](../db/MESURES.md) et `db/verifier_business.py`.
 - Niveau de service, plafond de responsabilité et assurance : TODO, avec l'avocat.
 
 ## 10. Entrée en vigueur
-Le contrat prend effet à la signature des deux parties, après accord de Me Dorval si la dépense le requiert.
+Le contrat prend effet à la signature des deux parties, après accord de Me Dorval. Les deux agences coûtent 11 760 € HT par an, plus que
+le plafond de 10 k€ fixé pendant la sauvegarde. Ce plafond vise les investissements, et Relais est une charge mensuelle résiliable ;
+mais Me Dorval valide les dépenses importantes : **son accord reste à obtenir**, même pour une seule agence.
 Droit français.
 
 | Pour le Client | Pour le Prestataire |

@@ -13,6 +13,7 @@ TOLERANCE_EUROS = 1
 DELAI_DE_CLOTURE = timedelta(weeks=6)
 DOUTES_A_REVOIR = {"DUREE_INVALIDE", "MACHINE_NON_IDENTIFIEE", "ABSENCE_HORS_DEPANNAGE"}
 EXEMPLES_PAR_CLASSE = 5
+TYPE_HORS_CONTRAT = "controle_etancheite"  # Exclu de l'offre Relais, docs/CONTRAT.md § 2.
 CLASSES = ("juste", "oublie", "a_tort", "a_revoir")
 LIBELLES = {"juste": "juste", "oublie": "écart potentiel", "a_tort": "facturé à tort", "a_revoir": "à revoir",
             "exclus": "hors calcul"}
@@ -74,6 +75,7 @@ def rejouer_mois(conn, agence: str, mois: str) -> dict:
         "agence": agence, "mois": mois, "total": len(bons), "exclus": _compter_exclus(bons),
         **{classe: len(_de_classe(bons, classe)) for classe in CLASSES},
         "oublie_quantite_supposee": len([bon for bon in _de_classe(bons, "oublie") if bon["part_supposee"]]),
+        **_par_perimetre(_de_classe(bons, "oublie")),
         "euros": _euros(bons), "couverture": _couverture(bons),
         "justesse": _justesse(retenus, "montant_du_saisi"),
         "justesse_avec_pieces_retrouvees": _justesse(retenus, "montant_du"),
@@ -162,6 +164,13 @@ def _euros(bons: list[dict]) -> dict[str, float]:
         "oublie_bons": _somme([bon for bon in oublies if bon["facture"] is None]),
         "oublie_pieces": _somme([bon for bon in oublies if bon["facture"]]),
     }
+
+
+def _par_perimetre(ecarts: list[dict]) -> dict[str, dict]:
+    """Écarts potentiels, selon que le contrat de Relais couvre ou non ce type de passage."""
+    perimetres = {"hors_contrat": [bon for bon in ecarts if bon["type"] == TYPE_HORS_CONTRAT],
+                  "au_contrat": [bon for bon in ecarts if bon["type"] != TYPE_HORS_CONTRAT]}
+    return {cle: {"nombre": len(bons), "montant": _somme(bons)} for cle, bons in perimetres.items()}
 
 
 def _somme(bons: list[dict]) -> float:

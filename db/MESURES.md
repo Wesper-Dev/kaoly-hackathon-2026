@@ -48,6 +48,7 @@ après. Au 1er décembre, tout ce qui concerne ce mois est donc arrivé.
 | exclu : preventive | 62 | |
 | exclu : rien_a_facturer | 43 | |
 
+- Au périmètre du contrat : 52 écarts, 8 988,87 €. Les 2 autres sont des contrôles d'étanchéité, hors contrat (270 €).
 - Écarts potentiels à quantité écrite ou sans pièce : 3 507 €.
 - Écarts potentiels à quantité supposée : 5 752 €, sur 35 bons, dont 158 € de fluide compté 1 kg sans poids écrit.
 - Bons sans facture retrouvée : 27 (5 305 €).

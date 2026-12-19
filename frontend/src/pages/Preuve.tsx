@@ -98,7 +98,7 @@ function Mesure({ nom, nombre, sur, taux, children }: Taux & { nom: string; chil
   )
 }
 
-function AControler({ preuve: { euros, oublie, a_tort, a_revoir } }: { preuve: Preuve }) {
+function AControler({ preuve: { euros, oublie, a_tort, a_revoir, hors_contrat, au_contrat } }: { preuve: Preuve }) {
   return (
     <section>
       <h2 className="text-xl font-bold">À contrôler par la comptabilité</h2>
@@ -107,6 +107,11 @@ function AControler({ preuve: { euros, oublie, a_tort, a_revoir } }: { preuve: P
           <Montant euros={euros.oublie_quantite_ecrite}>sans quantité supposée</Montant>
           <Montant euros={euros.oublie_quantite_supposee}>à quantité supposée : le bon cite la pièce sans dire combien, une seule est comptée</Montant>
           <dd className="text-gris">{enEuros(euros.oublie_bons)} sans facture retrouvée, {enEuros(euros.oublie_pieces)} de pièces écrites mais absentes du total facturé</dd>
+          {hors_contrat.nombre > 0 && (
+            <dd className="text-gris">
+              dont {enNombre(hors_contrat.nombre)} {hors_contrat.nombre > 1 ? 'contrôles' : 'contrôle'} d'étanchéité, hors de notre offre : {enNombre(au_contrat.nombre)} {au_contrat.nombre > 1 ? 'écarts' : 'écart'}, {enEuros(au_contrat.montant)} au périmètre de notre offre
+            </dd>
+          )}
         </Alertes>
         <Alertes nom="Trop-facturations possibles" bons={a_tort}>
           <Montant euros={euros.a_tort}>facturés comme hors contrat à des clients sous contrat</Montant>

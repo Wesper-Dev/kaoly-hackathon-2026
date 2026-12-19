@@ -110,7 +110,12 @@ export type Paiement = { etat: 'aucun' | 'en_attente' | 'expire' | 'paye'; url: 
 export type Taux = { nombre: number; sur: number; taux: number | null }
 export type Classe = 'juste' | 'oublie' | 'a_tort' | 'a_revoir'
 
+type Perimetre = { nombre: number; montant: number }
+
 export type Preuve = Record<Classe, number> & {
+  /** Écarts exclus du contrat de service de Relais, ou compris dedans ; sans lien avec le contrat du client. */
+  hors_contrat: Perimetre
+  au_contrat: Perimetre
   total: number
   exclus: Record<string, number>
   euros: Record<Classe | 'oublie_bons' | 'oublie_pieces' | 'oublie_quantite_ecrite' | 'oublie_quantite_supposee', number>

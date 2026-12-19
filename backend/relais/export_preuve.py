@@ -4,7 +4,7 @@ import csv
 import io
 from codecs import BOM_UTF8
 
-from relais.preuve import LIBELLES, rejouer_bons
+from relais.preuve import LIBELLES, TYPE_HORS_CONTRAT, rejouer_bons
 from relais.regles.facture import MOTIFS_SANS_FACTURE
 from relais.regles.tarif import arrondir
 
@@ -15,7 +15,8 @@ MOTIFS_HORS_CALCUL = MOTIFS_SANS_FACTURE | {
 }
 RAPPROCHEMENTS = {"reference": "référence du bon", "client_date_montant": "client, date et montant", None: ""}
 COLONNES = ("Bon", "Date", "Client", "Type", "Verdict", "Motif", "Facture", "Facture retrouvée par", "Montant émis HT",
-            "Montant calculé HT", "Écart HT", "Quantité supposée", "Dont quantité supposée HT", "Compte rendu")
+            "Montant calculé HT", "Écart HT", "Quantité supposée", "Dont quantité supposée HT",
+            "Au périmètre du contrat", "Compte rendu")
 
 
 def exporter_mois(conn, agence: str, mois: str) -> str:
@@ -35,7 +36,8 @@ def _decrire(bon: dict) -> tuple[str, ...]:
         MOTIFS_HORS_CALCUL.get(bon["motif"], bon["motif"]), bon["facture"] or "", RAPPROCHEMENTS[bon["rapprochement"]],
         "" if emis is None else _decimal(emis), _decimal(bon["montant_du"]),
         _decimal(arrondir(bon["montant_du"] - (emis or 0))), "oui" if bon["part_supposee"] else "non",
-        _decimal(bon["part_supposee"]), neutraliser(bon["compte_rendu"] or ""),
+        _decimal(bon["part_supposee"]), "non" if bon["type"] == TYPE_HORS_CONTRAT else "oui",
+        neutraliser(bon["compte_rendu"] or ""),
     )
 
 

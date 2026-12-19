@@ -92,14 +92,14 @@ come from `GET /api/preuve?agence=lyon&mois=2026-04`; the `/preuve` page compute
 |---|---:|---:|
 | Invoice agrees with the rules | 260 | 55,300 |
 | Potential gaps: no invoice found (27), or a part on the work order but not in the amount (27) | 54 | 9,259 |
-| Billed more than the contract allows | 16 | 2,660 |
+| Possibly billed more than the contract allows | 16 | 2,660 |
 | Left for a person to review | 73 | 7,248 |
 | Excluded: preventive visits, installations, nothing to bill | 115 | |
 
 - **These are gaps to check, not proven losses.** Of the €9,258.87, €3,507.14 does not depend on an assumed quantity and €5,751.73
   (35 jobs) assumes a quantity of one, because the work order gives none. The exports hold invoice totals, not invoice lines, so a missing part is inferred from the amount.
-- **False alarms ruled out: 52 jobs, €11,115.** Their invoice exists but carries no work-order reference. A plain join would
-  have flagged them. Example: `LY26-5876`, found on invoice `LY-F2026-01086`.
+- **False alarms ruled out: 52 jobs, €11,115.** A probable invoice was found, by customer, date and amount, but it carries no work-order reference.
+  A plain join would have flagged them. Example: `LY26-5876`, matched to invoice `LY-F2026-01086`.
 - **Coverage.** Over ten closed months, the engine can compute 96.8% of Paris jobs and 85.6% of Lyon jobs. In Lyon, some of those
   still carry an alert about an assumed quantity: 77.4% (3,904 of 5,044) raise no alert at all.
 - **Agreement with the invoice issued, within €1**, counting only parts that were typed in, on invoices that cite their
@@ -178,7 +178,8 @@ replayed each one before and after its fix. Findings and status, including what 
 [`docs/CONTRAT.md`](docs/CONTRAT.md). What the customer gets after 30 days, and when the trial should stop, is in
 [`docs/ESSAI-30-JOURS.md`](docs/ESSAI-30-JOURS.md). Both are in French.
 
-**Expected value: between €33k and €95k a year. This is a hypothesis, not a result.**
+**Scenarios of billing gaps: €33k to €95k a year excl. VAT, before the subscription and the time spent checking. This is a hypothesis,
+not a result.** In the cautious case, €4,188 to €65,865 is left after the subscription.
 
 | Potential gaps over twelve months, December 2025 to November 2026 | € thousand |
 |---|---:|
@@ -188,19 +189,30 @@ replayed each one before and after its fix. Findings and status, including what 
 | Leak checks, which the draft contract leaves out, removed from the first line | −8 |
 | **Net** | **136** |
 | **After a 30% discount** | **95** |
-| **Same, without any part whose quantity we assumed** | **33** |
+| **Same, without counting assumed parts in the positive gaps** | **33** |
 
 With leak checks counted, the range would be €39k to €101k. The gap between the two ends is the weak point of this estimate: Lyon
 work orders often name the part without saying how many.
 
-- **Cautious case: €16k to €78k.** It assumes 70% of missed billing is collected and every overcharge is paid back.
-- **Lyon depends on quantities.** Without assumed quantities, and with leak checks counted, Paris brings €29.6k and Lyon €9.7k. In the
-  cautious case, Lyon alone falls to −€7.2k. For past jobs, someone has to confirm how many parts were fitted. For new jobs,
-  Relais asks the technician when the dictation leaves the quantity out.
-- **Not deducted:** the subscription and the time spent checking.
+- **The 30% discount also shrinks the money to give back**, which flatters the result. The cautious case does not.
+- **Cautious case: €16k to €78k, or €4,188 to €65,865 after the €11,760 subscription.** It assumes 70% of missed billing is collected
+  and every overcharge is paid back. At the low end, the customer breaks even only if 66.1% of missed billing is collected.
+- **Lyon alone loses money at the low end of the cautious case: −€9.0k before the subscription, −€14.9k after.** Paris keeps €19.1k
+  after it. So the trial covers both branches, and each branch pays only if its own trial passes the threshold. For past jobs, someone
+  in Lyon has to confirm how many parts were fitted. For new jobs, Relais asks the technician when the dictation leaves the quantity out.
+- **Never deducted:** the time spent checking. The trial has to measure it.
 
 The 30% and 70% rates are our choices, not measurements, and no line proves that the money can be recovered. Recompute the table with
-`uv run db/hypothese_annuelle.py`; the detail is in [`db/MESURES.md`](db/MESURES.md).
+`uv run db/hypothese_annuelle.py`; the detail is in [`db/MESURES.md`](db/MESURES.md). The figures per branch, after the subscription, and
+the delays below come from `uv run --project backend python db/verifier_business.py`.
+
+**The real competitor is already in the house.** Paris has a field app, and Lyon does not. Extending it to Lyon would cost €702 a month in
+licences (18 × €39), according to a [company note](data/context-en/documents/deploiement_app_terrain_2025-10.md). Between the visit and
+the invoice, the median is 2 days in Paris and 15 in Lyon, on invoices already issued. For missed jobs, the app may be the better choice.
+The trial has to show what Relais finds beyond it, on the same jobs.
+
+**An approval is needed.** €11,760 a year is above the €10k limit set during the safeguard. That limit covers investments, and Relais is
+a monthly charge that can be cancelled. But the court-appointed administrator approves large expenses, so her agreement has to be obtained.
 
 **It will not save Brévane on its own.** The safeguard plan asks for roughly €1M a year. Missed billing is a symptom; the
 accounts show costs growing faster than sales. We start here because these are gaps that accounting can check, and nobody has to

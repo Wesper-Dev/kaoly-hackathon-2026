@@ -67,6 +67,14 @@ def test_les_quantites_supposees_sont_signalees(lignes, preuve):
         preuve["euros"]["oublie_quantite_supposee"])
 
 
+def test_les_controles_sont_signales_hors_du_contrat(lignes, preuve):
+    hors_contrat = [ligne for ligne in lignes if ligne["Au périmètre du contrat"] == "non"]
+    assert {ligne["Type"] for ligne in hors_contrat} == {"controle etancheite"}
+    ecarts = [ligne for ligne in hors_contrat if ligne["Verdict"] == "écart potentiel"]
+    assert {ligne["Bon"] for ligne in ecarts} == {"LY26-1351", "LY26-1584"}
+    assert sum(nombre(ligne["Écart HT"]) for ligne in ecarts) == preuve["hors_contrat"]["montant"]
+
+
 def test_un_bon_sans_facture_laisse_le_montant_emis_vide(lignes):
     sans_facture = [ligne for ligne in lignes if not ligne["Facture"]]
     assert sans_facture and all(ligne["Montant émis HT"] == "" for ligne in sans_facture)
