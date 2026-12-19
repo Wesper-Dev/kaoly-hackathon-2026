@@ -45,7 +45,7 @@ handover something can drop, and nobody is in charge of noticing.
 - **The company sells more and loses more.** Revenue went from €13.1M in 2025 to a forecast €14.2M in 2026, with a
   forecast net loss of €660k ([accounts](data/context-en/documents/comptes_simplifies_2024-2026.md)).
 - **What people believe differs from what the files show.** The president says
-  ["I'm sure we bill everything we do"](data/context-en/entretiens/01_presidente.md). Work order `LY25-0646` says otherwise:
+  ["I'm sure we bill everything we do"](data/context-en/entretiens/01_presidente.md). Work order `LY25-0646` suggests a possible exception:
   the technician wrote that he replaced a compressor, reference `COMP-KAL-100`, listed at €1,158.52. The invoice,
   `LY-F2025-00651`, is for €86.
 - **Lyon does not always see the contracts.** The Lyon planner says they
@@ -56,7 +56,7 @@ handover something can drop, and nobody is in charge of noticing.
   agreement, and the president has committed to no layoffs.
   The same people have to lose less between two desks.
 
-A dashboard would show the loss a month later. Relais acts when the technician closes the job.
+A dashboard would show the gap a month later. Relais flags potential billing gaps as soon as the technician closes the job.
 
 ## The product
 
@@ -128,7 +128,7 @@ alerts, on the 146 disagreements and on absent customers come from `uv run --pro
 
 | Claim | File | Test | Route or command that proves it |
 |---|---|---|---|
-| The prepared invoice matches invoices Brévane really issued, within €1 | `backend/relais/regles/` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY26-0646/facture` |
+| On real cases such as `LY26-0646`, the prepared invoice matches the invoice Brévane issued, within €1 | `backend/relais/regles/` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY26-0646/facture` |
 | On `LY25-0646`, the work order says the compressor was replaced, and the €86 invoice only covers one hour of labour | `backend/relais/regles/facture.py` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY25-0646` |
 | Every line carries its rule and its source | `backend/relais/regles/registre.py` | `test_regles.py` | `GET /api/dossiers/LY25-0646/facture` |
 | A closed month is replayed from all visits made, customer absent included | `backend/relais/preuve.py` | `test_preuve.py` | `GET /api/preuve?agence=lyon&mois=2026-04` |
@@ -365,6 +365,6 @@ Where we departed from our own specification: [`ECARTS.md`](ECARTS.md).
 - **AI at run time:** Claude Sonnet 5.5 through the Anthropic API (`LLM_PROVIDER=anthropic`, `LLM_MODEL=claude-sonnet-5-5`).
   Active on the live app: one dictation was read by the real model in 1.3 s. OpenRouter is supported too, tested with simulated answers only.
 - **Open source:** FastAPI, Uvicorn, Pydantic, HTTPX, React, React Router, Vite, Tailwind CSS, Playwright, pytest, Ruff, uv.
-- **External data:** none. **Sponsor tools:** TODO: list or "none".
+- **External data:** none. **Sponsor tools:** Boat (cloud sandbox, credits obtained at the event) hosts the live app; Render free tier is the backup. No other sponsor tool.
 - **Dataset and starter kit:** [Kaoly Hackathon 2026](https://github.com/abhinxx/kaoly-hackathon-2026). The organisers'
   guides are still in `docs/01` to `docs/06`.

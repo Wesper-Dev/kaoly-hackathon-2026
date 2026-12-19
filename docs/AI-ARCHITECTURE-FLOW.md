@@ -65,7 +65,7 @@ flowchart TB
 
 **Arnaud** led several orchestrators in HERDR. He set up skills and workflows, then ran audits, cross-model reviews and dry runs.
 
-**Samy** used his own agents to research KPIs, build the business case, propose two pricing plans and create a landing page and 12 pop art illustrations. The six executive KPIs were revenue capture, invoice accuracy, parts capture, job-to-invoice time, quote response time and leakage prevented.
+**Samy** used his own agents to research KPIs, build the business case, propose two pricing plans and create a landing page and 12 pop art illustrations. The six executive KPIs were revenue capture, invoice accuracy, parts capture, job-to-invoice time, quote response time and potential leakage flagged for review.
 
 We shared the KPI framework, style guide and illustrations through **Google Drive**. We made the final product decisions together.
 
