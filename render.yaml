@@ -1,0 +1,16 @@
+# Render Blueprint : https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: relais
+    runtime: docker
+    region: frankfurt
+    plan: free # voir docs/DEPLOIEMENT.md : se met en veille, à passer en payant avant le jury
+    healthCheckPath: /api/sante
+    autoDeployTrigger: commit
+    envVars: # valeurs demandées par Render à la création, jamais dans le dépôt
+      - key: LLM_PROVIDER
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        sync: false

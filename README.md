@@ -1,74 +1,227 @@
-# Kaoly Hackathon — Paris 2026
+# Relais — Brévane 2.0
 
-> **⭐ Star this repo & clone it right now to get started:**
-> ```bash
-> git clone https://github.com/abhinxx/kaoly-hackathon-2026.git
-> cd kaoly-hackathon-2026
-> ```
-> **Please star this repository** so it stays pinned at the top of your GitHub, then **clone or fork it** as your team's workspace. All instructions, AI agent skills, English memos/interviews, and the full Brévane dataset (`data/`) are included right inside.
+> **Every customer job at Brévane crosses eight departments and belongs to nobody. Relais gives each job one owner and
+> carries it to an approved invoice.**
 
-> **Don't patch Brévane. Build Brévane 2.0.**
->
-> One messy 150-person French refrigeration company. Two years of operational chaos + a live upcoming schedule (Dec 1–5). Teams of 2 build from **`10:00` to `17:30 GMT+1`** to rebuild how a traditional European SMB runs, service for service.
-
-> **The Human North Star:** *"Picture a French technician who does not speak English and barely uses a computer, driving a van to fix commercial fridges. How do you build Version 2 of this company specifically for them?"*
-
----
-
-## Step-by-Step Reading Order (Start Here)
-
-New to Kaoly and Brévane? Follow this exact order from top to bottom (takes under 5 minutes):
-
-| Step | Open This File | What You Will Learn |
-|---:|---|---|
-| **1** | [`docs/01-context-and-mission.md`](./docs/01-context-and-mission.md) | Who Kaoly is, Brévane's Paris vs. Lyon split, and the court safeguard rule (**no hiring, no firing**). |
-| **2** | [`docs/02-what-you-can-build.md`](./docs/02-what-you-can-build.md) | **No tracks, no boxes.** Build anything for Brévane 2.0 or Kaoly; live external APIs are unlocked. |
-| **3** | [`data/context-en/documents/procedure_sauvegarde_2026-10.md`](./data/context-en/documents/procedure_sauvegarde_2026-10.md) | Read the English company memos & 15 staff interviews in [`data/context-en/`](./data/context-en/) first (zero French barrier). |
-| **4** | [`docs/03-data-room-guide.md`](./docs/03-data-room-guide.md) & [`data/SCHEMA.json`](./data/SCHEMA.json) | Exact map of all 20 raw French CSV/JSONL files, delimiters, French-to-English columns, and join keys. |
-| **5** | [`docs/04-rules-and-submission.md`](./docs/04-rules-and-submission.md) | Hard **online deployment rule (no localhost!)**, 5 BuilderBase submission items, and AI Orchestration Chart rules. |
-| **6** | [`docs/05-judging-and-scoring.md`](./docs/05-judging-and-scoring.md) & [`docs/06-resources-and-logistics.md`](./docs/06-resources-and-logistics.md) | How the AI verifier + human judges grade (`35 / 30 / 25 / 10`), schedule, prizes, and cloud hosting tips. |
-
----
-
-## What Each Folder Contains
-
-| Path | What Is Inside |
+| | |
 |---|---|
-| [`docs/`](./docs/01-context-and-mission.md) | 6 short English onboarding guides (`01` to `06`). |
-| [`data/`](./data/README.md) | **Hybrid Data Room:** 20 raw French CSV & JSONL company exports (incl. active Dec 1–5 schedule) + machine-readable [`data/SCHEMA.json`](./data/SCHEMA.json) + full English copies of all 13 memos & 15 interviews in `data/context-en/`. |
-| [`.agents/skills/`](./.agents/skills/brevane-domain-primer/SKILL.md) | 4 plug-and-play `SKILL.md` packs for AI coding agents (`brevane-domain-primer`, `brevane-data-explorer`, `cloud-deploy-fast`, `hackathon-demo-craft`). |
-| [`examples/load_data.py`](./examples/load_data.py) | Working zero-spoiler Python loader that handles Paris `,` CSVs, Lyon `;` + UTF-8 BOM CSVs, French comma decimals, and JSONL streams cleanly. |
-| [`scripts/check_submission.py`](./scripts/check_submission.py) | Pre-17:30 self-check verifying your hosted URL is live (not localhost) and your `README.md` has every required link & diagram. |
-| [`templates/`](./templates/CASE-STUDY-TEMPLATE.md) | Copy-and-fill submission `README.md` template + AI Agent Orchestration Chart examples. |
+| **Team** | TODO: team name |
+| **Builders** | TODO: teammate 1 · TODO: teammate 2 |
+| **Live app** | TODO: hosted URL |
+| **Demo** | TODO: demo link |
+| **Access** | No login, no account. The interface is in French, because its users are |
+| **AI orchestration chart** | [Below](#how-we-worked-with-ai-agents), details in [`docs/orchestration.md`](docs/orchestration.md) |
 
----
+All data is synthetic. Brévane Froid & Cuisine, its customers and its staff do not exist.
 
-## Fast AI Coding Agent Guide (Claude Code · Cursor · Codex · Antigravity)
+## How we worked with AI agents
 
-This repository is built so your coding agent catches on in **under 30 seconds** right after `git clone`:
+```mermaid
+flowchart TD
+    H["Human team<br/>decides scope, arbitrates, submits"]
+    P["Pilot session · Claude<br/>splits work, reconciles reports, integrates, commits"]
+    H <--> P
+    RAW["Brévane raw exports<br/>CSV, JSONL, memos, interviews"]
 
-1. **Auto-loaded instructions:** [`AGENTS.md`](./AGENTS.md) and [`CLAUDE.md`](./CLAUDE.md) sit right in the repo root, and all 4 skills live in `.agents/skills/`.
-2. **Optional 1-command mirror** (if your harness looks inside `.claude/skills/` or `.gemini/skills/`):
-   ```bash
-   mkdir -p .claude/skills .gemini/skills && cp -R .agents/skills/* .claude/skills/ && cp -R .agents/skills/* .gemini/skills/
-   ```
-3. **First command to give your agent:**
-   > *"Read `AGENTS.md` and `data/SCHEMA.json`, run `python3 examples/load_data.py` to verify data loading, skim `data/context-en/`, and help us pick one high-leverage Brévane 2.0 product we can deploy live to the cloud within Hour 2."*
+    subgraph D["1 · Understand the data"]
+        E1["Round 1 · 4 Claude agents<br/>cash, field, interviews, messages"]
+        E2["Round 2 · 5 Claude agents<br/>P&L, customers, capacity, weak signals"]
+        DEV["...including 1 devil's advocate<br/>hunts dataset traps, downgrades our own findings"]
+        R["2 Claude research agents<br/>levers elsewhere, levers at Brévane"]
+        E1 --> E2
+        E2 --- DEV
+        E2 --> R
+    end
 
----
+    subgraph C["2 · Challenge the idea"]
+        G1["GPT reviewer<br/>re-reads our research"]
+        J["2 simulated GPT jurors, 3 review rounds<br/>62 and 64 at first, 75 and 76 at the end"]
+        X["Second Claude session<br/>contradicts the pitch"]
+    end
 
-## Event Snapshot & 5 Submission Items (Submission Closes at `17:30 GMT+1`)
+    SPEC["SPEC.md · one shared contract<br/>API shapes, interfaces, acceptance criteria"]
 
-- **When & Where:** Saturday, **19 December 2026** · `09:00–21:00 GMT+1` (Build: `10:00–17:30`) · **Albert School**, 18 Rue de Paradis, 75010 Paris ([Luma](https://luma.com/2iwa7ioo))
-- **Format & Prizes:** Teams of 2 · 1 Open Arena · **1st:** Flights to San Francisco (team) · **2nd:** Mac mini each · **3rd:** €300 cash each
-- **Hard Rule #1 (Online Only):** Judges never clone repos to run `npm run dev` or local Python servers. **Localhost-only apps are disqualified.**
-- **Submit 5 items on [BuilderBase](https://builderbase.com/event/kaoly-hackathon) before `17:30 GMT+1`:**
-  1. **Team Name**
-  2. **Public GitHub Repo URL** (your fork/repo with live URL, demo link, and chart in `README.md`)
-  3. **Live Frontend / Hosted App URL** (1-click testable online, no login wall)
-  4. **Demo Link** (any format: screen video, AI video, screenshots, slides, or interactive walkthrough)
-  5. **AI Agent Orchestration Chart** (visual Mermaid/SVG/PNG showing how you researched, built, and orchestrated AI — uploaded on BuilderBase + embedded in GitHub)
+    subgraph B["3 · Build in parallel, tests first"]
+        LA["Lot A · Claude<br/>database, rules, replay"]
+        LB["Lot B · Claude<br/>AI and API"]
+        LC["Lot C · Claude<br/>screens"]
+        LD["Lot D · Claude<br/>image, CI, docs"]
+    end
 
----
+    INT["Integration by the pilot session"]
+    QA["GPT reviewer<br/>code review and end-to-end tests"]
+    LIVE["Hosted app"]
 
-*100% synthetic data: Brévane Froid & Cuisine and every person, company, SIRET, phone number, and email inside `data/` are fictional. Never contact anyone listed in the data.*
+    RAW --> E1
+    P --> D
+    D -->|written reports and scripts| C
+    C -->|objections| P
+    P --> SPEC
+    SPEC --> LA & LB & LC & LD
+    LA & LB & LC & LD --> INT
+    INT --> QA
+    QA -->|defects| INT
+    INT --> LIVE
+```
+
+- **Models and roles.** Claude explores, specifies and builds. GPT reviews, plays the jury and tests, because a second
+  model family does not share the first one's blind spots.
+- **Parallelism.** Four build agents work at the same time in separate folders, from one written contract:
+  [`SPEC.md`](SPEC.md).
+- **Verification.** Tests come before code, and the oracle is the set of invoices Brévane really issued in the exports.
+  One agent's only job was to prove our findings wrong.
+
+## The problem
+
+Brévane repairs commercial fridges from two sites, Paris and Lyon, with different tools. A technician finishes a job. Then
+the work order is typed again, the contract is looked up, the rate is applied, the quote request is forwarded. At each
+handover something can drop, and nobody is in charge of noticing.
+
+- **The company sells more and loses more.** Revenue went from €13.1M in 2025 to a forecast €14.2M in 2026, with a
+  forecast net loss of €660k ([accounts](data/context-en/documents/comptes_simplifies_2024-2026.md)).
+- **What people believe differs from what the files show.** The president says
+  ["I'm sure we bill everything we do"](data/context-en/entretiens/01_presidente.md). Work order `LY25-0646` says otherwise:
+  the technician wrote that he replaced a compressor, reference `COMP-KAL-100`, listed at €1,158.52. The invoice,
+  `LY-F2025-00651`, is for €86.
+- **Lyon does not always see the contracts.** The Lyon planner says they
+  ["sometimes bill the call-out fee to Confort customers"](data/context-en/entretiens/07_planificatrice_lyon.md), who then
+  complain.
+- **No hiring, no layoffs.** The company is under [court safeguard](data/context-en/documents/procedure_sauvegarde_2026-10.md).
+  The same people have to lose less between two desks.
+
+A dashboard would show the loss a month later. Relais acts when the technician closes the job.
+
+## The product
+
+1. **One job, one owner.** Everyone opens the same page: customer, machine, contract, timeline, next action, owner. When
+   someone clicks "Je prends", the others see it without reloading.
+2. **The technician talks for 30 seconds.** Relais turns the French dictation into parts fitted, parts to order and
+   duration. Anything uncertain is sent back as a question. The technician confirms.
+3. **Relais prepares the invoice.** Every line shows its rule and its source: the machine, the dated contract, the rate card.
+4. **Accounting approves or corrects.** A correction is signed, dated and offered on the next similar job.
+5. **A quote request in the dictation reaches the quotes desk the same day.**
+
+**The AI understands and writes. It never computes an amount.** Amounts come from Python rules. Nothing goes to a customer
+without a human approving it.
+
+## Try it in 60 seconds
+
+1. Open the live app (TODO: URL) and search for `LY25-0646`.
+2. Compare the historical invoice, €86, with the one Relais prepares. Open the rule behind each line.
+3. On the technician screen, type or dictate: *« Compresseur hermétique remplacé, référence COMP-KAL-100, une heure sur
+   place, tout refonctionne. Le client veut un devis pour changer la vitrine. »*
+4. Confirm the ticket, then approve or correct the invoice.
+5. Open the same job in a second window and click « Je prends ». The first window updates.
+6. Open `/preuve`: a closed month in Lyon, replayed from every completed job.
+
+If the AI provider is unreachable, Relais falls back to a rule-based parser and says so on screen (« mode secours »).
+
+## Proof
+
+TODO: results of the closed-month replay, copied from `GET /api/preuve` once lot A has delivered: total jobs, excluded,
+correct, missed, wrongly billed, to review, and one false positive we ruled out.
+
+| Claim | File | Test | Route or command that proves it |
+|---|---|---|---|
+| The prepared invoice matches invoices Brévane really issued, within €1 | `backend/relais/regles/` | TODO | `GET /api/dossiers/{id}/facture` |
+| The compressor on `LY25-0646` was fitted and never billed | `backend/relais/regles/` | TODO | `GET /api/dossiers/LY25-0646` |
+| A closed month is replayed from all completed jobs, not from invoices | `backend/relais/preuve.py` | TODO | `GET /api/preuve?agence=lyon&mois=YYYY-MM` |
+| Parts to order are never billed | `backend/relais/ia.py` | TODO | `POST /api/dictee` |
+| The app still works without an AI key, and says so | `backend/relais/ia.py` | TODO | `GET /api/sante`, then `POST /api/dictee` |
+| Paris and Lyon feed one model through two connectors | `backend/relais/connecteurs/` | TODO | `make db` |
+| The database can be rebuilt from the raw exports | `db/build_db.py` | TODO | `make db` |
+| One image serves the screens and the API | `Dockerfile` | `docker/test_image.sh` | `make image` |
+
+## Business case
+
+**Offer.** €490 excl. VAT per month and per branch, after 30 free days, cancellable monthly. Both Brévane branches cost
+€11,760 over twelve paid months. A draft agreement, in French, is in [`docs/CONTRAT.md`](docs/CONTRAT.md).
+
+**Expected value: about €100k a year. This is a hypothesis, not a result.**
+
+| Yearly estimate from the exports | €k |
+|---|---:|
+| Jobs never invoiced, both branches | +116 |
+| Parts fitted in Lyon, written on the work order, never invoiced | +89 |
+| Contract customers in Lyon billed by mistake, to give back | −60 |
+| **Net** | **145** |
+| **After a 30% discount for what cannot be recovered, rounded** | **≈ 100** |
+
+These three figures come from our own analysis of the exports, before the app was built. Some jobs may be unbilled for a
+good reason the files do not show.
+
+**It will not save Brévane on its own.** The safeguard plan asks for roughly €1M a year. Missed billing is a symptom; the
+accounts show costs growing faster than sales. We start here because the money is already earned and nobody has to be
+hired to collect it.
+
+**Beyond Brévane.** Lift, heating, plumbing and kitchen maintenance firms share the same chain: a visit, a contract, a rate
+card, an invoice. Connecting another company means writing one connector and one set of rules.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    X["data/<br/>raw Paris and Lyon exports"] --> K["connecteurs/<br/>idf.py, lyon.py"]
+    K --> DB[("SQLite<br/>one shared model")]
+    DB --> RG["regles/<br/>pure Python rules"]
+    V["French dictation"] --> IA["ia.py<br/>LLM, or rule-based fallback"]
+    IA -->|ticket, confirmed by the technician| RG
+    RG --> API["FastAPI"]
+    API --> UI["React screens<br/>technician, job, proof"]
+    UI -->|approval, signed correction| API
+    API --> DB
+```
+
+One container serves the screens and the API on one port. Patterns, where they are used:
+
+| Pattern | Where | Why |
+|---|---|---|
+| Adapter | `backend/relais/connecteurs/` | One file per source system, one common model |
+| Strategy | `backend/relais/ia.py` | Swap the AI provider, or fall back to rules, without touching the rest |
+| Repository | `backend/relais/modele.py` | SQL stays in one place |
+| Composable rules | `backend/relais/regles/` | Each billing rule is a pure function with a code, a text and a source |
+
+## Database
+
+- Schema: [`db/schema.sql`](db/schema.sql).
+- A copy is in this repository: [`db/relais.sqlite`](db/relais.sqlite), built from `data/`, with no visitor input.
+- Rebuild it: `uv run db/build_db.py` (or `make db`).
+- The hosted app works on a copy made at startup. `POST /api/demo/reset` restores the original.
+
+## Check it yourself
+
+The live app needs no setup. To inspect the code ([uv](https://docs.astral.sh/uv/), Node 24 and Docker):
+
+```sh
+make db       # rebuild the database from the raw exports
+make test     # backend tests
+make dev      # API and screens, with reload
+make image    # build the container, run it, check it over HTTP
+```
+
+Every push runs ruff, pytest and the frontend build: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+Hosting steps, in French: [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
+
+## Known limits
+
+- **Relais prepares, it does not send.** Nothing is written to Sellsy, Sage or EBP.
+- **The data is a synthetic export.** A rule that holds here still has to be checked against a real company's books.
+- **20% of Lyon's job invoices carry no work-order reference** (1,721). We match them by customer, date and amount before
+  calling a job unbilled. A wrong match remains possible.
+- **Matching a past invoice does not make it right.** Agreement with history can reproduce a historical mistake, which is
+  why the replay starts from jobs and lists the cases to review separately.
+- **The demo is shared and forgetful.** There are no user accounts: the name on an approval is declared, not verified.
+  Entries disappear when the server restarts.
+- **Dictated text is sent to the configured AI provider** when a key is set.
+- **Not built:** reminders, projects and deposits, leak inspections, photos of paper work orders.
+
+Where we departed from our own specification: [`ECARTS.md`](ECARTS.md).
+
+## Credits
+
+- **Hosting:** Render (Docker). TODO: confirm once deployed.
+- **AI at run time:** TODO: provider and model actually used, via OpenRouter or Anthropic.
+- **Open source:** FastAPI, Uvicorn, Pydantic, HTTPX, React, React Router, Vite, Tailwind CSS, Playwright, pytest, Ruff, uv.
+- **External data:** none. **Sponsor tools:** TODO: list or "none".
+- **Dataset and starter kit:** [Kaoly Hackathon 2026](https://github.com/abhinxx/kaoly-hackathon-2026). The organisers'
+  guides are still in `docs/01` to `docs/06`.

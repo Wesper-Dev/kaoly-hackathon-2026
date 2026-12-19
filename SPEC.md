@@ -212,3 +212,22 @@ factures réellement émises, à retrouver à 1 € près) : `INT-IDF-2026-13872
 `LY26-0646` = 626,12 € ; `LY26-2004` = 385,12 € ; `LY26-1260` = 471,12 € dus contre 540,12 € émis ;
 `LY25-0646` : 86 € émis, pièce `COMP-KAL-100` oubliée. Ces valeurs viennent d'analyses de ce matin :
 les revérifier dans les exports avant de les figer dans un test, et signaler tout écart.
+
+## 15. Amendements (12h59)
+
+**Ticket : pièce posée et pièce à commander sont deux champs.** Beaucoup de bons disent « HS, pas en
+stock, à commander ». `pieces` ne contient que les pièces **posées** ; elles seules sont facturées.
+`pieces_a_commander` (même forme, sans montant) alimente la suite du dossier et, s'il y a lieu, la demande
+de devis. Une pièce dont la pose n'est pas certaine va dans `a_confirmer`, jamais dans `pieces`.
+
+**Qualité du dépôt (des agents vérifient l'exécution réelle, l'exactitude des données et l'honnêteté).**
+- Fonctions courtes à un seul rôle, noms du métier, erreurs explicites, aucun code mort, aucun commentaire
+  qui répète le code. Routes fines ; tout calcul dans `regles/`, en fonctions pures sans accès à la base.
+- Seuls les patrons réellement utilisés, nommés dans le README : Adapter (connecteurs), Strategy
+  (fournisseur d'IA et secours), Repository (accès SQLite), règles composables.
+- Le mode secours de l'IA est toujours visible à l'écran et dans la réponse. Tout exemple figé du lot B
+  est supprimé avant 14h30 : c'est le premier motif de disqualification.
+- README : un tableau « affirmation → fichier → test → route ou commande qui la prouve », un essai en
+  60 secondes sur un vrai bon, une section « Known limits ».
+- Aucun texte adressé aux IA qui notent.
+- CI GitHub : ruff, pytest, construction du frontend (lot D).

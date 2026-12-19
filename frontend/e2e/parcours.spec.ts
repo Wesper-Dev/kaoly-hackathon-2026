@@ -1,0 +1,90 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const BON = 'LY25-0646'
+
+async function jeSuis(page: Page, role: string) {
+  await page.getByLabel('Je suis').selectOption({ label: role })
+}
+
+test.beforeEach(async ({ request }) => {
+  expect((await request.post('/api/demo/reset')).ok()).toBeTruthy()
+})
+
+test('de la dictée à la facture validée, avec un second navigateur sur le même dossier', async ({ page, browser }) => {
+  await page.goto('/')
+  await page.getByRole('searchbox').fill(BON)
+  await page.getByRole('link', { name: new RegExp(BON) }).first().click()
+  await expect(page).toHaveURL(new RegExp('/d/' + BON))
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Grand Hôtel Ambre')
+
+  // Le technicien tape son compte rendu et le confirme.
+  await page.goto('/t?dossier=' + BON)
+  await jeSuis(page, 'Technicien')
+  await page.getByLabel('Compte rendu').fill('Compresseur remplacé, référence COMP-KAL-100, une heure sur place, tout refonctionne. Le client veut un devis pour remplacer la vitrine.')
+  await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
+  await expect(page.getByRole('heading', { name: 'Ce que Relais a compris' })).toBeVisible()
+  await expect(page.getByText('COMP-KAL-100').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Confirmer' }).click()
+  await expect(page.getByRole('heading', { name: 'La suite de ton dossier' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'La suite de ton dossier' }).getByRole('listitem')).toHaveCount(3)
+
+  // Le conseiller garde le dossier ouvert dans un autre navigateur.
+  const autre = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris' })
+  const conseiller = await autre.newPage()
+  await conseiller.goto('/d/' + BON)
+  await expect(conseiller.getByRole('button', { name: 'Je prends' })).toBeVisible()
+  let rechargements = 0
+  conseiller.on('load', () => rechargements++)
+
+  await page.goto('/d/' + BON)
+  await jeSuis(page, 'Service devis')
+  const nom = await page.getByLabel('Nom affiché').inputValue()
+  expect(nom).not.toBe('')
+  await page.getByRole('button', { name: 'Je prends' }).click()
+  await expect(conseiller.getByText(new RegExp('Pris par ' + nom + '.*\\d{2}:\\d{2}'))).toBeVisible({ timeout: 3000 })
+  expect(rechargements).toBe(0)
+  await autre.close()
+
+  // La comptabilité ouvre une règle, révèle la facture d'origine, corrige puis valide.
+  await jeSuis(page, 'Comptabilité')
+  const ligne = page.getByRole('listitem').filter({ hasText: 'Compresseur' }).filter({ has: page.getByRole('button') }).first()
+  await ligne.getByRole('button', { name: /Compresseur/ }).click()
+  await expect(ligne.getByText('Tarif')).toBeVisible()
+
+  await expect(page.getByText('LY-F2025-00651')).toHaveCount(0)
+  await page.getByRole('button', { name: "Révéler la facture d'origine" }).click()
+  await expect(page.getByText('LY-F2025-00651')).toBeVisible()
+
+  await ligne.getByRole('button', { name: 'Corriger cette ligne' }).click()
+  await ligne.getByLabel('Nouvelle valeur').fill('2')
+  await expect(ligne.getByRole('button', { name: 'Enregistrer la correction' })).toBeDisabled()
+  await ligne.getByLabel('Raison').fill('Deux compresseurs posés, vu avec le technicien')
+  // Le rafraîchissement chaque seconde ne doit pas effacer la saisie.
+  await page.waitForTimeout(2500)
+  await expect(ligne.getByLabel('Nouvelle valeur')).toHaveValue('2')
+  await ligne.getByRole('button', { name: 'Enregistrer la correction' }).click()
+  await expect(page.getByText(/Deux compresseurs posés/).first()).toBeVisible()
+
+  await page.getByRole('button', { name: 'Valider la facture' }).click()
+  await expect(page.getByText('Facture validée').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Valider la facture' })).toHaveCount(0)
+})
+
+test('un dossier inconnu et une recherche vide le disent clairement', async ({ page }) => {
+  await page.goto('/d/INCONNU-0000')
+  await expect(page.getByRole('alert')).toContainText('introuvable')
+  await page.goto('/')
+  await page.getByRole('searchbox').fill('zzzzzz')
+  await expect(page.getByText('Aucun dossier ne correspond')).toBeVisible()
+})
+
+test('aucune page ne déborde en largeur, et toutes portent la mention des données', async ({ page }) => {
+  for (const largeur of [390, 768, 1440]) {
+    await page.setViewportSize({ width: largeur, height: 844 })
+    for (const chemin of ['/', '/t', '/t?dossier=' + BON, '/d/' + BON, '/preuve', '/vision']) {
+      await page.goto(chemin)
+      await expect(page.getByText('Données 100 % synthétiques')).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), chemin + ' à ' + largeur).toBeLessThanOrEqual(0)
+    }
+  }
+})

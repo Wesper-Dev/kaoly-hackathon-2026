@@ -14,3 +14,17 @@ node_modules/
 dist/
 .next/
 *.zip
+
+# Relais
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+frontend/dist/
+.cache/
+travail*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.env
+frontend/test-results/
+frontend/playwright-report/

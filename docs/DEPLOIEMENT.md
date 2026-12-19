@@ -1,0 +1,102 @@
+# Mettre Relais en ligne
+
+L'application tient dans une seule image Docker : écrans, API et base de départ, sur un seul port (`PORT`).
+Au démarrage, la base de départ est copiée vers une copie de travail. **Chaque redémarrage efface donc les saisies.**
+
+## Avant de commencer
+
+1. `docker/test_image.sh complet` se termine par `COMPLET`.
+2. `db/relais.sqlite` est dans le commit : Render construit à partir de GitHub, pas de votre disque.
+3. Le tout est poussé sur la branche à déployer.
+
+## Render, clic par clic
+
+1. Ouvrir <https://dashboard.render.com> et se connecter avec GitHub.
+2. En haut à droite : **New**, puis **Blueprint**.
+3. À côté du dépôt `kaoly-hackathon-2026`, cliquer **Connect**. S'il n'apparaît pas, autoriser Render à lire ce
+   dépôt dans GitHub, puis revenir.
+4. **Blueprint Name** : `relais`. **Branch** : `main`. Laisser **Blueprint Path** vide : `render.yaml` est à la racine.
+5. Render demande trois valeurs :
+
+   | Variable | Valeur |
+   |---|---|
+   | `LLM_PROVIDER` | `openrouter` ou `anthropic` |
+   | `LLM_API_KEY` | la clé, collée ici et nulle part ailleurs |
+   | `LLM_MODEL` | l'identifiant du modèle chez ce fournisseur |
+
+   Sans clé valable, l'application fonctionne en mode secours et l'affiche.
+6. Cliquer **Deploy Blueprint**. Ouvrir le service `relais`, onglet **Logs**, et attendre qu'il passe à **Live**.
+7. Copier l'adresse `https://….onrender.com` affichée en haut du service.
+8. Contrôler :
+   ```
+   curl -s https://ADRESSE/api/sante
+   python3 scripts/check_submission.py --url https://ADRESSE
+   ```
+   Puis ouvrir l'adresse en navigation privée, sur ordinateur et sur téléphone.
+9. Reporter l'adresse dans le `README.md`.
+
+Chaque `git push` sur la branche redéploie. Si la nouvelle version ne répond pas sur `/api/sante`, Render garde
+l'ancienne.
+
+### Avant le passage du jury : quitter l'offre gratuite
+
+L'offre gratuite met le service en veille après 15 minutes sans visite ; le réveil prend environ une minute et
+efface les saisies. Elle ne donne que 0,1 processeur. Pour l'éviter :
+service `relais`, menu **Settings**, rubrique **Instance Type**, choisir une offre payante à 0,5 processeur et 512 Mo ou plus.
+Vérifier le prix affiché avant de confirmer. Reporter aussi ce choix dans `render.yaml` (`plan: 0.5c-512mb`), sinon la
+prochaine synchronisation du Blueprint remettrait `free`.
+
+### Changer une clé plus tard
+
+Service `relais`, onglet **Environment**, modifier la valeur, **Save Changes**. Render ignore les variables
+`sync: false` d'un Blueprint déjà créé : il faut passer par cet écran.
+
+## La même image sur un VPS, avec Docker et Caddy
+
+Il faut un serveur Linux avec Docker, un nom de domaine dont l'enregistrement DNS A pointe vers lui, et les ports 80 et
+443 ouverts.
+
+```sh
+git clone https://github.com/Wesper-Dev/kaoly-hackathon-2026.git relais && cd relais
+docker build -t relais .
+
+# Clé hors du dépôt, lisible par vous seul
+install -m 600 /dev/null ~/relais.env
+nano ~/relais.env          # LLM_PROVIDER=…  LLM_API_KEY=…  LLM_MODEL=…   une variable par ligne
+
+docker network create web
+docker run -d --name relais --network web --restart unless-stopped --env-file ~/relais.env relais
+```
+
+`~/Caddyfile` (Caddy obtient et renouvelle seul le certificat HTTPS) :
+
+```
+relais.votre-domaine.fr {
+    reverse_proxy relais:8765
+}
+```
+
+```sh
+docker run -d --name caddy --network web --restart unless-stopped -p 80:80 -p 443:443 \
+  -v ~/Caddyfile:/etc/caddy/Caddyfile:ro -v caddy_data:/data caddy:2
+curl -s https://relais.votre-domaine.fr/api/sante
+```
+
+Mettre à jour :
+
+```sh
+git pull && docker build -t relais . && docker rm -f relais
+docker run -d --name relais --network web --restart unless-stopped --env-file ~/relais.env relais
+```
+
+## En cas de problème
+
+| Symptôme | Cause probable |
+|---|---|
+| Page « Relais arrive » | L'API, la base ou les écrans manquent dans le commit ; `/api/sante` dit lesquels |
+| Le déploiement échoue sur le contrôle de santé | L'API ne démarre pas : lire l'onglet **Logs** |
+| « Mode secours » affiché | Clé absente, refusée, ou fournisseur injoignable |
+| Les saisies ont disparu | Redémarrage ou veille : c'est le fonctionnement prévu de la démo |
+
+Le parcours Render décrit ici suit la documentation du 19/12/2026 ; il n'a pas été exécuté par l'agent qui l'a écrit.
+La partie VPS n'a pas été essayée sur un vrai serveur.

@@ -1,0 +1,16 @@
+# Liste blanche : seul ce qui sert à l'exécution entre dans l'image.
+*
+!docker
+!backend
+!frontend
+!db
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/test-results
+**/playwright-report
+**/.env*
+**/.DS_Store
+**/*.sqlite-*
