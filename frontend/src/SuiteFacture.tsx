@@ -4,8 +4,8 @@ import { LienACopier } from './LienACopier.tsx'
 import { enDate } from './libelles.ts'
 import { Alerte } from './ui.tsx'
 
-/** Chaque lecture interroge Stripe : inutile d'aller au rythme du dossier. */
-const PERIODE_MS = 3000
+/** L'API relit Stripe toutes les 5 secondes au plus. */
+const PERIODE_MS = 5000
 
 export function ExportFacture({ id }: { id: string }) {
   return (

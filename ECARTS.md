@@ -88,6 +88,10 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **Bon de démonstration** : `LY25-0646` est le seul identifiant écrit dans l'interface (deux liens de l'accueil). Aucun montant n'y est écrit.
 - **Machine et contrat** : l'API ne donne pas de date par information. L'écran affiche la source et la date de l'export.
 - **`127.0.0.1` dans `vite.config.ts` et `playwright.config.ts`** (§ 10, critère 7) : outils de développement seulement. `src/` n'appelle que `/api`.
+- **Points à vérifier** : Confirmer et Valider restent désactivés tant qu'un point n'est pas coché. L'API n'impose (409) que
+  les points du compte rendu ; ceux de la facture (`a_verifier`) sont bloqués par l'écran seul, et les cases cochées n'y sont pas enregistrées.
+- **Paiement** : écran testé avec des réponses simulées, jamais avec une vraie clé de test Stripe.
+- **Facture structurée** : l'écran ajoute à la mention demandée que le SIREN et le numéro de TVA de Brévane restent à compléter.
 - **« Qui d'autre ? »** : la route existe, pas l'écran. Décision prévue à 15h00 (§ 11).
 - **Micro** : reconnaissance vocale du navigateur, donc absente de Firefox et soumise à HTTPS. Selon le navigateur, la voix
   peut être traitée par les serveurs de son éditeur. Le champ de texte est toujours là.

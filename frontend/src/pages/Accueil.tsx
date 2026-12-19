@@ -19,7 +19,7 @@ export function Accueil() {
           <Moment vers={'/t?dossier=' + BON_DEMO} titre="Dicter un compte rendu">
             Au téléphone, dans la camionnette : parler, relire, confirmer. La facture se prépare seule.
           </Moment>
-          <Moment vers={'/d/' + BON_DEMO} titre="Retrouver la pièce oubliée">
+          <Moment vers={'/d/' + BON_DEMO} titre="Retrouver la pièce absente de la facture">
             Le bon {BON_DEMO}, à Lyon : la facture préparée, règle par règle, face à celle d'origine.
           </Moment>
         </div>

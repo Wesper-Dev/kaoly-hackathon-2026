@@ -19,6 +19,7 @@ for (const [nom, taille] of Object.entries(TAILLES)) {
     await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
     await page.getByRole('button', { name: 'Confirmer' }).waitFor()
     await capturer(page, '3-relire')
+    for (const point of await page.getByRole('checkbox').all()) await point.check()
     await page.getByRole('button', { name: 'Confirmer' }).click()
     await page.getByRole('heading', { name: 'La suite de ton dossier' }).waitFor()
     await capturer(page, '4-suite')

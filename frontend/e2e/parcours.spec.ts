@@ -8,7 +8,9 @@ async function jeSuis(page: Page, role: string) {
 }
 
 async function cocherLesPoints(page: Page) {
-  for (const point of await page.getByRole('group', { name: /À vérifier/ }).getByRole('checkbox').all()) await point.check()
+  const points = page.getByRole('group', { name: /À vérifier/ }).getByRole('checkbox')
+  await points.first().waitFor()
+  for (const point of await points.all()) await point.check()
 }
 
 test.beforeEach(async ({ request }) => {
@@ -31,6 +33,7 @@ test('de la dictée à la facture validée, avec un second navigateur sur le mê
   await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
   await expect(page.getByRole('heading', { name: 'Ce que Relais a compris' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Pièces posées' }).getByText('COMP-KAL-100')).toBeVisible()
+  await cocherLesPoints(page)
   await page.getByRole('button', { name: 'Confirmer' }).click()
   await expect(page.getByRole('heading', { name: 'La suite de ton dossier' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'La suite de ton dossier' }).getByRole('listitem')).toHaveCount(3)
@@ -109,6 +112,7 @@ test('une référence incertaine se choisit parmi les candidats ou dans le catal
   await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
   const posees = page.getByRole('list', { name: 'Pièces posées' })
   await expect(posees.getByText('Référence à choisir')).toBeVisible()
+  await cocherLesPoints(page)
   await expect(page.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
   const candidats = posees.getByRole('button', { name: /JOINT-/ })
   expect(await candidats.count()).toBeLessThanOrEqual(5)
@@ -132,6 +136,7 @@ for (const bon of ['PLAN-2026-0010', 'INT-IDF-2026-18297']) {
     await page.goto('/t?dossier=' + bon)
     await page.getByLabel('Compte rendu').fill('Contacteur remplacé, référence CONTA-UNI-100, deux heures sur place, panne résolue.')
     await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
+    await cocherLesPoints(page)
     await page.getByRole('button', { name: 'Confirmer' }).click()
     await page.getByRole('link', { name: 'Voir le dossier' }).click()
     await page.getByRole('button', { name: 'Valider la facture' }).click()
@@ -243,7 +248,7 @@ test('le lien de paiement passe de créé à payé', async ({ page }) => {
   await page.getByRole('button', { name: 'Créer un lien de paiement (mode test)' }).click()
   await expect(page.getByLabel('Lien de paiement')).toHaveValue(/checkout\.stripe\.com/)
   etat = 'paye'
-  await expect(page.getByText(/Payé \(mode test\), le/)).toBeVisible()
+  await expect(page.getByText(/Payé \(mode test\), le/)).toBeVisible({ timeout: 8000 })
 })
 
 test('un dossier inconnu et une recherche vide le disent clairement', async ({ page }) => {
