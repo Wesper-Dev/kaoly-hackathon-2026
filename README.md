@@ -1,7 +1,9 @@
 # Relais — Brévane 2.0
 
-> **Who checks that the part on the work order is on the invoice? Relais gives each Brévane job one owner and carries it to an
-> approved invoice.**
+> **Revenue protection for field-service businesses: from the technician's report to the right invoice.**
+>
+> Who checks that the part on the work order is on the invoice? Relais gives each job one owner, and prepares an invoice that
+> accounting approves.
 
 | | |
 |---|---|
@@ -48,7 +50,9 @@ handover something can drop, and nobody is in charge of noticing.
 - **Lyon does not always see the contracts.** The Lyon planner says they
   ["sometimes bill the call-out fee to Confort customers"](data/context-en/entretiens/07_planificatrice_lyon.md), who then
   complain.
-- **No hiring, no layoffs.** The company is under [court safeguard](data/context-en/documents/procedure_sauvegarde_2026-10.md).
+- **No hiring without approval, and a promise of no layoffs.** The company is under
+  [court safeguard](data/context-en/documents/procedure_sauvegarde_2026-10.md): hiring needs the court-appointed administrator's
+  agreement, and the president has committed to no layoffs.
   The same people have to lose less between two desks.
 
 A dashboard would show the loss a month later. Relais acts when the technician closes the job.
@@ -65,6 +69,12 @@ A dashboard would show the loss a month later. Relais acts when the technician c
 5. **A quote request in the dictation is recorded on the job at once**, ready for the quotes desk to take. The home page
    lists requests nobody has taken, oldest first. Nobody is notified yet.
 
+6. **Manufacturer warranties, in the Premium plan.** The `/garanties` page lists parts fitted on machines still under warranty, with no claim filed. It
+   sorts them by deadline and prepares the claim text. A person checks it and sends it. On the data of 1 December 2026, 18 parts can still be
+   claimed, for a **potential** €4,722.50 excl. VAT. Over twelve months, 98 of 138 eligible parts had no claim, a potential €22,538.54, but
+   the 60-day deadline has passed for most of them. These are not sums owed. Of the past claims that manufacturers decided, 37 of 51 were
+   accepted. That leaves out 11 refused for being late and 22 still waiting.
+
 **The AI understands and writes. It never computes an amount.** Amounts come from Python rules. Nothing goes to a customer
 without a human approving it.
 
@@ -79,13 +89,14 @@ without a human approving it.
    covers the visit and the labour, not the part. Use your own words if you prefer.
 4. Pick « Comptabilité », then approve or correct the invoice.
 5. Open the job in two windows. In one, pick « Service devis » and click « Je prends ». The other updates by itself.
-6. Open `/preuve`: Lyon, April 2026, replayed from every visit made.
+6. Open `/dirigeant`: six indicators, Paris and Lyon side by side.
+7. Open `/preuve`, a demonstration of the Premium audit: Lyon, April 2026, replayed from every visit made.
 
 If the AI provider is unreachable, Relais falls back to a rule-based parser and says so on screen (« mode secours »).
 
 ## Proof
 
-**One closed month, replayed from the jobs and not from the invoices.** Lyon, April 2026, 518 visits: 506 completed and 12 where the customer was absent. These figures
+**One closed month, replayed from the jobs and not from the invoices.** This is what the Premium plan would do with past jobs. Lyon, April 2026, 518 visits: 506 completed and 12 where the customer was absent. These figures
 come from `GET /api/preuve?agence=lyon&mois=2026-04`; the `/preuve` page computes them live.
 
 | Verdict | Jobs | € excl. VAT |
@@ -102,9 +113,9 @@ come from `GET /api/preuve?agence=lyon&mois=2026-04`; the `/preuve` page compute
   A plain join would have flagged them. Example: `LY26-5876`, matched to invoice `LY-F2026-01086`.
 - **Coverage.** Over ten closed months, the engine can compute 96.8% of Paris jobs and 85.6% of Lyon jobs. In Lyon, some of those
   still carry an alert about an assumed quantity: 77.4% (3,904 of 5,044) raise no alert at all.
-- **Agreement with the invoice issued, within €1**, counting only parts that were typed in, on invoices that cite their
+- **Agreement with the invoice issued, within €1**, over the same ten months and not April alone, counting only parts that were typed in, on invoices that cite their
   job. Without a contract: 99.4% in Paris, 99.7% in Lyon. Under contract: 100%
-  in Paris, but **46.7% in Lyon**. In 144 of those 146 Lyon disagreements, the invoice is within €1 of what a customer with
+  in Paris, but **46.7% in Lyon** (128 of 274). In 144 of those 146 Lyon disagreements, the invoice is within €1 of what a customer with
   no contract would pay. The replay classes 139 of them (95.2%) as billed too much and leaves the others for review. Add the parts we read from the text and Lyon without a contract drops to 89.5%: that difference is the gap Relais looks for.
 
 All measurements, and how the matching was tested by hiding known references: [`db/MESURES.md`](db/MESURES.md). The figures on
@@ -125,6 +136,7 @@ alerts, on the 146 disagreements and on absent customers come from `uv run --pro
 | If two people click « Je prends » together, only one gets the quote request | `backend/relais/memoire.py` | `test_api.py` | `POST /api/dossiers/{id}/devis/prendre` |
 | Paris and Lyon feed one model through two connectors | `backend/relais/connecteurs/` | `test_modele.py` | `make db` |
 | The whole journey works in a browser, with a second window on the same job | `frontend/src/pages/` | `frontend/e2e/parcours.spec.ts` | Steps above |
+| Parts under manufacturer warranty with no claim filed are listed by deadline | `backend/relais/garanties.py` | `test_garanties.py` | `GET /api/garanties` |
 | A customer can follow their job on a signed public page, with no amount on it | `backend/relais/suivi.py` | `test_suivi.py` | `POST /api/dossiers/{id}/suivi/lien`, then `GET /api/suivi/{token}` |
 | An approved invoice exports as structured XML with the same totals | `backend/relais/facture_electronique.py` | `test_facture_electronique.py` | `GET /api/dossiers/{id}/facture/export.xml` |
 | An approved invoice can get a Stripe test payment link, and a live key is refused | `backend/relais/paiement.py` | `test_paiement.py` | `POST /api/dossiers/{id}/paiement/lien` |
@@ -173,13 +185,40 @@ replayed each one before and after its fix. Findings and status, including what 
 
 ## Business case
 
-**Offer.** €490 excl. VAT per month and per branch, after 30 free days, cancellable monthly. Both Brévane branches cost
-€11,760 over twelve paid months. The draft agreement is in
-[`docs/CONTRAT.md`](docs/CONTRAT.md). What the customer gets after 30 days, and when the trial should stop, is in
-[`docs/ESSAI-30-JOURS.md`](docs/ESSAI-30-JOURS.md). Both are in French.
+**Two plans, after a free 30-day trial.** Prices exclude VAT. They are hypotheses to test with customers, not validated prices.
 
-**Scenarios of billing gaps: €33k to €95k a year excl. VAT, before the subscription and the time spent checking. This is a hypothesis,
-not a result.** In the cautious case, €4,188 to €65,865 is left after the subscription.
+| Plan | Per branch and month | Two branches, one year | What it covers |
+|---|---:|---:|---|
+| **Essential** | **€299** | €7,176 | Day-to-day billing: reports read by the AI, contract and price checks, invoices prepared, alerts on missing information, billing indicators |
+| **Premium** | **€490** | €11,760 | Essential, plus the audit of past jobs: missed invoices, missing parts, overcharges. Manufacturer warranties, quote follow-up and a view across branches |
+
+**The trial covers new jobs only.** It runs day-to-day billing on them, next to the usual process. It does not search past jobs, correct old
+omissions or estimate a recovery: that audit belongs to Premium. Any error seen on a trial job is shown, even when Relais made it. Each branch decides
+on its own, and can cancel at the end of any month. The draft agreement is in [`docs/CONTRAT.md`](docs/CONTRAT.md), the trial in
+[`docs/ESSAI-30-JOURS.md`](docs/ESSAI-30-JOURS.md), both in French. The live demo does not separate the plans: it shows everything.
+
+**Six indicators for the manager.** The trial measures them on new jobs. The `/dirigeant` page shows where Brévane stands on twelve past months,
+December 2025 to November 2026:
+
+| Indicator | What it measures | Paris | Lyon | Target to test |
+|---|---|---:|---:|---|
+| Revenue capture | Billable visits that have an invoice | 98.4% | 91.3% | 98% or more |
+| Invoice accuracy | Invoices equal to what the rules compute, parts written on the work order included | 99.5% | 85.2% | 98% or more |
+| Parts capture | Billable parts fitted that the invoice total accounts for | 99.0% | 51.6% | 98% or more |
+| Job-to-invoice time | Median from the visit to its invoice | 2 days | 15 days | Same day |
+| Quote response | From the request to a named owner | Not measurable | Not measurable | Same day |
+| Leakage | Potential gaps flagged, excl. VAT | €43,526 | €145,796 | Tracked monthly |
+
+- **These are starting points, not results of Relais.** The targets are unproven. The trial has to show leakage *prevented*: missing charges corrected
+  before invoicing. It reports amounts found, corrected, invoiced and collected separately.
+- **Paris already meets the first three targets.** The room for improvement is in Lyon.
+- **Limits.** Of Lyon's €145,796, €81,273 assumes one unit per part because the work order gives no quantity. Parts are inferred from invoice totals. Jobs left
+  for review are not counted, so these totals differ from the scenarios below. No export dates the pick-up of a quote request. Recompute:
+  `uv run db/verifier_indicateurs.py`, detail in [`db/MESURES.md`](db/MESURES.md).
+
+**What Premium's audit would look at: scenarios of €33k to €95k excl. VAT over twelve months of past jobs, before the subscription and
+the time spent checking. This is a hypothesis, not a result.** In the cautious case, €4,188 to €65,865 is left after a year of Premium. Old gaps
+can be recovered only once, and some can no longer be billed. After that, the subscription has to pay for itself by preventing new ones.
 
 | Potential gaps over twelve months, December 2025 to November 2026 | € thousand |
 |---|---:|
@@ -195,10 +234,10 @@ With leak checks counted, the range would be €39k to €101k. The gap between 
 work orders often name the part without saying how many.
 
 - **The 30% discount also shrinks the money to give back**, which flatters the result. The cautious case does not.
-- **Cautious case: €16k to €78k, or €4,188 to €65,865 after the €11,760 subscription.** It assumes 70% of missed billing is collected
+- **Cautious case: €16k to €78k, or €4,188 to €65,865 after a year of Premium.** It assumes 70% of missed billing is collected
   and every overcharge is paid back. At the low end, the customer breaks even only if 66.1% of missed billing is collected.
 - **Lyon alone loses money at the low end of the cautious case: −€9.0k before the subscription, −€14.9k after.** Paris keeps €19.1k
-  after it. So the trial covers both branches, and each branch pays only if its own trial passes the threshold. For past jobs, someone
+  after it. So each branch decides separately. For past jobs, someone
   in Lyon has to confirm how many parts were fitted. For new jobs, Relais asks the technician when the dictation leaves the quantity out.
 - **Never deducted:** the time spent checking. The trial has to measure it.
 
@@ -209,10 +248,11 @@ the delays below come from `uv run --project backend python db/verifier_business
 **The real competitor is already in the house.** Paris has a field app, and Lyon does not. Extending it to Lyon would cost €702 a month in
 licences (18 × €39), according to a [company note](data/context-en/documents/deploiement_app_terrain_2025-10.md). Between the visit and
 the invoice, the median is 2 days in Paris and 15 in Lyon, on invoices already issued. For missed jobs, the app may be the better choice.
-The trial has to show what Relais finds beyond it, on the same jobs.
+The trial has to show what Relais adds, on the same new jobs.
 
-**An approval is needed.** €11,760 a year is above the €10k limit set during the safeguard. That limit covers investments, and Relais is
-a monthly charge that can be cancelled. But the court-appointed administrator approves large expenses, so her agreement has to be obtained.
+**An approval is needed.** Premium for two branches, €11,760 a year, is above the €10k limit set during the safeguard. Essential, €7,176, is
+below it. That limit covers investments, and Relais is
+a monthly charge that can be cancelled. But the court-appointed administrator approves large expenses, so her agreement has to be obtained either way.
 
 **It will not save Brévane on its own.** The safeguard plan asks for roughly €1M a year. Missed billing is a symptom; the
 accounts show costs growing faster than sales. We start here because these are gaps that accounting can check, and nobody has to
@@ -295,7 +335,8 @@ Hosting steps, in French: [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
   why the replay starts from jobs and lists the cases to review separately.
 - **Quantities are often missing from Lyon work orders.** Relais then counts one part and flags it for review.
 - **The live demo starts from scratch every time the service restarts.** Tickets, approvals, corrections and payments entered
-  in it are lost. Outside demo mode they are kept, but there is no database migration yet.
+  in it are lost. Outside demo mode they are kept, but there is no database migration yet: a copy kept from
+  an older version lacks the warranty tables, and `/garanties` fails on it.
 - **The live demo has no accounts, on purpose.** The event rules forbid any login wall, so anyone can write. Entries are
   signed with a role picked on screen, not a verified identity. The server refuses an approval or a correction from anyone
   outside accounting, but it trusts the name it is given. Writes are capped at 60 a minute per address.

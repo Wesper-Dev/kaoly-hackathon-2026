@@ -125,6 +125,26 @@ export type Preuve = Record<Classe, number> & {
   exemples: BonRejoue[]
 }
 
+export type Agence = 'idf' | 'lyon'
+type Mesure = { valeur: number | null; numerateur: number; denominateur: number; partiel: boolean; quantite_supposee?: number }
+export type Indicateur = Mesure & {
+  cle: string
+  libelle: string
+  unite: 'taux' | 'jours' | 'heures' | 'euros'
+  definition: string
+  precision: string | null
+  cible: { texte: string }
+  serie: (Mesure & { mois: string })[]
+}
+/** Écarts potentiels des mois clos, au périmètre de notre offre et sans quantité supposée. */
+export type Recurrence = { nombre: number; montant: number; serie: { mois: string; nombre: number; montant: number }[] }
+export type Indicateurs = {
+  debut: string
+  fin: string
+  indicateurs: Indicateur[]
+  recurrence: { definition: string; agences: Record<Agence, Recurrence> }
+}
+
 export type BonRejoue = {
   id: string
   client: string
@@ -182,6 +202,7 @@ export const api = {
   adresseExport: (id: string) => '/api' + cheminDossier(id) + '/facture/export.xml',
   cheminPaiement: (id: string) => cheminDossier(id) + '/paiement',
   creerLienPaiement: (id: string) => appeler<Paiement>(cheminDossier(id) + '/paiement/lien', {}),
+  cheminIndicateurs: (agence: Agence) => '/indicateurs?' + new URLSearchParams({ agence }),
   cheminPreuve: (agence: string, mois: string) => '/preuve?' + new URLSearchParams({ agence, mois }),
   adresseExportPreuve: (agence: string, mois: string) => '/api/preuve/export.csv?' + new URLSearchParams({ agence, mois }),
 }

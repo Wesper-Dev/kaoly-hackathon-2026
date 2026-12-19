@@ -14,6 +14,7 @@ DELAI_DE_CLOTURE = timedelta(weeks=6)
 DOUTES_A_REVOIR = {"DUREE_INVALIDE", "MACHINE_NON_IDENTIFIEE", "ABSENCE_HORS_DEPANNAGE"}
 EXEMPLES_PAR_CLASSE = 5
 TYPE_HORS_CONTRAT = "controle_etancheite"  # Exclu de l'offre Relais, docs/CONTRAT.md § 2.
+AGENCES = ("idf", "lyon")
 CLASSES = ("juste", "oublie", "a_tort", "a_revoir")
 LIBELLES = {"juste": "juste", "oublie": "écart potentiel", "a_tort": "facturé à tort", "a_revoir": "à revoir",
             "exclus": "hors calcul"}
@@ -62,9 +63,19 @@ def _classer_sans_facture(du: float, clos: bool) -> Classement:
     return Classement("oublie", "écart potentiel : aucune facture retrouvée", du)
 
 
+def _date_export(conn) -> date:
+    return date.fromisoformat(conn.execute("SELECT valeur FROM meta WHERE cle = 'date_export'").fetchone()[0])
+
+
+def douze_derniers_mois(conn) -> list[str]:
+    export = _date_export(conn)
+    rangs = range(export.year * 12 + export.month - 13, export.year * 12 + export.month - 1)
+    return [f"{rang // 12}-{rang % 12 + 1:02d}" for rang in rangs]
+
+
 def rejouer_bons(conn, agence: str, mois: str) -> list[dict]:
     """Tous les bons du mois avec leur verdict, y compris les exclus."""
-    export = date.fromisoformat(conn.execute("SELECT valeur FROM meta WHERE cle = 'date_export'").fetchone()[0])
+    export = _date_export(conn)
     return [_rejouer_bon(conn, ligne, export) for ligne in _interventions_faites(conn, agence, mois)]
 
 
@@ -85,7 +96,7 @@ def rejouer_mois(conn, agence: str, mois: str) -> dict:
 
 def _interventions_faites(conn, agence: str, mois: str):
     return conn.execute(
-        """SELECT i.id, i.compte_rendu, c.nom AS client, f.numero, f.montant_ht, f.rapprochement,
+        """SELECT i.id, i.compte_rendu, c.nom AS client, f.numero, f.montant_ht, f.date_facture, f.rapprochement,
                   f.ecart_rapprochement
            FROM intervention i JOIN client c ON c.id = i.client_id LEFT JOIN facture f ON f.intervention_id = i.id
            WHERE i.agence = ? AND i.date_intervention LIKE ? || '-%' AND i.statut IN ('terminee', 'client_absent')
@@ -100,7 +111,8 @@ def _rejouer_bon(conn, ligne, export: date) -> dict:
                            ligne["ecart_rapprochement"]) if ligne["numero"] else None
     calcul = etablir_facture(passage)
     doutes = [doute["texte"] for doute in calcul["a_verifier"] if doute["code"] in DOUTES_A_REVOIR]
-    du, du_saisi = calcul["total_ht"], etablir_facture(_sans_pieces_ecrites(passage))["total_ht"]
+    saisi = etablir_facture(_sans_pieces_ecrites(passage))
+    du, du_saisi = calcul["total_ht"], saisi["total_ht"]
     clos = export - passage.jour > DELAI_DE_CLOTURE
     piste = _classer_passage(conn, passage, du, du_saisi, facture, clos)
     resultat = Classement("a_revoir", doutes[0], facture.montant if facture else du) if doutes else piste
@@ -109,7 +121,8 @@ def _rejouer_bon(conn, ligne, export: date) -> dict:
         "classement": resultat.classement, "motif": resultat.motif, "ecart": resultat.euros, "montant_du": du,
         "montant_du_saisi": du_saisi, "part_supposee": arrondir(du - du_saisi), "piste": asdict(piste),
         "montant_facture": facture.montant if facture else None,
-        "facture": facture.numero if facture else None,
+        "facture": facture.numero if facture else None, "date_facture": ligne["date_facture"],
+        "pieces_dues": _pieces_dues(calcul), "pieces_dues_saisies": _pieces_dues(saisi),
         "rapprochement": facture.rapprochement if facture else None, "calculable": not doutes, "clos": clos,
         "sous_contrat": est_en_vigueur(passage.contrat, passage.jour), "compte_rendu": ligne["compte_rendu"],
     }
@@ -136,6 +149,11 @@ def _facture_concurrente(conn, passage: Passage, du: float) -> bool:
              AND f.date_facture BETWEEN ? AND ?""",
         (passage.id, du, TOLERANCE_EUROS, passage.jour.isoformat(), limite.isoformat()),
     ).fetchone() is not None
+
+
+def _pieces_dues(calcul: dict) -> int:
+    """Références facturables : une pièce incluse au contrat ne compte pas."""
+    return sum(ligne["reference"] is not None and ligne["montant"] > 0 for ligne in calcul["lignes"])
 
 
 def _sans_pieces_ecrites(passage: Passage) -> Passage:

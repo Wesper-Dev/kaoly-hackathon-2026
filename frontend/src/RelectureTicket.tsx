@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Piece, PieceCatalogue, Ticket } from './api.ts'
 import { ChoixPiece } from './ChoixPiece.tsx'
 import { useEnvoi } from './donnees.ts'
+import { LectureSurlignee } from './LectureSurlignee.tsx'
 import { Alerte, ModeSecours, PointsAVerifier, tousVerifies } from './ui.tsx'
 
 type Props = { ticket: Ticket; surReessai: () => Promise<Ticket>; surRetour: () => void; surConfirmation: (ticket: Ticket) => Promise<void> }
@@ -19,6 +20,7 @@ export function RelectureTicket({ ticket: recu, surReessai, surRetour, surConfir
   return (
     <section className="space-y-6">
       <h2 className="text-2xl font-bold">Ce que Relais a compris</h2>
+      <LectureSurlignee recu={recu} ticket={ticket} />
       {ticket.mode === 'secours' && <ModeSecours motif={ticket.motif_secours} />}
       {ticket.motif_secours === IA_INJOIGNABLE && <Reessai surReessai={surReessai} />}
       <Pieces titre="Pièces posées" vide="Aucune pièce posée." liste="pieces" ticket={ticket} modifier={modifier} />

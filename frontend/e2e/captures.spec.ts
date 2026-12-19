@@ -36,6 +36,17 @@ for (const [nom, taille] of Object.entries(TAILLES)) {
     await page.goto(await page.getByLabel('Adresse de suivi').inputValue())
     await page.getByText('Votre interlocuteur').waitFor()
     await capturer(page, '8-suivi-client')
+    await page.goto('/dirigeant')
+    await page.getByRole('heading', { name: 'Est-ce que ça se reproduit ?' }).waitFor()
+    await capturer(page, '10-dirigeant')
+    await page.goto('/a-facturer')
+    await page.getByRole('region', { name: 'À corriger avant de relancer' }).getByRole('listitem').first().waitFor()
+    await page.getByRole('region', { name: 'À facturer en premier' }).getByRole('listitem').first().waitFor()
+    await capturer(page, '11-a-facturer')
+    for (const [ecran, chemin] of [['12-garanties', '/garanties'], ['13-rentabilite', '/rentabilite']]) {
+      await page.goto(chemin, { waitUntil: 'networkidle' })
+      await capturer(page, ecran)
+    }
     await page.goto('/preuve')
     await page.getByText('Couverture').waitFor()
     await capturer(page, '6-preuve')

@@ -13,6 +13,7 @@ from relais.connecteurs.rapprochement import Bon, FactureSansReference, rapproch
 from relais.modele import ouvrir
 from relais.preuve import CLASSES, LIBELLES, TOLERANCE_EUROS, rejouer_mois
 from relais.regles.tarif import TAUX_TVA
+from verifier_indicateurs import section_indicateurs
 
 MOIS_CLOS = ["2025-12"] + [f"2026-{mois:02d}" for mois in range(1, 10)]
 TIRAGES = 3
@@ -157,7 +158,7 @@ def mesurer() -> str:
     entete = ["# Mesures du lot A", "", "Fichier écrit par `uv run db/mesurer.py`. Ne pas modifier à la main.",
               "Données 100 % synthétiques. Montants HT.", ""]
     return "\n".join(entete + section_base(conn) + section_agences(conn) + section_mois(conn)
-                     + section_rapprochement(conn) + section_hypothese(conn))
+                     + section_rapprochement(conn) + section_indicateurs(conn) + section_hypothese(conn))
 
 
 if __name__ == "__main__":

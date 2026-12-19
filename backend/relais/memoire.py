@@ -8,8 +8,9 @@ import json
 import math
 import os
 import shutil
+import sqlite3
 import tempfile
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -100,15 +101,13 @@ def preparer_travail() -> None:
 
 
 def restaurer() -> None:
-    """La copie est préparée à part, sous un nom propre à cet appel, puis mise en place d'un coup."""
-    travail = chemin_travail()
-    with tempfile.TemporaryDirectory(dir=travail.parent, prefix="relais-copie-") as dossier:
-        copie = Path(dossier) / travail.name
-        shutil.copyfile(BASE_DE_DEPART, copie)
-        conn = ouvrir(str(copie))
-        conn.executescript(TABLES)
-        conn.close()
-        copie.replace(travail)
+    """Recopie la base de départ dans la copie de travail, en une transaction : les lectures en cours finissent d'abord."""
+    with tempfile.TemporaryDirectory(prefix="relais-copie-") as dossier:
+        chemin = Path(dossier) / "copie.sqlite"
+        shutil.copyfile(BASE_DE_DEPART, chemin)
+        with closing(ouvrir(str(chemin))) as copie, closing(sqlite3.connect(chemin_travail())) as travail:
+            copie.executescript(TABLES)
+            copie.backup(travail)
 
 
 @contextmanager

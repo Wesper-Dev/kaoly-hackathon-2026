@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, type ResumeDossier } from './api.ts'
 import { useLecture, useRetarde } from './donnees.ts'
 import { enJour, libelle } from './libelles.ts'
-import { Alerte, Chargement } from './ui.tsx'
+import { Alerte, Chargement, Etat, EtatVide } from './ui.tsx'
 
 export function Recherche({ lien }: { lien: (id: string) => string }) {
   const [texte, setTexte] = useState('')
@@ -36,20 +36,20 @@ export function Recherche({ lien }: { lien: (id: string) => string }) {
 
 function Resultats({ dossiers, lien }: { dossiers: ResumeDossier[]; lien: (id: string) => string }) {
   if (dossiers.length === 0) {
-    return <p className="py-8 text-gris">Aucun dossier ne correspond. Essaie le nom du client ou le numéro du bon.</p>
+    return <EtatVide>Aucun dossier ne correspond. Essaie le nom du client ou le numéro du bon.</EtatVide>
   }
   return (
-    <ul className="divide-y divide-filet overflow-hidden rounded-xl border border-filet bg-white">
+    <ul className="liste">
       {dossiers.map((d) => (
         <li key={d.id}>
-          <Link to={lien(d.id)} className="grid gap-x-6 gap-y-1 px-5 py-4 hover:bg-relais-clair sm:grid-cols-[1fr_auto]">
+          <Link to={lien(d.id)} className="grid items-center gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-relais-clair sm:grid-cols-[1fr_auto]">
             <span className="min-w-0">
               <span className="block font-semibold">{d.client.nom}</span>
               <span className="block text-sm text-gris">{[d.id, libelle(d.agence), d.machine?.type].filter(Boolean).join(' · ')}</span>
             </span>
-            <span className="text-sm sm:text-right">
-              <span className="block font-semibold text-relais">{libelle(d.etat)}</span>
-              <span className="block text-gris">intervention du {enJour(d.date)}</span>
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+              <Etat code={d.etat} />
+              <span className="tabular-nums text-gris">intervention du {enJour(d.date)}</span>
             </span>
           </Link>
         </li>

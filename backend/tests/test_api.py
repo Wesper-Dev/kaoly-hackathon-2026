@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sqlite3
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from relais import api, memoire
 from relais.export_preuve import exporter_mois
+from relais.indicateurs import mesurer_historique
 from relais.memoire import ROLES
 from relais.modele import ouvrir
 
@@ -282,6 +284,36 @@ def test_remises_a_zero_simultanees(client, tmp_path):
     assert codes == [200] * 16
     assert client.get(f"/api/dossiers/{BON}").json()["ticket"] is None
     assert [f.name for f in tmp_path.iterdir()] == ["travail.sqlite"]
+
+
+def test_remise_a_zero_pendant_des_lectures_et_des_ecritures(client):
+    """La base n'est pas échangée sous une connexion ouverte : ni erreur, ni base abîmée."""
+    def agir(numero):
+        if numero % 20 == 0:
+            return client.post("/api/demo/reset").status_code
+        if numero % 20 == 1:
+            with memoire.ecriture() as conn:
+                memoire.noter(conn, BON, "correction", "Technicien", "essai")
+            return 200
+        return client.get(f"/api/dossiers/{BON}").status_code
+
+    with ThreadPoolExecutor(8) as ensemble:
+        assert set(ensemble.map(agir, range(160))) == {200}
+    with memoire.lecture() as conn:
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+
+def test_remise_a_zero_attend_la_fin_d_une_lecture(client):
+    confirmer(client)
+    with memoire.lecture() as conn, ThreadPoolExecutor(1) as ensemble:
+        lecture = conn.execute("SELECT id FROM intervention")
+        lecture.fetchone()
+        remise = ensemble.submit(client.post, "/api/demo/reset")
+        time.sleep(0.3)
+        assert not remise.done()
+        lecture.fetchall()
+        assert remise.result(timeout=10).status_code == 200
+        assert conn.execute("SELECT count(*) FROM ticket").fetchone()[0] == 0
 
 
 @pytest.mark.parametrize("demo, entetes, code", [
@@ -568,3 +600,33 @@ def test_apercu_reserve_a_la_comptabilite(client):
     piece = ligne_piece(confirmer(client)["facture_preparee"])
     corps = {"ligne_id": piece["id"], "champ": "prix_unitaire", "valeur": 1000, "raison": "essai", "auteur": "Technicien"}
     assert client.post(f"/api/dossiers/{BON}/facture/corriger/apercu", json=corps).status_code == 403
+
+
+CLES_INDICATEURS = ["capture", "justesse", "capture_pieces", "delai_facture", "delai_devis", "fuite"]
+
+
+@pytest.mark.parametrize("choix", [{}, {"agence": ""}, {"agence": "lyon"}, {"agence": "idf", "periode": "2026-04"}])
+def test_indicateurs(client, choix):
+    reponse = client.get("/api/indicateurs", params=choix)
+    assert reponse.status_code == 200
+    recu = reponse.json()
+    assert {"agence", "periode", "debut", "fin", "indicateurs"} <= recu.keys()
+    assert recu["periode"] == choix.get("periode", "annee")
+    assert [i["cle"] for i in recu["indicateurs"]] == CLES_INDICATEURS
+    for indicateur in recu["indicateurs"]:
+        assert indicateur["etat"] in ("mesuré", "non mesurable")
+        assert (indicateur["valeur"] is None) == (indicateur["etat"] == "non mesurable")
+        assert len(indicateur["serie"]) == 12
+
+
+@pytest.mark.parametrize("choix", [
+    {"agence": "lille"}, {"periode": "avril"}, {"periode": "2026-13"}, {"periode": "2024-01"}, {"periode": "annee2"}])
+def test_indicateurs_controle_sa_demande(client, choix):
+    assert client.get("/api/indicateurs", params=choix).status_code == 422
+
+
+def test_historique_des_indicateurs_calcule_des_le_demarrage(client):
+    limite = time.monotonic() + 30
+    while not mesurer_historique.cache_info().currsize and time.monotonic() < limite:
+        time.sleep(0.1)
+    assert mesurer_historique.cache_info().currsize == 1

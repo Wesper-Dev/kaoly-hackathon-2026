@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, ErreurApi, type Contrat, type Dossier, type Doute, type FacturePreparee, type LigneFacture, type Portee } from './api.ts'
+import { AutreContrat } from './AutreContrat.tsx'
 import { useEnvoi } from './donnees.ts'
 import { useAuteur, useComptabilite } from './identite.tsx'
 import { enDate, enEuros, enJour, enNombre, enPeriode, libelle } from './libelles.ts'
@@ -23,7 +24,7 @@ export function Facture({ dossier, surChangement: remplacer, paiementActif }: Pr
 
   return (
     <section className="feuille" aria-labelledby="facture">
-      <h2 id="facture" className="text-xl font-bold">Facture préparée</h2>
+      <h2 id="facture" className="titre-section">Facture préparée</h2>
       {dossier.ticket?.mode === 'secours' && <div className="mt-3"><ModeSecours motif={dossier.ticket.motif_secours} /></div>}
       {facture?.bloquee && <div className="mt-3"><Attention>{!rienAFacturer(facture) && <strong>Facture bloquée. </strong>}{facture.motif}</Attention></div>}
       {facture && facture.a_verifier.length > 0 && !estValidable(dossier) && <Doutes doutes={facture.a_verifier} />}
@@ -46,6 +47,7 @@ export function Facture({ dossier, surChangement: remplacer, paiementActif }: Pr
             : <Validation dossier={dossier} surChangement={surChangement} />}
           {facture.validee_par && <ExportFacture id={dossier.id} />}
           {facture.validee_par && paiementActif && facture.total_ttc > 0 && <PaiementFacture dossier={dossier} />}
+          <AutreContrat key={facture.empreinte} id={dossier.id} />
         </>
       )}
       {dossier.facture_historique && <FactureDOrigine {...dossier.facture_historique} />}

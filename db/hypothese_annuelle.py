@@ -6,18 +6,16 @@
 
 from collections import defaultdict
 from collections.abc import Iterable
-from datetime import date
 
 from build_db import BASE
 from relais.modele import ouvrir
-from relais.preuve import TYPE_HORS_CONTRAT, rejouer_mois
+from relais.preuve import AGENCES, TYPE_HORS_CONTRAT, douze_derniers_mois, rejouer_mois
 
 MESURES = BASE.with_name("MESURES.md")
 TITRE = "## Hypothèse annuelle"
 DECOTE = 0.30
 PART_ENCAISSEE = 0.70
 MOIS_DE_PREUVE = "2026-04"
-AGENCES = ("idf", "lyon")
 POSTES = {
     "bons": "Bons sans facture retrouvée, hors pièces à quantité supposée",
     "pieces": "Pièces écrites à Lyon, absentes des montants facturés, quantité supposée à 1",
@@ -27,12 +25,6 @@ POSTES = {
 
 def montant(euros: float, decimales: int = 0) -> str:
     return f"{euros:,.{decimales}f} €".replace(",", " ").replace(".", ",")
-
-
-def douze_derniers_mois(conn) -> list[str]:
-    export = date.fromisoformat(conn.execute("SELECT valeur FROM meta WHERE cle = 'date_export'").fetchone()[0])
-    rangs = range(export.year * 12 + export.month - 13, export.year * 12 + export.month - 1)
-    return [f"{rang // 12}-{rang % 12 + 1:02d}" for rang in rangs]
 
 
 def repartir(bon: dict, classement: str, euros: float) -> dict[str, float]:

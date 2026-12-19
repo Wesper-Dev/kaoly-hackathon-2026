@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ErreurApi } from './api.ts'
+import { libelle } from './libelles.ts'
 
 export function Chargement({ quoi }: { quoi: string }) {
   return <p role="status" className="py-8 text-gris">Chargement {quoi}…</p>
@@ -29,11 +30,35 @@ export function ModeSecours({ motif }: { motif: string | null }) {
 
 export function Titre({ children, aide }: { children: ReactNode; aide?: ReactNode }) {
   return (
-    <header className="mb-6">
+    <header className="mb-8">
       <h1 className="text-3xl font-bold sm:text-4xl">{children}</h1>
-      {aide && <p className="mt-2 max-w-2xl text-gris">{aide}</p>}
+      {aide && <p className="mt-3 max-w-2xl text-lg text-gris">{aide}</p>}
     </header>
   )
+}
+
+export function EtatVide({ children }: { children: ReactNode }) {
+  return <p className="rounded-xl border border-dashed border-gris/40 px-5 py-6 text-center text-gris">{children}</p>
+}
+
+/** L'offre de Relais à laquelle appartient l'écran, à ne pas confondre avec le contrat d'entretien du client. */
+export function Formule({ nom, children }: { nom: 'Essential' | 'Premium'; children: ReactNode }) {
+  return (
+    <p className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gris">
+      <span className="pastille bg-relais-clair text-relais">Formule {nom}</span>
+      {children}
+    </p>
+  )
+}
+
+const TONS_ETAT: Record<string, string> = {
+  en_attente_piece: 'bg-alerte-clair text-alerte',
+  facture_a_valider: 'bg-relais text-white',
+  planifie: 'bg-papier text-gris',
+}
+
+export function Etat({ code }: { code: string }) {
+  return <span className={'pastille ' + (TONS_ETAT[code] ?? 'bg-relais-clair text-relais')}>{libelle(code)}</span>
 }
 
 export const tousVerifies = (points: string[], verifies: string[]) => points.every((point) => verifies.includes(point))

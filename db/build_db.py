@@ -28,6 +28,7 @@ BASE = RACINE / "db" / "relais.sqlite"
 SCHEMA = RACINE / "db" / "schema.sql"
 GRILLE = "documents/grille_tarifaire_2026.md"
 CONDITIONS = "documents/conditions_contrats_2026.md"
+GARANTIES = "documents/garanties_fabricants.md"
 PRESTATIONS_GRILLE = {"Déplacement": "deplacement", "Main-d'œuvre": "main_oeuvre", "Contrôle": "controle_etancheite"}
 PRESTATIONS_FORMULE = {"Dépannage : déplacement": "deplacement", "Dépannage : main-d'œuvre": "main_oeuvre",
                        "Dépannage : pièces": "pieces", "Contrôle d'étanchéité": "controle"}
@@ -77,6 +78,35 @@ def lire_catalogue() -> list[dict]:
              "marque": ligne["marque"], "prix_achat": nombre(ligne["prix_achat_ht"]),
              "prix_vente": nombre(ligne["prix_vente_ht"]), "fichier_source": fichier, "ligne_source": numero}
             for numero, ligne in lire_csv(DATA, fichier)]
+
+
+def lire_garanties_fabricants() -> list[dict]:
+    _, _, *lignes = lignes_tableau(GARANTIES)
+    return [{"fabricant": fabricant, "duree_mois": int(re.match(r"\d+", duree)[0]), "demarche": demarche,
+             "source": f"{GARANTIES}, ligne {numero}"} for numero, (fabricant, duree, demarche) in lignes]
+
+
+def lire_regle_garantie() -> list[dict]:
+    texte = (DATA / GARANTIES).read_text(encoding="utf-8")
+    return [{"cle": "garantie_delai_jours", "valeur": re.search(r"dans les (\d+) jours", texte)[1]},
+            {"cle": "garantie_forfait", "valeur": re.search(r"forfait main-d'œuvre de (\d+) €", texte)[1]},
+            {"cle": "garantie_source", "valeur": GARANTIES}]
+
+
+def lire_demandes_garantie() -> list[dict]:
+    fichier = "stock/garanties_constructeur.csv"
+    return [{"id": ligne["demande_id"], "intervention_id": ligne["intervention_id"], "fabricant": ligne["fabricant"],
+             "reference": ligne["ref_piece"], "date_demande": ligne["date_demande"],
+             "montant": nombre(ligne["montant_reclame_ht"]), "statut": ligne["statut"], "fichier_source": fichier,
+             "ligne_source": numero} for numero, ligne in lire_csv(DATA, fichier)]
+
+
+def lire_plaques(conn: sqlite3.Connection) -> list[dict]:
+    machines = {ligne["machine_id"] for ligne in conn.execute(
+        "SELECT machine_id FROM intervention WHERE id IN (SELECT intervention_id FROM piece_posee)")}
+    return [{"machine_id": ligne["equipement_id"], "numero_serie": ligne["numero_serie"]}
+            for _, ligne in lire_csv(DATA, "parc/parc_equipements.csv")
+            if ligne["equipement_id"] in machines and ligne["numero_serie"]]
 
 
 def inserer(conn: sqlite3.Connection, table: str, lignes: list[dict]) -> None:
@@ -180,8 +210,12 @@ def construire() -> None:
     inserer(conn, "tarif", lire_tarifs())
     inserer(conn, "formule_contrat", lire_formules())
     inserer(conn, "catalogue_piece", catalogue)
+    inserer(conn, "meta", lire_regle_garantie())
+    inserer(conn, "garantie_fabricant", lire_garanties_fabricants())
+    inserer(conn, "demande_garantie", lire_demandes_garantie())
     inserer_lot(conn, idf.lire(DATA, douze_mois, references))
     inserer_lot(conn, lyon.lire(DATA, historique, references))
+    inserer(conn, "plaque_machine", lire_plaques(conn))
     rapprocher_factures_lyon(conn)
     fixer_etats(conn)
     conn.commit()

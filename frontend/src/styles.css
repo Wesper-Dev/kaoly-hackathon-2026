@@ -3,15 +3,18 @@
 
 @theme {
   --font-sans: 'Public Sans Variable', system-ui, sans-serif;
-  --color-papier: #f6f5f1;
+  --color-papier: #f5f6f4;
   --color-encre: #1b2422;
   --color-gris: #56615e;
-  --color-filet: #d9d8d0;
+  --color-filet: #dcdfda;
+  --shadow-feuille: 0 1px 2px rgb(27 36 34 / 0.05);
   --color-relais: #0f4c4a;
   --color-relais-fonce: #0a3836;
   --color-relais-clair: #e2eeec;
   --color-alerte: #7a4b00;
   --color-alerte-clair: #fcf0d6;
+  --color-serie-idf: #1c6fb5;
+  --color-serie-lyon: #c26a12;
   --color-refus: #98291b;
   --color-refus-clair: #fbe9e5;
 }
@@ -23,14 +26,21 @@
   button:disabled { cursor: not-allowed; }
   button { touch-action: manipulation; }
   :focus-visible { outline: 3px solid var(--color-relais); outline-offset: 2px; }
-  h1, h2, h3 { text-wrap: balance; }
+  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.015em; }
+  h1 { line-height: 1.12; }
+  p, li { text-wrap: pretty; }
 }
 
 @utility bouton { @apply inline-flex min-h-12 items-center justify-center rounded-lg px-5 font-semibold transition-colors disabled:opacity-50; }
 @utility bouton-plein { @apply bouton bg-relais text-white enabled:hover:bg-relais-fonce; }
 @utility bouton-clair { @apply bouton border border-relais bg-white text-relais enabled:hover:bg-relais-clair; }
 @utility champ { @apply min-h-12 w-full rounded-lg border border-gris/60 bg-white px-3 text-encre; }
-@utility feuille { @apply rounded-xl border border-filet bg-white p-5; }
+@utility feuille { @apply rounded-xl border border-filet bg-white p-5 shadow-feuille sm:p-6; }
+@utility liste { @apply divide-y divide-filet overflow-hidden rounded-xl border border-filet bg-white shadow-feuille; }
+@utility titre-section { @apply text-xl font-bold; }
+@utility pastille { @apply inline-flex items-center rounded-full px-3 py-0.5 text-sm font-semibold whitespace-nowrap; }
+/** Sur téléphone, le bord droit s'estompe : le menu continue. */
+@utility defile { @apply max-sm:mask-r-from-85%; scrollbar-width: none; }
 @utility lien { @apply font-semibold text-relais underline underline-offset-4; }
 
 @media (prefers-reduced-motion: no-preference) {

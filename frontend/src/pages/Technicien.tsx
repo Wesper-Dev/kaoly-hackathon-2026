@@ -7,14 +7,16 @@ import { useAuteur } from '../identite.tsx'
 import { navigateurIntegre, nomNavigateur } from '../navigateur.ts'
 import { rienAFacturer } from '../Facture.tsx'
 import { enEuros } from '../libelles.ts'
+import { BoutonPhoto } from '../BoutonPhoto.tsx'
 import { Recherche } from '../Recherche.tsx'
 import { RelectureTicket } from '../RelectureTicket.tsx'
-import { Alerte, Chargement, Titre } from '../ui.tsx'
+import { Alerte, Chargement, Formule, Titre } from '../ui.tsx'
 
 export function Technicien() {
   const id = useSearchParams()[0].get('dossier')
   return (
     <div className="mx-auto max-w-xl">
+      <Formule nom="Essential">Du compte rendu à la facture, chaque jour</Formule>
       {id ? <CompteRendu key={id} id={id} /> : <ChoixDossier />}
     </div>
   )
@@ -77,6 +79,7 @@ type PropsSaisie = { dossier: Dossier; texte: string; setTexte: (texte: string) 
 function Saisie({ dossier, texte, setTexte, surTicket }: PropsSaisie) {
   const dictee = useDictee(texte, setTexte)
   const { enCours, erreur, envoyer } = useEnvoi()
+  const photo = useEnvoi()
   const bonDOrigine = dossier.evenements.find((e) => e.type === 'intervention')?.texte
 
   function comprendre() {
@@ -86,7 +89,8 @@ function Saisie({ dossier, texte, setTexte, surTicket }: PropsSaisie) {
 
   return (
     <div className="space-y-5">
-      {dicteeDisponible ? <BoutonMicro {...dictee} /> : <p className="text-gris">Ce navigateur ne sait pas écouter. Tape ton compte rendu ci-dessous.</p>}
+      {dicteeDisponible ? <BoutonMicro {...dictee} inactif={photo.enCours} /> : <p className="text-gris">Ce navigateur ne sait pas écouter. Tape ton compte rendu ci-dessous.</p>}
+      <BoutonPhoto texte={texte} setTexte={setTexte} inactif={dictee.phase !== 'repos' || enCours} envoi={photo} />
       {(!dicteeDisponible || navigateurIntegre) && (
         <p className="text-sm text-gris">Navigateur détecté : {nomNavigateur}. La dictée marche dans Chrome (Android, ordinateur) ou Safari (iPhone).</p>
       )}
@@ -107,7 +111,7 @@ function Saisie({ dossier, texte, setTexte, surTicket }: PropsSaisie) {
         )}
       </div>
       {erreur && <Alerte>{erreur}</Alerte>}
-      <button type="button" className="bouton-plein min-h-14 w-full text-lg" disabled={enCours || !texte.trim()} onClick={comprendre}>
+      <button type="button" className="bouton-plein min-h-14 w-full text-lg" disabled={enCours || photo.enCours || !texte.trim()} onClick={comprendre}>
         {enCours ? 'Lecture en cours…' : 'Comprendre le compte rendu'}
       </button>
     </div>
@@ -120,17 +124,18 @@ const CONSIGNES = {
   verification: 'Parle encore : je vérifie que le micro capte.',
 }
 
-type PropsMicro = { phase: keyof typeof CONSIGNES; niveau: number | null; demarrer: () => void; arreter: () => void }
+type PropsMicro = { phase: keyof typeof CONSIGNES; niveau: number | null; demarrer: () => void; arreter: () => void; inactif: boolean }
 
-function BoutonMicro({ phase, niveau, demarrer, arreter }: PropsMicro) {
+function BoutonMicro({ phase, niveau, demarrer, arreter, inactif }: PropsMicro) {
   const enEcoute = phase !== 'repos'
   return (
     <div className="flex flex-col items-center gap-3 py-2">
       <button
         type="button"
         aria-pressed={enEcoute}
+        disabled={inactif}
         onClick={enEcoute ? arreter : demarrer}
-        className={'flex size-44 flex-col items-center justify-center gap-2 rounded-full text-xl font-bold text-white ' + (enEcoute ? 'ecoute bg-refus' : 'bg-relais')}
+        className={'flex size-44 flex-col items-center justify-center gap-2 rounded-full text-xl font-bold text-white disabled:opacity-50 ' + (enEcoute ? 'ecoute bg-refus' : 'bg-relais')}
       >
         <svg aria-hidden="true" viewBox="0 0 24 24" className="size-14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           {enEcoute ? <rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" /> : <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></>}

@@ -39,6 +39,9 @@ const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR
 const nombre = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
 const pourcent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1 })
 
+const eurosRonds = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+
+export const enEurosRonds = (montant: number) => eurosRonds.format(montant)
 export const enEuros = (montant: number) => euros.format(montant)
 export const enNombre = (valeur: number) => nombre.format(valeur)
 export const enPourcent = (part: number) => pourcent.format(part)
@@ -72,4 +75,8 @@ export function enPeriode(debut: string, fin: string | null): string {
 
 export function enMois(mois: string): string {
   return new Date(mois + '-01T00:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
+
+export function enMoisCourt(mois: string): string {
+  return new Date(mois + '-01T00:00:00Z').toLocaleDateString('fr-FR', { month: 'short', year: '2-digit', timeZone: 'UTC' })
 }

@@ -87,7 +87,7 @@ It reviewed revision `c942a72` and would accept the free trial on fictional data
 | Taking the quote replaced the owner of the job | The job keeps its owner, and the quote has its own taker | **Fixed** |
 | The yearly estimate counted leak checks, which the draft contract leaves out | Range now €33k to €95k without them | **Fixed** |
 | The 30% discount also reduced the money to give back | Cautious case added: €16k to €78k, with every overcharge paid back | **Fixed** |
-| Without assumed quantities, Lyon alone loses money in the cautious case | Confirmed: −€7.2k with leak checks counted. Within the contract scope, −€9.0k before the subscription and −€14.9k after. Stated in the README and the trial page; each branch now pays only if its own trial passes | **Open**: depends on confirming quantities |
+| Without assumed quantities, Lyon alone loses money in the cautious case | Confirmed: −€7.2k with leak checks counted. Within the contract scope, −€9.0k before the subscription and −€14.9k after. Stated in the README and the trial page; each branch now decides separately, and the free trial covers new jobs only | **Open**: depends on confirming quantities |
 | "Jobs under six weeks are never counted" was only true without an invoice | Wording corrected in `db/MESURES.md` | **Fixed** |
 | Wording that promised too much: "eight departments", "oracle", "30 seconds", "already earned", "signed" | Rewritten in the README and the demo script | **Fixed** |
 | No purchase threshold | [`ESSAI-30-JOURS.md`](ESSAI-30-JOURS.md) says when to stop | **Fixed** on paper, never tried with a customer |

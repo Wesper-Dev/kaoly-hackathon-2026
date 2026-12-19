@@ -228,7 +228,7 @@ test('deux visiteurs qui se suivent, sans remise à zéro, vont chacun au bout d
     await expect(page.getByText(/à zéro/)).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Voir un cas réel' })).toHaveAttribute('href', '/d/' + BON)
     await expect(page.getByRole('button', { name: 'Un autre dépannage' })).toBeVisible()
-    await page.getByRole('link', { name: 'Dicter un compte rendu' }).click()
+    await page.getByRole('main').getByRole('link', { name: 'Dicter un compte rendu' }).click()
     await expect(page).toHaveURL(/dossier=/)
     racontes.push(new URL(page.url()).searchParams.get('dossier')!)
     await page.getByLabel('Compte rendu').fill('Un contacteur remplacé, référence CONTA-UNI-100, deux heures sur place, panne résolue.')
@@ -248,7 +248,7 @@ test('deux visiteurs qui se suivent, sans remise à zéro, vont chacun au bout d
 
 test('« Un autre dépannage » en propose un différent', async ({ page }) => {
   await page.goto('/')
-  const carte = page.getByRole('link', { name: 'Dicter un compte rendu' })
+  const carte = page.getByRole('main').getByRole('link', { name: 'Dicter un compte rendu' })
   await expect(carte).toHaveAttribute('href', /PLAN-2026-0182/)
   await page.getByRole('button', { name: 'Un autre dépannage' }).click()
   await expect(carte).toHaveAttribute('href', /dossier=PLAN-(?!2026-0182)/)
@@ -358,7 +358,7 @@ test('une facture changée par quelqu’un d’autre ne se valide pas sans relec
   await valider.click()
   expect((await reponse).status()).toBe(409)
   await expect(page.getByRole('alert')).toContainText('La facture a changé')
-  await expect(page.getByText(/^3 × /)).toBeVisible()
+  await expect(page.getByRole('button', { name: /3 × / })).toBeVisible()
   await valider.click()
   await expect(page.getByText(/Facture validée par/)).toBeVisible()
 })
@@ -461,10 +461,18 @@ test('un dossier inconnu et une recherche vide le disent clairement', async ({ p
   await expect(page.getByText('Aucun dossier ne correspond')).toBeVisible()
 })
 
+test('la dictée s’ouvre d’un clic depuis l’en-tête de chaque page', async ({ page }) => {
+  for (const chemin of ['/dirigeant', '/preuve', '/d/' + BON]) {
+    await page.goto(chemin)
+    await page.getByRole('banner').getByRole('link', { name: 'Dicter un compte rendu' }).click()
+    await expect(page.getByRole('heading', { name: 'Quelle intervention ?' })).toBeVisible()
+  }
+})
+
 test('aucune page ne déborde en largeur, et toutes portent la mention des données', async ({ page }) => {
   for (const largeur of [390, 768, 1440]) {
     await page.setViewportSize({ width: largeur, height: 844 })
-    for (const chemin of ['/', '/t', '/t?dossier=' + BON, '/d/' + BON, '/preuve', '/vision']) {
+    for (const chemin of ['/', '/t', '/t?dossier=' + BON, '/d/' + BON, '/dirigeant', '/a-facturer', '/garanties', '/preuve', '/rentabilite', '/vision']) {
       await page.goto(chemin)
       await expect(page.getByText('Données 100 % synthétiques')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), chemin + ' à ' + largeur).toBeLessThanOrEqual(0)

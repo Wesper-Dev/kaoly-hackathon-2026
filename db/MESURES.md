@@ -5,7 +5,7 @@ Données 100 % synthétiques. Montants HT.
 
 ## La base
 
-- Taille : 23,1 Mo.
+- Taille : 23,3 Mo.
 - `client` : 4152 idf, 1229 lyon.
 - `machine` : 21778 idf, 6802 lyon.
 - `contrat` : 1290 idf, 385 lyon.
@@ -67,6 +67,49 @@ après. Au 1er décembre, tout ce qui concerne ce mois est donc arrivé.
   Bon exact retrouvé : 98,0 % (1686 sur 1721) ; 97,2 % (1672 sur 1721) ; 98,5 % (1695 sur 1721).
 - Limite : deux bons du même client au même montant peuvent être confondus. Un bon sans facture qui pourrait
   correspondre à une facture ainsi rapprochée passe « à revoir », jamais en écart potentiel.
+
+## Indicateurs du dirigeant, 2025-12 à 2026-11
+
+Mêmes bons et mêmes verdicts que la page de preuve, recomptés par `uv run db/verifier_indicateurs.py`.
+
+| Indicateur | Paris | Lyon | Les deux | Cible proposée |
+|---|---|---|---|---|
+| Taux de capture | 98,4 % (13018 sur 13226) | 91,3 % (3612 sur 3957) | 96,8 % (16630 sur 17183) | 98 % ou plus |
+| Justesse des factures | 99,5 % (14326 sur 14397) | 85,2 % (2737 sur 3211) | 96,9 % (17063 sur 17608) | 98 % ou plus |
+| Capture des pièces | 99,0 % (3270 sur 3303) | 51,6 % (488 sur 945) | 88,5 % (3758 sur 4248) | 98 % ou plus |
+| Délai de facturation | 2 jours (2754 le jour même sur 13324) | 15 jours (0 le jour même sur 3262) | 3 jours (2754 le jour même sur 16586) | le jour même |
+| Prise des demandes de devis | non mesurable | non mesurable | non mesurable | le jour même |
+| Fuite signalée | 43 526 € dont 0 € à quantité supposée, 208 bons | 145 796 € dont 81 273 € à quantité supposée, 719 bons | 189 322 € dont 81 273 € à quantité supposée, 927 bons | suivie chaque mois, à réduire |
+
+- Taux de capture : part des passages facturables qui ont une facture.
+- Justesse des factures : part des factures égales au calcul des règles, pièces écrites sur le bon comprises.
+- Capture des pièces : part des pièces posées et facturables que la facture du passage compte.
+- Délai de facturation : délai médian entre le passage et sa facture. Compté : les factures du jour même, sur le total.
+- Prise des demandes de devis : délai médian avant qu'une personne prenne la demande. Compté : les prises du jour même, sur le total.
+- Fuite signalée : somme HT des écarts potentiels : passages sans facture et pièces absentes du total. Compté : les bons en écart, sur les bons classés.
+- Les passages de moins de six semaines ne comptent ni dans les captures ni dans le délai. Octobre est donc
+  incomplet et novembre n'est pas mesurable pour ces trois indicateurs.
+- Prise des devis : aucun export ne la date. Elle ne se mesure que sur les demandes passées par Relais.
+- La fuite laisse de côté les bons à revoir, comme la page de preuve. L'hypothèse annuelle, plus bas, les reprend :
+  son total est donc plus élevé.
+
+### Est-ce que ça se reproduit ?
+
+Écarts potentiels de chaque mois clos, dans le périmètre de l'offre, sans quantité supposée. L'export de Paris commence en décembre 2025 : 10 mois clos, pas douze.
+
+| Mois | Paris, bons | Paris, euros HT | Lyon, bons | Lyon, euros HT |
+|---|---:|---:|---:|---:|
+| 2025-12 | 23 | 4 777 € | 37 | 6 422 € |
+| 2026-01 | 12 | 2 798 € | 23 | 4 723 € |
+| 2026-02 | 12 | 2 798 € | 21 | 4 296 € |
+| 2026-03 | 10 | 1 953 € | 28 | 6 746 € |
+| 2026-04 | 12 | 2 964 € | 18 | 3 237 € |
+| 2026-05 | 14 | 2 941 € | 31 | 7 321 € |
+| 2026-06 | 24 | 6 317 € | 26 | 5 666 € |
+| 2026-07 | 15 | 3 207 € | 31 | 6 708 € |
+| 2026-08 | 19 | 4 183 € | 39 | 7 416 € |
+| 2026-09 | 21 | 4 459 € | 35 | 7 400 € |
+| **Total** | 162 | 36 398 € | 289 | 59 935 € |
 
 ## Hypothèse annuelle
 

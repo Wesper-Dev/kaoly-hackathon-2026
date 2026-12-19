@@ -10,7 +10,7 @@ from hypothese_annuelle import PART_ENCAISSEE, bons_de_l_annee, prudent, sans_co
 from mesurer import MOIS_CLOS
 from relais.modele import BASE_DE_DEPART, ouvrir
 
-PRIX_MENSUEL = 490  # docs/CONTRAT.md, § 3
+FORMULES = {"Essential": 299, "Premium": 490}  # € HT par agence et par mois, docs/CONTRAT.md, § 3
 LICENCES_LYON, PRIX_LICENCE = 18, 39  # data/documents/deploiement_app_terrain_2025-10.md
 NOMS = {"idf": "Paris", "lyon": "Lyon"}
 
@@ -32,12 +32,14 @@ def seuil(totaux: dict[str, float], abonnement: float) -> float:
 def main() -> None:
     conn = ouvrir(str(BASE_DE_DEPART))
     par_agence = {agence: sans_controles(bons) for agence, bons in bons_de_l_annee(conn).items()}
-    annuel = 12 * PRIX_MENSUEL
-    print(f"Abonnement : {annuel} € par agence et par an, {2 * annuel} € pour deux.")
+    for formule, prix in FORMULES.items():
+        print(f"{formule} : {12 * prix} € par agence et par an, {24 * prix} € pour deux.")
+    print(f"Une agence en Essential, l'autre en Premium : {12 * sum(FORMULES.values())} € par an.")
+    annuel = 12 * FORMULES["Premium"]
     print(f"Application de Paris étendue à Lyon : {LICENCES_LYON * PRIX_LICENCE} € par mois.")
     for agence in NOMS:
         print(f"Délai médian du passage à la facture, {NOMS[agence]} : {delai_de_facturation(conn, agence)} jours.")
-    print(f"Contrôles d'étanchéité exclus, {PART_ENCAISSEE:.0%} des sommes dues encaissées, tous les trop-perçus rendus :")
+    print(f"Formule Premium. Contrôles d'étanchéité exclus, {PART_ENCAISSEE:.0%} des sommes dues encaissées, tous les trop-perçus rendus :")
     groupes = {NOMS[agence]: (bons, annuel) for agence, bons in par_agence.items()}
     groupes["Les deux"] = (par_agence["idf"] + par_agence["lyon"], 2 * annuel)
     for nom, (bons, abonnement) in groupes.items():

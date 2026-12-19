@@ -6,7 +6,8 @@ import { Facture } from '../Facture.tsx'
 import { useAuteur } from '../identite.tsx'
 import { LienACopier } from '../LienACopier.tsx'
 import { enDate, enJour, enPeriode, libelle, libelleEvenement } from '../libelles.ts'
-import { Alerte, Chargement, ConnexionPerdue } from '../ui.tsx'
+import { Alerte, Chargement, ConnexionPerdue, Etat } from '../ui.tsx'
+import { Trace } from '../Trace.tsx'
 
 const PERIODE_MS = 1000
 
@@ -25,11 +26,14 @@ function DossierOuvert({ id }: { id: string }) {
     <div className="space-y-6">
       <ConnexionPerdue erreur={erreur} />
       <header>
-        <p className="text-gris">{dossier.id} · {libelle(dossier.agence)} · {libelle(dossier.etat)}</p>
         <h1 className="text-3xl font-bold sm:text-4xl">{dossier.client.nom}</h1>
-        {dossier.client.ville && <p className="text-gris">{dossier.client.ville}</p>}
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-gris">
+          <Etat code={dossier.etat} />
+          {[dossier.id, dossier.client.ville, libelle(dossier.agence)].filter(Boolean).join(' · ')}
+        </p>
       </header>
       <Temoin dossier={dossier} />
+      <Trace dossier={dossier} />
       <div className="grid items-start gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Facture dossier={dossier} surChangement={remplacer} paiementActif={sante?.paiement.startsWith('actif') ?? false} />
         <aside className="space-y-6 lg:row-span-2">
@@ -79,7 +83,7 @@ function DemandeDevis({ dossier, surChangement }: PropsAction) {
   const demande = dossier.demande_devis
   return (
     <section className="feuille" aria-labelledby="devis">
-      <h2 id="devis" className="text-xl font-bold">Demande de devis</h2>
+      <h2 id="devis" className="titre-section">Demande de devis</h2>
       {demande
         ? <><p className="mt-2 text-lg">{demande.objet}</p><p className="text-gris">Transmise au service devis le {enDate(demande.transmise_le)}</p></>
         : <p className="mt-2 text-gris">Aucune demande sur ce dossier.</p>}
@@ -105,7 +109,7 @@ function SuiviClient({ id }: { id: string }) {
   const { enCours, erreur, envoyer } = useEnvoi()
   return (
     <section className="feuille" aria-labelledby="suivi">
-      <h2 id="suivi" className="text-xl font-bold">Suivi client</h2>
+      <h2 id="suivi" className="titre-section">Suivi client</h2>
       <p className="mt-2 text-gris">Une page sans montant, que le client ouvre sur son téléphone.</p>
       {adresse
         ? <LienACopier nom="Adresse de suivi" adresse={window.location.origin + adresse} />
@@ -119,7 +123,7 @@ function Connu({ dossier: { machine, contrat }, dateExport }: { dossier: Dossier
   const provenance = (source: string) => dateExport ? `${source}, export du ${enJour(dateExport)}` : source
   return (
     <section className="feuille" aria-labelledby="connu">
-      <h2 id="connu" className="text-xl font-bold">Machine et contrat</h2>
+      <h2 id="connu" className="titre-section">Machine et contrat</h2>
       <div className="mt-3 divide-y divide-filet">
         <div className="pb-4">
           <h3 className="text-sm text-gris">Machine</h3>
@@ -159,11 +163,12 @@ function LigneDeTemps({ evenements }: { evenements: Evenement[] }) {
   const recentsDAbord = [...evenements].sort((a, b) => b.date.localeCompare(a.date))
   return (
     <section className="feuille" aria-labelledby="temps">
-      <h2 id="temps" className="text-xl font-bold">Ligne de temps</h2>
+      <h2 id="temps" className="titre-section">Ligne de temps</h2>
       {evenements.length === 0 && <p className="mt-2 text-gris">Rien n'est encore arrivé sur ce dossier.</p>}
-      <ol className="mt-4 space-y-5">
+      <ol className="mt-5">
         {recentsDAbord.map((e) => (
-          <li key={e.date + e.type + e.texte} className="grid gap-x-5 sm:grid-cols-[11rem_1fr]">
+          <li key={e.date + e.type + e.texte} className="relative ml-1.5 border-l-2 border-filet pb-6 pl-6 last:border-transparent last:pb-0">
+            <span aria-hidden="true" className="absolute top-1.5 -left-[7px] size-3 rounded-full border-2 border-white bg-relais" />
             <time className="text-sm tabular-nums text-gris" dateTime={e.date}>{enDate(e.date)}</time>
             <div className="min-w-0">
               <p className="font-semibold">{[libelleEvenement(e.type), e.auteur].filter(Boolean).join(' · ')}</p>

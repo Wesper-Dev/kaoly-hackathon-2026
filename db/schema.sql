@@ -85,6 +85,23 @@ CREATE TABLE formule_contrat (
   controle INTEGER NOT NULL, source TEXT NOT NULL
 ) WITHOUT ROWID;
 
+-- Mémo des achats : durée de garantie des pièces et façon de réclamer, par fabricant.
+CREATE TABLE garantie_fabricant (
+  fabricant TEXT PRIMARY KEY, duree_mois INTEGER NOT NULL, demarche TEXT NOT NULL, source TEXT NOT NULL
+) WITHOUT ROWID;
+
+-- Demandes déjà déposées ; certaines visent un bon antérieur à la période chargée, d'où l'absence de clé étrangère.
+CREATE TABLE demande_garantie (
+  id TEXT PRIMARY KEY, intervention_id TEXT NOT NULL, fabricant TEXT NOT NULL, reference TEXT NOT NULL,
+  date_demande TEXT NOT NULL, montant REAL NOT NULL, statut TEXT NOT NULL, fichier_source TEXT NOT NULL,
+  ligne_source INTEGER NOT NULL
+) WITHOUT ROWID;
+
+-- Numéro de série des machines qui ont reçu une pièce : les fabricants le demandent.
+CREATE TABLE plaque_machine (
+  machine_id TEXT PRIMARY KEY REFERENCES machine(id), numero_serie TEXT NOT NULL
+) WITHOUT ROWID;
+
 CREATE TABLE meta (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
 
 CREATE INDEX intervention_client ON intervention(client_id);

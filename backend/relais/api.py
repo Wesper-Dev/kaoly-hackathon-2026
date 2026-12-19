@@ -10,7 +10,9 @@ import sqlite3
 import time
 from collections import deque
 from contextlib import asynccontextmanager
+from functools import cache
 from pathlib import Path
+from threading import Thread
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
@@ -18,10 +20,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from relais import facture_electronique, ia, memoire, paiement, suivi
+from relais import a_facturer, facture_electronique, ia, memoire, paiement, suivi
 from relais.export_preuve import exporter_mois
+from relais.garanties import routeur as routeur_garanties
+from relais.indicateurs import lire_indicateurs, mesurer_historique
 from relais.modele import charger_dossier, chercher_dossiers
+from relais.photo import routeur as routeur_photo
 from relais.preuve import rejouer_mois
+from relais.simulation import routeur as routeur_simulation
 
 INTERFACE = Path(__file__).parents[2] / "frontend" / "dist"
 ECRITURES_PAR_MINUTE = 60
@@ -71,7 +77,15 @@ class DemandeCorrection(Signature):
 async def demarrage(_):
     memoire.preparer_travail()
     ecritures_recentes.clear()
+    preparer_historique()
     yield
+
+
+@cache
+def preparer_historique() -> None:
+    """L'historique demande quelques secondes : calculé une fois par processus, sans retarder le démarrage."""
+    calculs = (a_facturer.mesurer_trop_factures, mesurer_historique)
+    Thread(target=lambda: [calculer() for calculer in calculs], daemon=True).start()
 
 
 def limiter_ecritures(requete: Request) -> None:
@@ -97,6 +111,10 @@ app = FastAPI(title="Relais", version="0.1.0", lifespan=demarrage, dependencies=
 app.include_router(suivi.routeur)
 app.include_router(facture_electronique.routeur)
 app.include_router(paiement.routeur)
+app.include_router(routeur_photo)
+app.include_router(routeur_simulation)
+app.include_router(routeur_garanties)
+app.include_router(a_facturer.routeur)
 
 
 @app.exception_handler(memoire.Introuvable)
@@ -224,6 +242,13 @@ def prouver(agence: Agence, mois: Mois):
     """Sans la liste complète des bons, trop lourde pour un téléphone : les exemples suffisent à l'écran."""
     with memoire.lecture() as conn:
         return {cle: valeur for cle, valeur in rejouer_mois(conn, agence, mois).items() if cle != "bons"}
+
+
+@app.get("/api/indicateurs")
+def montrer_indicateurs(agence: Agence | Literal[""] = "",
+                        periode: Annotated[str, Query(pattern=r"^(annee|\d{4}-(0[1-9]|1[0-2]))$")] = "annee"):
+    with memoire.lecture() as conn:
+        return lire_indicateurs(conn, agence, periode)
 
 
 @app.get("/api/preuve/export.csv")

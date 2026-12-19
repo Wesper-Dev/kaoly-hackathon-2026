@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, type BonRejoue, type Classe, type Preuve, type Sante, type Taux } from '../api.ts'
 import { useLecture } from '../donnees.ts'
 import { enEuros, enJour, enMois, enNombre, enPourcent, libelle } from '../libelles.ts'
-import { Alerte, Chargement, Titre } from '../ui.tsx'
+import { Alerte, Chargement, EtatVide, Formule, Titre } from '../ui.tsx'
 
 /** Au-delà de six semaines, un bon n'est en principe plus facturé (conditions de Brévane) : le mois est clos. */
 const CLOTURE_JOURS = 42
@@ -27,6 +27,7 @@ export function PagePreuve() {
   const agence = parametres.get('agence') ?? AGENCES[0]
   return (
     <>
+      <Formule nom="Premium">Audit de l'historique</Formule>
       <Titre aide="Toutes les interventions terminées du mois sont recalculées, puis comparées aux factures réellement émises.">
         Un mois clos, refait en entier
       </Titre>
@@ -60,7 +61,7 @@ function MoisRejoue({ agence, mois }: { agence: string; mois: string }) {
   const { donnees: preuve, erreur } = useLecture<Preuve>(api.cheminPreuve(agence, mois))
   if (erreur) return <Alerte>{erreur.message}</Alerte>
   if (!preuve) return <Chargement quoi="du mois recalculé" />
-  if (preuve.total === 0) return <p className="text-gris">Aucune intervention terminée ce mois-là.</p>
+  if (preuve.total === 0) return <div className="mt-8"><EtatVide>Aucune intervention terminée ce mois-là.</EtatVide></div>
   return (
     <div className="mt-8 space-y-12">
       <Resultat preuve={preuve} />
@@ -76,7 +77,7 @@ function Resultat({ preuve }: { preuve: Preuve }) {
   const { couverture, justesse } = preuve
   return (
     <>
-      <dl className="grid gap-8 md:grid-cols-2">
+      <dl className="grid gap-4 md:grid-cols-2">
         <Mesure nom="Couverture" {...couverture}>bons relevant de la grille, calculés sans revue humaine</Mesure>
         <Mesure nom="Justesse" {...justesse.ensemble}>factures émises retrouvées à 1 € près, avec les seules pièces saisies à l'époque</Mesure>
       </dl>
@@ -90,9 +91,9 @@ function Resultat({ preuve }: { preuve: Preuve }) {
 
 function Mesure({ nom, nombre, sur, taux, children }: Taux & { nom: string; children: ReactNode }) {
   return (
-    <div className="border-t-4 border-relais pt-3">
+    <div className="feuille">
       <dt className="font-semibold">{nom}</dt>
-      <dd className="text-5xl font-bold tabular-nums">{taux === null ? 'Sans objet' : enPourcent(taux)}</dd>
+      <dd className="mt-1 text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">{taux === null ? 'Sans objet' : enPourcent(taux)}</dd>
       <dd className="mt-2 text-gris">{enNombre(nombre)} sur {enNombre(sur)} {children}</dd>
     </div>
   )
@@ -101,8 +102,8 @@ function Mesure({ nom, nombre, sur, taux, children }: Taux & { nom: string; chil
 function AControler({ preuve: { euros, oublie, a_tort, a_revoir, hors_contrat, au_contrat } }: { preuve: Preuve }) {
   return (
     <section>
-      <h2 className="text-xl font-bold">À contrôler par la comptabilité</h2>
-      <dl className="mt-4 grid gap-8 md:grid-cols-3">
+      <h2 className="titre-section">À contrôler par la comptabilité</h2>
+      <dl className="mt-4 grid gap-4 md:grid-cols-3">
         <Alertes nom="Écarts potentiels" bons={oublie}>
           <Montant euros={euros.oublie_quantite_ecrite}>sans quantité supposée</Montant>
           <Montant euros={euros.oublie_quantite_supposee}>à quantité supposée : le bon cite la pièce sans dire combien, une seule est comptée</Montant>
@@ -126,9 +127,9 @@ function AControler({ preuve: { euros, oublie, a_tort, a_revoir, hors_contrat, a
 
 function Alertes({ nom, bons, children }: { nom: string; bons: number; children: ReactNode }) {
   return (
-    <div className="space-y-3 border-t-4 border-alerte pt-3">
+    <div className="feuille space-y-3">
       <dt className="font-semibold">{nom}</dt>
-      <dd className="text-5xl font-bold tabular-nums">{enNombre(bons)} <span className="text-base font-normal text-gris">{bons > 1 ? 'bons' : 'bon'}</span></dd>
+      <dd className="mt-1 text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">{enNombre(bons)} <span className="text-base font-normal text-gris">{bons > 1 ? 'bons' : 'bon'}</span></dd>
       {children}
     </div>
   )
@@ -141,7 +142,7 @@ function Montant({ euros, children }: { euros: number; children: ReactNode }) {
 function JustesseParContrat({ justesse: { hors_contrat, sous_contrat } }: { justesse: Preuve['justesse'] }) {
   return (
     <section>
-      <h2 className="text-xl font-bold">Où le calcul et la facture se séparent</h2>
+      <h2 className="titre-section">Où le calcul et la facture se séparent</h2>
       <p className="mt-2 max-w-2xl">
         Sans contrat, {enNombre(hors_contrat.nombre)} factures sur {enNombre(hors_contrat.sur)} concordent. Sous contrat, {enNombre(sous_contrat.nombre)} sur {enNombre(sous_contrat.sur)}.
         Ces nombres ne comptent que les visites facturées : les visites sous contrat restées sans facture, normales, n'y sont pas.
@@ -153,7 +154,7 @@ function JustesseParContrat({ justesse: { hors_contrat, sous_contrat } }: { just
 function Classement({ preuve }: { preuve: Preuve }) {
   return (
     <section>
-      <h2 className="text-xl font-bold">Où sont passés les {enNombre(preuve.total)} bons</h2>
+      <h2 className="titre-section">Où sont passés les {enNombre(preuve.total)} bons</h2>
       <table className="mt-3 w-full max-w-2xl tabular-nums">
         <thead className="text-left text-sm text-gris">
           <tr><th className="py-2 font-normal">Classement</th><th className="text-right font-normal">Bons</th><th className="pl-5 text-right font-normal">Montant HT</th></tr>
@@ -183,7 +184,7 @@ function FauxPositifs({ nombre, euros }: Preuve['faux_positifs_ecartes']) {
   if (nombre === 0) return null
   return (
     <section className="max-w-2xl">
-      <h2 className="text-xl font-bold">{enNombre(nombre)} faux écarts écartés</h2>
+      <h2 className="titre-section">{enNombre(nombre)} faux écarts écartés</h2>
       <p className="mt-2">
         Ces bons semblaient sans facture, car leur facture ne cite aucun numéro de bon. Relais l'a retrouvée par client, date et montant.
         Sans ce contrôle, on annoncerait {enEuros(euros)} d'écarts qui n'existent pas.
@@ -196,12 +197,12 @@ function Exemples({ exemples }: { exemples: BonRejoue[] }) {
   const classes = [...new Set(exemples.map((e) => e.classement))]
   return (
     <section>
-      <h2 className="text-xl font-bold">Des bons à vérifier soi-même</h2>
+      <h2 className="titre-section">Des bons à vérifier soi-même</h2>
       {exemples.length === 0 && <p className="mt-2 text-gris">Aucun exemple pour ce mois.</p>}
       {classes.map((classe) => (
         <div key={classe} className="mt-6">
           <h3 className="font-semibold text-relais">{libelle(classe)}</h3>
-          <ul className="mt-2 divide-y divide-filet border-y border-filet">
+          <ul className="liste mt-3">
             {exemples.filter((e) => e.classement === classe).map((bon) => <Bon key={bon.id} bon={bon} />)}
           </ul>
         </div>
@@ -212,7 +213,7 @@ function Exemples({ exemples }: { exemples: BonRejoue[] }) {
 
 function Bon({ bon }: { bon: BonRejoue }) {
   return (
-    <li className="grid gap-x-8 gap-y-2 py-4 md:grid-cols-[1fr_auto]">
+    <li className="grid gap-x-8 gap-y-2 px-5 py-4 md:grid-cols-[1fr_auto]">
       <div className="min-w-0">
         <p><Link className="lien" to={'/d/' + encodeURIComponent(bon.id)}>{bon.id}</Link> · {bon.client} · {enJour(bon.date)}</p>
         {bon.compte_rendu && <p className="mt-1">« {bon.compte_rendu} »</p>}

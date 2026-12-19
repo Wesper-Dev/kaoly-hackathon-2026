@@ -15,7 +15,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **`planning`** contient les passages planifiés. Les présences des techniciens ne sont pas chargées : rien ne les utilise.
 - **Fichiers ajoutés** : `backend/relais/passage.py` (données d'un passage et leur lecture, pour garder `regles/` sans accès
   à la base hors du point d'entrée du § 13), `connecteurs/commun.py`, `connecteurs/rapprochement.py`, `db/mesurer.py`,
-  `db/hypothese_annuelle.py`, `backend/relais/export_preuve.py` (tous les bons d'un mois en CSV, pour la comptable).
+  `db/hypothese_annuelle.py`, `backend/relais/export_preuve.py` (tous les bons d'un mois en CSV, pour la comptable),
+  `backend/relais/indicateurs.py` et `db/verifier_indicateurs.py` (six indicateurs du dirigeant).
 - **Facture préparée** : champ `a_verifier` en plus, et lignes à 0 € pour montrer ce que le contrat inclut.
 - **Rejeu** : « toutes les interventions terminées » inclut les clients absents, qui peuvent être facturés. Les
   passages annulés sont exclus.
@@ -67,6 +68,9 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   L'adresse est le dernier élément de `X-Forwarded-For`, ajouté par le proxy de l'hébergeur.
 - **`RELAIS_DEMO`** (0 par défaut) : seule la valeur 1 autorise `POST /api/demo/reset` (sinon 403) et le remplacement de la copie
   de travail quand la base de départ est plus récente. Hors démonstration, les saisies ne sont jamais écrasées au démarrage.
+- **`GET /a-facturer`** (absent de la spec) : la limite est la règle de clôture de `conditions_contrats_2026.md`, six semaines après
+  l'intervention, dernier jour compris. Lyon a pourtant facturé jusqu'à 85 jours après : un bon hors délai n'est pas affiché, ni
+  dit perdu. Un bon au montant douteux reste dans la file, avec son point à confirmer.
 - **`RELAIS_RESET_JETON`** : s'il est défini, la remise à zéro exige l'en-tête `X-Relais-Reset` de même valeur, sinon 403. Sans
   cette variable, elle reste ouverte en démonstration, pour les essais locaux.
 - **Qui valide ou corrige une facture** : le rôle « Comptabilité » ou un salarié en poste à la facturation, à la comptabilité, à la
@@ -123,6 +127,9 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **« Je suis »** : la spec demande un nom et interdit les comptes. Quatre personnes fictives de `data/rh/salaries.csv`
   sont proposées, une par métier. Le nom n'est pas modifiable : l'API refuse un auteur absent de l'export RH. Valider et corriger une facture
   sont réservés à la comptabilité ; sans comptes, un bouton change de profil en un clic : c'est un garde-fou, pas une sécurité.
+- **Page Dirigeant** : les six tuiles ne suivent pas l'ordre de l'API : les deux qui ont une courbe ferment la marche, pour des rangées pleines.
+  Les mois de moins de six semaines sont en pointillé, un mois non mesurable laisse un trou.
+- **« Essential » et « Premium »** : ce sont les formules de Relais, sans lien avec les contrats d'entretien `Essentiel`, `Confort` et `Premium` des clients.
 - **Mois de `/preuve`** : `2026-04` par défaut, fixé dans `Preuve.tsx` (décision de la session pilote, conseil du lot A).
   Les autres mois clos, calculés depuis `date_base` moins six semaines, restent au choix.
 - **Facture d'origine** : son montant est masqué jusqu'au clic, mais la ligne de temps cite déjà son numéro et sa date.

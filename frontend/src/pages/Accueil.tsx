@@ -4,7 +4,7 @@ import { api, type DevisEnAttente, type ResumeDossier } from '../api.ts'
 import { useLecture } from '../donnees.ts'
 import { enDate, libelle } from '../libelles.ts'
 import { Recherche } from '../Recherche.tsx'
-import { Alerte, Chargement, Titre } from '../ui.tsx'
+import { Alerte, Chargement, EtatVide, Titre } from '../ui.tsx'
 
 /** Un bon réel, déjà facturé à l'époque : il montre ce que Relais aurait préparé. */
 const CAS_REEL = 'LY25-0646'
@@ -19,7 +19,7 @@ export function Accueil() {
         Chaque dossier a quelqu'un qui le tient.
       </Titre>
       <section aria-labelledby="demo" className="mb-12">
-        <h2 id="demo" className="text-xl font-bold">Voir la démonstration</h2>
+        <h2 id="demo" className="titre-section">Voir la démonstration</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <DepannageADicter />
           <div className="feuille">
@@ -29,7 +29,7 @@ export function Accueil() {
         </div>
       </section>
       <DevisSansPreneur />
-      <h2 className="mb-4 text-xl font-bold">Chercher un dossier</h2>
+      <h2 className="titre-section mb-4">Chercher un dossier</h2>
       <Recherche lien={(id) => '/d/' + encodeURIComponent(id)} />
     </>
   )
@@ -63,7 +63,7 @@ function DepannageADicter() {
       <p className="mt-2 text-gris">Parler ou taper, relire, confirmer. La facture se prépare seule.</p>
       {propose && (
         <>
-          <p className="mt-2">{[propose.client.nom, propose.machine?.type, propose.id].filter(Boolean).join(' · ')}</p>
+          <p className="mt-2">{[propose.client.nom, propose.machine?.type].filter(Boolean).join(' · ')} · <span className="whitespace-nowrap">{propose.id}</span></p>
           {libres!.length > 1 && <button type="button" className="lien min-h-11" onClick={proposerUnAutre}>Un autre dépannage</button>}
         </>
       )}
@@ -78,14 +78,14 @@ function DevisSansPreneur() {
   const { donnees: demandes, erreur } = useLecture<DevisEnAttente[]>('/devis/en-attente', PERIODE_MS)
   return (
     <section aria-labelledby="devis" className="mb-12">
-      <h2 id="devis" className="text-xl font-bold">Devis sans preneur</h2>
+      <h2 id="devis" className="titre-section">Devis sans preneur</h2>
       <p className="mt-1 text-gris">La plus ancienne demande d'abord.</p>
       <div className="mt-4">
         {erreur && <Alerte>{erreur.message}</Alerte>}
         {!demandes && !erreur && <Chargement quoi="des demandes de devis" />}
-        {demandes?.length === 0 && <p className="text-gris">Aucune demande n'attend : chaque devis a son preneur.</p>}
+        {demandes?.length === 0 && <EtatVide>Aucune demande n'attend : chaque devis a son preneur.</EtatVide>}
         {demandes && demandes.length > 0 && (
-          <ul aria-labelledby="devis" className="divide-y divide-filet overflow-hidden rounded-xl border border-filet bg-white">
+          <ul aria-labelledby="devis" className="liste">
             {demandes.map((demande) => <Demande key={demande.dossier} {...demande} />)}
           </ul>
         )}
@@ -97,7 +97,7 @@ function DevisSansPreneur() {
 function Demande({ dossier, agence, client, objet, transmise_le }: DevisEnAttente) {
   return (
     <li>
-      <Link to={'/d/' + encodeURIComponent(dossier)} className="grid gap-x-6 gap-y-1 px-5 py-4 hover:bg-relais-clair sm:grid-cols-[1fr_auto]">
+      <Link to={'/d/' + encodeURIComponent(dossier)} className="grid gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-relais-clair sm:grid-cols-[1fr_auto]">
         <span className="min-w-0">
           <span className="block font-semibold break-words">{objet}</span>
           <span className="block text-sm text-gris">{[client.nom, dossier, libelle(agence)].join(' · ')}</span>

@@ -50,8 +50,8 @@ export function useComptabilite() {
 export function ChoixIdentite() {
   const { profil, choisir } = useIdentite()
   return (
-    <div className="flex items-center gap-3 text-sm">
-      <label htmlFor="profil" className="text-gris">Je suis</label>
+    <div className="grid items-center justify-items-end gap-x-3 text-sm sm:flex">
+      <label htmlFor="profil" className="sr-only sm:not-sr-only sm:text-gris">Je suis</label>
       <select
         id="profil"
         className="min-h-11 rounded-lg border border-filet bg-white px-2 text-base font-semibold"
@@ -60,7 +60,7 @@ export function ChoixIdentite() {
       >
         {Object.entries(PROFILS).map(([cle, { role }]) => <option key={cle} value={cle}>{role}</option>)}
       </select>
-      <output htmlFor="profil" aria-label="Nom affiché" className="text-base">{PROFILS[profil].nom}</output>
+      <output htmlFor="profil" aria-label="Nom affiché" className="text-sm whitespace-nowrap text-gris sm:text-base sm:text-encre">{PROFILS[profil].nom}</output>
     </div>
   )
 }
