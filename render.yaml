@@ -4,7 +4,7 @@ services:
     name: relais
     runtime: docker
     region: frankfurt
-    plan: free # voir docs/DEPLOIEMENT.md : se met en veille, à passer en payant avant le jury
+    plan: free # voir docs/DEPLOIEMENT.md : se met en veille, à passer en payant avant une démonstration
     healthCheckPath: /api/sante
     autoDeployTrigger: commit
     envVars:

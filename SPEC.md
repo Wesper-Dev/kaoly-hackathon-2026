@@ -29,8 +29,8 @@ Relais donne à chaque dossier un responsable et le fait avancer jusqu'à la val
 - Chaque information du dossier porte sa date de dernière mise à jour et sa source.
 - Vocabulaire : « pseudonymisé », jamais « anonymisé ». Données 100 % synthétiques : l'écrire en pied de page.
 - Interface en français, pensée d'abord pour le téléphone. README en anglais.
-- Les pièges connus du jeu de données ne sont jamais présentés comme des trouvailles
-  (voir `../starting/analyse/k2-pieges.md`).
+- Les contrôles de cohérence des données (doublons, références absentes, saisies tardives) ne sont jamais présentés
+  comme des trouvailles sur l'entreprise.
 
 ## 4. Architecture
 
@@ -38,7 +38,7 @@ Relais donne à chaque dossier un responsable et le fait avancer jusqu'à la val
 data/                  exports bruts des organisateurs (inchangés)
 db/
   build_db.py          exports -> relais.sqlite (commande unique, reproductible)
-  schema.sql           schéma lisible par le jury
+  schema.sql           schéma commenté
   relais.sqlite        base de départ, versionnée, sans saisie de visiteur
 backend/relais/
   connecteurs/         idf.py, lyon.py : un fichier par système source -> modèle commun
@@ -132,9 +132,8 @@ Forme d'un ticket (sortie de l'IA, toujours relue par le technicien) :
 | C — Écrans | `frontend/` | technicien (`/t`), dossier (`/d/:id`), preuve (`/preuve`), vision (`/vision`), accueil avec recherche |
 | D — Mise en ligne | `Dockerfile`, `render.yaml`, `README.md`, `docs/` | image unique, déploiement Render, README des organisateurs rempli, schéma d'orchestration, contrôle `scripts/check_submission.py` |
 
-Un lot ne modifie pas les dossiers d'un autre. Personne ne fait de `git commit` : l'intégration est faite
-par la session pilote. Scripts de règles déjà écrits ce matin, à reprendre :
-`../starting/analyse/scripts/kcash_*.py` et `kauto_facture.py`.
+Un lot ne modifie pas les dossiers d'un autre. L'intégration et les commits sont faits en un seul endroit. Le lot A
+reprend les règles de calcul déjà essayées le matin, pendant l'exploration des données.
 
 ## 8. Fournisseur d'IA
 
@@ -148,7 +147,7 @@ et le ticket porte `"mode": "secours"`, affiché à l'écran.
   Classer chaque bon : juste, oublié, facturé à tort, à revoir, exclu (forfait, préventive, retard normal).
 - Afficher séparément : couverture (part calculable sans revue), justesse (accord à 1 € près quand la
   facture existe), oublis confirmés en euros observés. Montrer au moins un faux positif écarté.
-- Piège de jointure : 1 721 factures de Lyon sans référence de bon. Rapprocher par client, date et
+- Contrôle de cohérence des jointures : 1 721 factures de Lyon sans référence de bon. Rapprocher par client, date et
   montant avant de conclure à un oubli.
 - Chiffre annuel : **100 k€, présenté comme hypothèse** après décote de 30 %.
 - Aucune durée en secondes ou en heures qui ne soit pas mesurée.
@@ -210,7 +209,7 @@ Spécification d'abord, test ensuite, code enfin. Chaque lot écrit ses tests à
 l'implémentation, les fait échouer, puis les fait passer. Cas réels imposés au lot A (montants des
 factures réellement émises, à retrouver à 1 € près) : `INT-IDF-2026-13872` = 470,12 € ;
 `LY26-0646` = 626,12 € ; `LY26-2004` = 385,12 € ; `LY26-1260` = 471,12 € dus contre 540,12 € émis ;
-`LY25-0646` : 86 € émis, pièce `COMP-KAL-100` oubliée. Ces valeurs viennent d'analyses de ce matin :
+`LY25-0646` : 86 € émis, pièce `COMP-KAL-100` oubliée. Ces valeurs viennent de l'exploration des données :
 les revérifier dans les exports avant de les figer dans un test, et signaler tout écart.
 
 ## 15. Amendements (12h59)
@@ -220,14 +219,13 @@ stock, à commander ». `pieces` ne contient que les pièces **posées** ; elles
 `pieces_a_commander` (même forme, sans montant) alimente la suite du dossier et, s'il y a lieu, la demande
 de devis. Une pièce dont la pose n'est pas certaine va dans `a_confirmer`, jamais dans `pieces`.
 
-**Qualité du dépôt (des agents vérifient l'exécution réelle, l'exactitude des données et l'honnêteté).**
+**Qualité du dépôt : exécution réelle, données exactes, limites dites.**
 - Fonctions courtes à un seul rôle, noms du métier, erreurs explicites, aucun code mort, aucun commentaire
   qui répète le code. Routes fines ; tout calcul dans `regles/`, en fonctions pures sans accès à la base.
 - Seuls les patrons réellement utilisés, nommés dans le README : Adapter (connecteurs), Strategy
   (fournisseur d'IA et secours), Repository (accès SQLite), règles composables.
 - Le mode secours de l'IA est toujours visible à l'écran et dans la réponse. Tout exemple figé du lot B
-  est supprimé avant 14h30 : c'est le premier motif de disqualification.
+  est supprimé avant 14h30.
 - README : un tableau « affirmation → fichier → test → route ou commande qui la prouve », un essai en
   60 secondes sur un vrai bon, une section « Known limits ».
-- Aucun texte adressé aux IA qui notent.
 - CI GitHub : ruff, pytest, construction du frontend (lot D).

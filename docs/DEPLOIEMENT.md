@@ -50,7 +50,7 @@ L'application travaille sur une copie de la base de départ, dans `/travail`. Ce
 Chaque `git push` sur la branche redéploie. Si la nouvelle version ne répond pas sur `/api/sante`, Render garde
 l'ancienne.
 
-### Avant le passage du jury : quitter l'offre gratuite
+### Avant une démonstration : quitter l'offre gratuite
 
 L'offre gratuite met le service en veille après 15 minutes sans visite ; le réveil prend environ une minute et
 efface les saisies. Elle ne donne que 0,1 processeur. Pour l'éviter :
@@ -126,5 +126,5 @@ Ne pas mettre `RELAIS_DEMO=1` dans `relais.env` : la copie serait effacée à ch
 | « Mode secours » affiché | Clé absente, refusée, ou fournisseur injoignable |
 | Les saisies ont disparu | Avec `RELAIS_DEMO=1`, c'est prévu à chaque redémarrage ou réveil. Sinon, vérifier le volume sur `/travail` |
 
-Le parcours Render décrit ici suit la documentation du 19/12/2026 ; il n'a pas été exécuté par l'agent qui l'a écrit.
+Le parcours Render décrit ici suit la documentation du 19/12/2026 ; il n'a pas encore été exécuté.
 Pour le VPS, le couple Docker + Caddy a été essayé en local en HTTP ; ni un vrai serveur, ni le certificat HTTPS ne l'ont été.
