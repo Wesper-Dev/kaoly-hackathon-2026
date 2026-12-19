@@ -178,6 +178,21 @@ Python tests live in `backend/tests/`.
 - **Payment link.** Stripe test mode only. Without an `sk_test_` key it stays off and answers 503. It has been tested with
   simulated Stripe answers, not with a real test key.
 
+**Blind test of the dictation.** A separate agent wrote 20 free-speech reports with the answers it expected. The agent that
+wrote the reader had not seen them. Three models read each report twice, on revision `9c5b3b9`: Claude Haiku 5.5, Sonnet 5.5
+and Opus 5.5. **Over these 120 readings, no wrong part reference and no unfitted part on the invoice.** We recommend Sonnet
+5.5: it made fewer errors than Haiku and was the fastest of the three in this test.
+
+What this test does not show:
+
+- The models did make other mistakes, on durations, on a refrigerant refill and on whether the fault was fixed. That is why
+  the technician reviews every ticket. We give no accuracy rate: 20 reports are too few.
+- The reports were typed, not recorded. The microphone and real technicians' speech were not tested.
+- Six connection failures were retried and left out of the count. In the app, a failed call can end in the rule-based
+  fallback. The fallback did bill a part that was never fitted, on one of these 20 reports.
+- We then used these mistakes to fix the reader, so the same 20 reports are no longer a blind test. They are not in this
+  repository.
+
 **Independent review.** A GPT agent tried to break the product and found four blocking defects in the code. We
 replayed each one before and after its fix. Findings and status, including what is still open, are in [`docs/REVUE.md`](docs/REVUE.md).
 
@@ -276,7 +291,8 @@ Where we departed from our own specification: [`ECARTS.md`](ECARTS.md).
 ## Credits
 
 - **Hosting:** Render (Docker). TODO: confirm once deployed.
-- **AI at run time:** TODO: provider and model actually used, via OpenRouter or Anthropic.
+- **AI at run time:** Claude Sonnet 5.5 through the Anthropic API (`LLM_PROVIDER=anthropic`, `LLM_MODEL=claude-sonnet-5-5`).
+  TODO: confirm once the key is set on the live app. OpenRouter is supported too, tested with simulated answers only.
 - **Open source:** FastAPI, Uvicorn, Pydantic, HTTPX, React, React Router, Vite, Tailwind CSS, Playwright, pytest, Ruff, uv.
 - **External data:** none. **Sponsor tools:** TODO: list or "none".
 - **Dataset and starter kit:** [Kaoly Hackathon 2026](https://github.com/abhinxx/kaoly-hackathon-2026). The organisers'

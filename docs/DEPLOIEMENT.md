@@ -16,21 +16,21 @@ Au démarrage, la base de départ est copiée vers une copie de travail. **Chaqu
 3. À côté du dépôt `kaoly-hackathon-2026`, cliquer **Connect**. S'il n'apparaît pas, autoriser Render à lire ce
    dépôt dans GitHub, puis revenir.
 4. **Blueprint Name** : `relais`. **Branch** : `main`. Laisser **Blueprint Path** vide : `render.yaml` est à la racine.
-5. Cinq variables à connaître. Render demande les quatre premières et génère la dernière :
+5. Cinq variables à connaître. **Render ne demande que les deux clés** ; le reste est déjà réglé :
 
    | Variable | Valeur |
    |---|---|
-   | `LLM_PROVIDER` | `openrouter` ou `anthropic` |
-   | `LLM_API_KEY` | la clé, collée ici et nulle part ailleurs |
-   | `LLM_MODEL` | l'identifiant du modèle chez ce fournisseur |
-   | `STRIPE_SECRET_KEY` | une clé de test, **qui commence par `sk_test_`** ; toute autre clé est refusée |
+   | `LLM_API_KEY` | **à saisir** : une clé Anthropic, collée ici et nulle part ailleurs |
+   | `STRIPE_SECRET_KEY` | **à saisir** : une clé de test, **qui commence par `sk_test_`** ; toute autre clé est refusée |
+   | `LLM_PROVIDER` | déjà réglé : `anthropic` (`openrouter` est aussi accepté) |
+   | `LLM_MODEL` | déjà réglé : `claude-sonnet-5-5`, le modèle conseillé |
    | `RELAIS_SECRET` | rien à saisir : Render génère ce secret, qui signe les liens de suivi client |
 
    Sans clé d'IA valable, l'application fonctionne en mode secours et l'affiche. Sans clé Stripe de test, le lien de
    paiement reste inactif. `RELAIS_DEMO=1` est déjà fixé dans `render.yaml` : il autorise la remise à zéro de la démo.
 
    **Service déjà créé ?** Render ignore les nouvelles variables sans valeur : ajouter `STRIPE_SECRET_KEY` à la main dans
-   l'onglet **Environment**, et vérifier que `RELAIS_SECRET` y figure.
+   l'onglet **Environment**, et vérifier que les quatre autres y figurent avec les valeurs ci-dessus.
 6. Cliquer **Deploy Blueprint**. Ouvrir le service `relais`, onglet **Logs**, et attendre qu'il passe à **Live**.
 7. Copier l'adresse `https://….onrender.com` affichée en haut du service.
 8. Contrôler :
@@ -55,7 +55,8 @@ prochaine synchronisation du Blueprint remettrait `free`.
 ### Changer une clé plus tard
 
 Service `relais`, onglet **Environment**, modifier la valeur, **Save Changes**. Render ignore les variables
-`sync: false` d'un Blueprint déjà créé : il faut passer par cet écran.
+`sync: false` d'un Blueprint déjà créé : il faut passer par cet écran. Pour changer de modèle ou de fournisseur, modifier
+plutôt `render.yaml` : une synchronisation du Blueprint y ramènerait ces deux valeurs.
 
 ## La même image sur un VPS, avec Docker et Caddy
 
@@ -68,7 +69,7 @@ docker build -t relais .
 
 # Clé hors du dépôt, lisible par vous seul
 install -m 600 /dev/null ~/relais.env
-nano ~/relais.env          # une variable par ligne : RELAIS_DEMO=1, LLM_PROVIDER=…, LLM_API_KEY=…, LLM_MODEL=…,
+nano ~/relais.env          # une variable par ligne : RELAIS_DEMO=1, LLM_PROVIDER=anthropic, LLM_MODEL=claude-sonnet-5-5, LLM_API_KEY=…,
                            # STRIPE_SECRET_KEY=sk_test_…, RELAIS_SECRET=… (valeur : openssl rand -base64 32)
 
 docker network create web
