@@ -4,7 +4,7 @@ from decimal import Decimal
 from xml.etree import ElementTree
 
 import pytest
-from test_api import BON, client, confirmer  # noqa: F401
+from test_api import BON, client, confirmer, signer  # noqa: F401
 
 from relais.facture_electronique import ESPACES, MENTION
 
@@ -14,7 +14,7 @@ def exporter(client, bon=BON):
 
 
 def valider(client):
-    return client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).json()["facture_preparee"]
+    return signer(client).json()["facture_preparee"]
 
 
 @pytest.fixture

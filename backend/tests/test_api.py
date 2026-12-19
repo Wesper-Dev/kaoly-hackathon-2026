@@ -46,7 +46,13 @@ def confirmer(client, texte=DICTEE, bon=BON):
 def valider(client, bon=BON, auteur="Comptabilité"):
     """La comptabilité a réglé tous les points à vérifier."""
     points = [doute["code"] for doute in client.get(f"/api/dossiers/{bon}/facture").json()["a_verifier"]]
-    return client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": auteur, "points_regles": points})
+    return signer(client, bon, auteur=auteur, points_regles=points)
+
+
+def signer(client, bon=BON, **corps):
+    """Signe la facture telle qu'elle vient d'être lue."""
+    empreinte = client.get(f"/api/dossiers/{bon}/facture").json()["empreinte"]
+    return client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": "Comptabilité", "empreinte": empreinte} | corps)
 
 
 def ligne_piece(facture):
@@ -76,7 +82,7 @@ def test_dossier_complet(client):
 
 def test_dossier_inconnu(client):
     for methode, route, corps in [
-        ("GET", "", None), ("GET", "/facture", None), ("POST", "/facture/valider", {"auteur": "Comptabilité"}),
+        ("GET", "", None), ("GET", "/facture", None), ("POST", "/facture/valider", {"auteur": "Comptabilité", "empreinte": "x"}),
         ("POST", "/devis/prendre", {"auteur": "Technicien"}), ("POST", "/ticket", {"auteur": "Technicien", "ticket": {"mode": "ia"}}),
     ]:
         assert client.request(methode, f"/api/dossiers/INCONNU{route}", json=corps).status_code == 404
@@ -191,19 +197,18 @@ def test_point_a_confirmer_non_regle_bloque_la_confirmation_et_la_validation(cli
     with memoire.ecriture() as conn:
         conn.execute("INSERT INTO ticket (dossier_id, contenu, auteur, date) VALUES (?, ?, 'Technicien', '2026-12-19')",
                      (BON, json.dumps(ticket)))
-    assert client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).status_code == 409
+    assert signer(client).status_code == 409
 
 
 def test_point_a_verifier_non_regle_bloque_la_validation(client):
-    route = f"/api/dossiers/{BON}/facture/valider"
     doutes = client.get(f"/api/dossiers/{BON}/facture").json()["a_verifier"]
     assert [d["code"] for d in doutes] == ["QUANTITE_SUPPOSEE"]
     for corps in ({}, {"points_regles": []}, {"points_regles": ["AUTRE"]}):
-        refus = client.post(route, json={"auteur": "Comptabilité"} | corps)
+        refus = signer(client, **corps)
         assert refus.status_code == 409
         assert doutes[0]["texte"] in refus.json()["detail"]
     assert client.get(f"/api/dossiers/{BON}").json()["etat"] == "facture_a_valider"
-    dossier = client.post(route, json={"auteur": "Comptabilité", "points_regles": ["QUANTITE_SUPPOSEE"]}).json()
+    dossier = signer(client, points_regles=["QUANTITE_SUPPOSEE"]).json()
     assert dossier["etat"] == "facture_validee"
     assert f"Vérifié : {doutes[0]['texte']}" in dossier["evenements"][-1]["texte"]
 
@@ -219,7 +224,7 @@ def test_ticket_sur_bon_annule_reste_sans_facture(client):
     assert dossier["etat"] == "clos"
     assert dossier["facture_preparee"]["total_ht"] == 0
     assert "Intervention annulée. Aucune facture à préparer." in dossier["evenements"][-2]["texte"]
-    refus = client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": "Comptabilité"})
+    refus = signer(client, bon)
     assert (refus.status_code, refus.json()["detail"]) == (409, "Aucune facture à valider : Intervention annulée.")
 
 
@@ -238,7 +243,7 @@ def test_client_absent_deja_facture_jamais_refacture(client):
     assert confirmer(client, "Client absent, quinze minutes sur place", bon)["etat"] == etat
     with memoire.ecriture() as conn:
         memoire.changer_etat(conn, bon, "facture_a_valider")
-    refus = client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": "Comptabilité"})
+    refus = signer(client, bon)
     assert refus.status_code == 409
     assert historiques[bon]["numero"] in refus.json()["detail"]
     lignes = client.get(f"/api/dossiers/{bon}/facture").json()["lignes"]
@@ -341,13 +346,13 @@ def test_lecture_d_un_dossier_par_index(client, table):
 
 def test_validation_fige_la_facture(client):
     attendue = confirmer(client)["facture_preparee"]
-    dossier = client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).json()
+    dossier = signer(client).json()
     facture = dossier["facture_preparee"]
     assert dossier["etat"] == "facture_validee"
     assert (facture["etat"], facture["validee_par"]) == ("validee", "Comptabilité")
     assert facture["validee_le"]
     assert (facture["total_ht"], facture["lignes"]) == (attendue["total_ht"], attendue["lignes"])
-    assert client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).status_code == 409
+    assert signer(client).status_code == 409
     correction = {"ligne_id": facture["lignes"][0]["id"], "champ": "quantite", "valeur": 2, "raison": "x", "auteur": "Comptabilité"}
     assert client.post(f"/api/dossiers/{BON}/facture/corriger", json=correction).status_code == 409
     nouveau = {"ticket": {"mode": "secours"}, "auteur": "Technicien"}
@@ -424,18 +429,18 @@ def test_demande_redite_garde_son_rang_dans_la_file(client):
     confirmer(client, DICTEE.replace("une vitrine neuve", "deux vitrines neuves"))
     assert [(d["objet"], d["transmise_le"]) for d in devis_en_attente(client)] == [("Deux vitrines neuves", transmise_le)]
     confirmer(client, "J'ai remplacé le compresseur COMP-KAL-100, une heure, ça marche.")
-    assert devis_en_attente(client) == []
+    assert [(d["objet"], d["transmise_le"]) for d in devis_en_attente(client)] == [("Deux vitrines neuves", transmise_le)]
 
 
 def test_recherche_suit_l_etat_du_dossier(client):
     confirmer(client)
-    client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"})
+    signer(client)
     assert [d["id"] for d in client.get("/api/dossiers", params={"etat": "facture_validee"}).json()] == [BON]
 
 
 def test_facture_bloquee_non_validable(client):
     bon = client.get("/api/dossiers", params={"etat": "planifie"}).json()[0]["id"]
-    refus = client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": "Comptabilité"})
+    refus = signer(client, bon)
     assert refus.status_code == 409
 
 
@@ -508,3 +513,34 @@ def test_export_de_la_preuve_en_csv(client, agence):
 @pytest.mark.parametrize("choix", [{}, {"agence": "lille", "mois": "2026-04"}, {"agence": "lyon", "mois": "2026-13"}])
 def test_export_de_la_preuve_controle_sa_demande(client, choix):
     assert client.get("/api/preuve/export.csv", params=choix).status_code == 422
+
+
+def test_facture_changee_depuis_sa_lecture_non_signee(client):
+    lue = confirmer(client)["facture_preparee"]["empreinte"]
+    confirmer(client, "J'ai remplacé le compresseur COMP-KAL-107, une heure, ça marche.")
+    refus = signer(client, empreinte=lue)
+    assert (refus.status_code, refus.json()["detail"]) == (409, "La facture a changé, relisez-la")
+    assert signer(client).status_code == 200
+
+
+def test_empreinte_obligatoire(client):
+    confirmer(client)
+    assert client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).status_code == 422
+
+
+def test_portee_annoncee_avant_puis_avec_la_correction(client):
+    piece = ligne_piece(confirmer(client)["facture_preparee"])
+    corps = {"ligne_id": piece["id"], "champ": "prix_unitaire", "valeur": 1000, "raison": "essai", "auteur": "Comptabilité"}
+    avant = client.get(f"/api/dossiers/{BON}").json()
+    apercu = client.post(f"/api/dossiers/{BON}/facture/corriger/apercu", json=corps)
+    assert apercu.status_code == 200
+    assert apercu.json().keys() == {"portee"}
+    assert apercu.json()["portee"].keys() == {"nombre", "total_avant", "total_apres", "ecart", "euros_en_jeu"}
+    assert client.get(f"/api/dossiers/{BON}").json() == avant
+    assert client.post(f"/api/dossiers/{BON}/facture/corriger", json=corps).json()["portee"] == apercu.json()["portee"]
+
+
+def test_apercu_reserve_a_la_comptabilite(client):
+    piece = ligne_piece(confirmer(client)["facture_preparee"])
+    corps = {"ligne_id": piece["id"], "champ": "prix_unitaire", "valeur": 1000, "raison": "essai", "auteur": "Technicien"}
+    assert client.post(f"/api/dossiers/{BON}/facture/corriger/apercu", json=corps).status_code == 403

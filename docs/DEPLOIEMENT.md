@@ -44,6 +44,9 @@ L'application travaille sur une copie de la base de départ, dans `/travail`. Ce
    curl -s https://ADRESSE/api/sante      # doit dire "secret configuré", et "actif (mode test)" si la clé Stripe est posée
    python3 scripts/check_submission.py --url https://ADRESSE
    ```
+   Ce contrôle, fourni par les organisateurs, affiche « ALL CHECKS PASSED » **même si le `README.md` contient encore des TODO**,
+   et il ne teste pas l'adresse sans `--url`. Vérifier à part : `grep -n TODO README.md` ne doit plus rien afficher.
+
    Puis ouvrir l'adresse en navigation privée, sur ordinateur et sur téléphone.
 9. Reporter l'adresse dans le `README.md`.
 

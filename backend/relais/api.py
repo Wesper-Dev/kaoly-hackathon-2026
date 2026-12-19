@@ -49,6 +49,7 @@ class Signature(BaseModel):
 
 class Validation(Signature):
     points_regles: list[Nom] = Field(default=[], max_length=20)
+    empreinte: Nom
 
 
 class DemandeCorrection(Signature):
@@ -179,7 +180,7 @@ def lire_facture(dossier_id: str):
 @app.post("/api/dossiers/{dossier_id}/facture/valider")
 def valider_facture(dossier_id: str, corps: Validation):
     with memoire.ecriture_de_facture(corps.auteur) as conn:
-        memoire.valider_facture(conn, dossier_id, corps.auteur, corps.points_regles)
+        memoire.valider_facture(conn, dossier_id, corps.auteur, corps.points_regles, corps.empreinte)
         return memoire.lire_dossier(conn, dossier_id)
 
 
@@ -187,7 +188,14 @@ def valider_facture(dossier_id: str, corps: Validation):
 def corriger_facture(dossier_id: str, corps: DemandeCorrection):
     with memoire.ecriture_de_facture(corps.auteur) as conn:
         correction = memoire.corriger(conn, dossier_id, **corps.model_dump())
-        return {"correction": correction, "dossier": memoire.lire_dossier(conn, dossier_id)}
+        return {"correction": correction, "portee": memoire.mesurer_portee(conn, correction["id"]),
+                "dossier": memoire.lire_dossier(conn, dossier_id)}
+
+
+@app.post("/api/dossiers/{dossier_id}/facture/corriger/apercu")
+def previsualiser_correction(dossier_id: str, corps: DemandeCorrection):
+    with memoire.ecriture_de_facture(corps.auteur) as conn:
+        return {"portee": memoire.previsualiser_correction(conn, dossier_id, **corps.model_dump())}
 
 
 @app.get("/api/corrections/{correction_id}/qui-dautre")

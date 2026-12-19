@@ -44,7 +44,10 @@ valider_une_facture() {
   local ticket
   ticket="$(envoyer dictee '{"intervention_id":"LY25-0646","texte":"Un compresseur hermétique remplacé, référence COMP-KAL-100, une heure sur place, ça marche."}')"
   envoyer dossiers/LY25-0646/ticket "{\"ticket\":$ticket,\"auteur\":\"Technicien\"}" >/dev/null
-  envoyer dossiers/LY25-0646/facture/valider '{"auteur":"Comptabilité"}' >/dev/null
+  # L'empreinte désigne la facture relue ; une image antérieure à ce contrôle n'en donne pas.
+  local empreinte
+  empreinte="$(curl -fsS "$BASE/api/dossiers/LY25-0646/facture" | sed -n 's/.*"empreinte":"\([^"]*\)".*/\1/p')"
+  envoyer dossiers/LY25-0646/facture/valider "{\"auteur\":\"Comptabilité\"${empreinte:+,\"empreinte\":\"$empreinte\"}}" >/dev/null
   facture_validee || echec "la facture n'a pas été validée"
 }
 

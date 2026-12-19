@@ -8,7 +8,6 @@ from datetime import date
 from pathlib import Path
 
 from relais.passage import lire_contrat
-from relais.regles import calculer_facture
 from relais.regles.contrat import est_en_vigueur
 
 BASE_DE_DEPART = Path(__file__).parents[2] / "db" / "relais.sqlite"
@@ -205,7 +204,6 @@ def charger_dossier(conn, dossier_id: str) -> dict:
         "evenements": evenements,
         "planning": _planning(conn, dossier_id),
         "facture_historique": facture,
-        "facture_preparee": calculer_facture(conn, dossier_id),
         "demande_devis": None,
     }
 

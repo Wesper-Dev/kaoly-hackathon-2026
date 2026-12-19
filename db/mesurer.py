@@ -70,7 +70,7 @@ def desaccords_sous_contrat(rejeux: list[dict]) -> str:
                   if bon["calculable"] and bon["sous_contrat"] and bon["rapprochement"] == "reference"
                   and abs(bon["montant_facture"] - bon["montant_du_saisi"]) > TOLERANCE_EUROS]
     a_tort = sum(bon["classement"] == "a_tort" for bon in desaccords)
-    return ("À Lyon, sous contrat, part des désaccords où la facture est exactement celle d'un client hors contrat : "
+    return ("À Lyon, sous contrat, part des désaccords classés « facturé à tort », au tarif hors contrat à 1 € près : "
             f"{pourcentage(a_tort, len(desaccords))}.")
 
 

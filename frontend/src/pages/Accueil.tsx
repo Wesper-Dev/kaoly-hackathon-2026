@@ -1,12 +1,15 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, type DevisEnAttente } from '../api.ts'
-import { useEnvoi, useLecture } from '../donnees.ts'
+import { api, type DevisEnAttente, type ResumeDossier } from '../api.ts'
+import { useLecture } from '../donnees.ts'
 import { enDate, libelle } from '../libelles.ts'
 import { Recherche } from '../Recherche.tsx'
 import { Alerte, Chargement, Titre } from '../ui.tsx'
 
-/** Le bon réel retenu pour la démonstration (SPEC.md, § 2, étape 8). */
-const BON_DEMO = 'LY25-0646'
+/** Un bon réel, déjà facturé à l'époque : il montre ce que Relais aurait préparé. */
+const CAS_REEL = 'LY25-0646'
+/** Le dépannage proposé d'abord, tant que personne ne l'a raconté. */
+const DEPANNAGE_PREFERE = 'PLAN-2026-0182'
 const PERIODE_MS = 5000
 
 export function Accueil() {
@@ -18,28 +21,56 @@ export function Accueil() {
       <section aria-labelledby="demo" className="mb-12">
         <h2 id="demo" className="text-xl font-bold">Voir la démonstration</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <Moment vers={'/t?dossier=' + BON_DEMO} titre="Dicter un compte rendu">
-            Au téléphone, dans la camionnette : parler, relire, confirmer. La facture se prépare seule.
-          </Moment>
-          <Moment vers={'/d/' + BON_DEMO} titre="Retrouver la pièce absente de la facture">
-            Le bon {BON_DEMO}, à Lyon : la facture préparée, règle par règle, face à celle d'origine.
-          </Moment>
+          <DepannageADicter />
+          <div className="feuille">
+            <Link to={'/d/' + CAS_REEL} className="lien text-lg">Voir un cas réel</Link>
+            <p className="mt-2 text-gris">Le bon {CAS_REEL}, à Lyon : son historique et la facture préparée, règle par règle, face à celle d'origine.</p>
+          </div>
         </div>
       </section>
       <DevisSansPreneur />
       <h2 className="mb-4 text-xl font-bold">Chercher un dossier</h2>
       <Recherche lien={(id) => '/d/' + encodeURIComponent(id)} />
-      <RemiseAZero />
     </>
   )
 }
 
-function Moment({ vers, titre, children }: { vers: string; titre: string; children: React.ReactNode }) {
+/** Le dépannage préféré n'est pas toujours dans la liste, limitée par l'API : il se cherche à part. */
+function useDepannagesLibres() {
+  const prefere = useLecture<ResumeDossier[]>(api.cheminPlanifies(DEPANNAGE_PREFERE), PERIODE_MS)
+  const planifies = useLecture<ResumeDossier[]>(api.cheminPlanifies(''), PERIODE_MS)
+  const autres = (planifies.donnees ?? []).filter((d) => d.id !== DEPANNAGE_PREFERE)
+  const suivants = ['depannage', 'revisite'].flatMap((type) => autres.filter((d) => d.type === type))
+  return {
+    libres: prefere.donnees && planifies.donnees && [...prefere.donnees, ...suivants],
+    erreur: prefere.erreur ?? planifies.erreur,
+  }
+}
+
+function DepannageADicter() {
+  const { libres, erreur } = useDepannagesLibres()
+  const [passes, setPasses] = useState<string[]>([])
+  const propose = libres?.find((d) => !passes.includes(d.id)) ?? libres?.[0]
+
+  function proposerUnAutre() {
+    const restants = libres!.filter((d) => d.id !== propose!.id && !passes.includes(d.id))
+    setPasses(restants.length > 0 ? [...passes, propose!.id] : [])
+  }
+
   return (
-    <Link to={vers} className="feuille block hover:border-relais">
-      <span className="lien text-lg">{titre}</span>
-      <span className="mt-2 block text-gris">{children}</span>
-    </Link>
+    <div className="feuille">
+      <Link to={propose ? '/t?dossier=' + encodeURIComponent(propose.id) : '/t'} className="lien text-lg">Dicter un compte rendu</Link>
+      <p className="mt-2 text-gris">Parler ou taper, relire, confirmer. La facture se prépare seule.</p>
+      {propose && (
+        <>
+          <p className="mt-2">{[propose.client.nom, propose.machine?.type, propose.id].filter(Boolean).join(' · ')}</p>
+          {libres!.length > 1 && <button type="button" className="lien min-h-11" onClick={proposerUnAutre}>Un autre dépannage</button>}
+        </>
+      )}
+      {libres?.length === 0 && <p className="mt-2">Aucun dépannage n'attend de compte rendu : choisis un dossier dans la liste.</p>}
+      {!libres && !erreur && <Chargement quoi="des dépannages" />}
+      {erreur && <div className="mt-3"><Alerte>{erreur.message}</Alerte></div>}
+    </div>
   )
 }
 
@@ -74,22 +105,5 @@ function Demande({ dossier, agence, client, objet, transmise_le }: DevisEnAttent
         <span className="text-sm text-gris">depuis le {enDate(transmise_le)}</span>
       </Link>
     </li>
-  )
-}
-
-function RemiseAZero() {
-  const { enCours, erreur, envoyer } = useEnvoi()
-  function remettre() {
-    if (!window.confirm('Effacer toutes les saisies de démonstration, y compris celles des autres visiteurs ?')) return
-    envoyer(async () => {
-      await api.remettreAZero()
-      window.location.reload()
-    })
-  }
-  return (
-    <div className="mt-6 space-y-3">
-      <button type="button" className="lien min-h-11" disabled={enCours} onClick={remettre}>Remettre la démonstration à zéro</button>
-      {erreur && <Alerte>{erreur}</Alerte>}
-    </div>
   )
 }

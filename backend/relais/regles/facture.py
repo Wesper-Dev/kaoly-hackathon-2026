@@ -26,8 +26,8 @@ def ligne(passage: Passage, code: str, libelle: str, quantite: float, prix: floa
     }
 
 
-def ligne_incluse(passage: Passage, code: str, libelle: str, quantite: float = 1) -> dict:
-    sources = f"{passage.contrat.source_formule} ; {passage.contrat.source}"
+def ligne_incluse(passage: Passage, code: str, libelle: str, quantite: float = 1, source: str = "") -> dict:
+    sources = " ; ".join(filter(None, (passage.contrat.source_formule, passage.contrat.source, source)))
     return ligne(passage, code, libelle, quantite, 0.0, sources)
 
 
@@ -69,7 +69,7 @@ def pieces(passage: Passage) -> list[dict]:
 
 def _ligne_piece(passage: Passage, piece: PiecePosee) -> dict:
     if inclut(passage.contrat, passage.jour, "pieces"):
-        produite = ligne_incluse(passage, "PIECE_INCLUSE", piece.libelle, piece.quantite)
+        produite = ligne_incluse(passage, "PIECE_INCLUSE", piece.libelle, piece.quantite, piece.source)
     else:
         produite = ligne(passage, "PIECE_CATALOGUE", piece.libelle, piece.quantite, piece.prix_unitaire, piece.source)
     return produite | {"reference": piece.reference, "extrait_dictee": piece.extrait}

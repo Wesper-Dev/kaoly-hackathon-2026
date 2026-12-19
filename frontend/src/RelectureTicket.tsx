@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { Piece, PieceCatalogue, Ticket } from './api.ts'
 import { ChoixPiece } from './ChoixPiece.tsx'
 import { useEnvoi } from './donnees.ts'
-import { enPourcent } from './libelles.ts'
 import { Alerte, ModeSecours, PointsAVerifier, tousVerifies } from './ui.tsx'
 
 type Props = { ticket: Ticket; surReessai: () => Promise<Ticket>; surRetour: () => void; surConfirmation: (ticket: Ticket) => Promise<void> }
@@ -116,7 +115,7 @@ function PieceRelue({ piece, deplacer, modifier, surDeplacement, surRetrait }: P
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="font-semibold">{piece.libelle}</p>
-          <p className="text-sm text-gris">{piece.reference ?? 'Référence à choisir'}{piece.reference && piece.extrait && ` · confiance ${enPourcent(piece.confiance)}`}</p>
+          <p className="text-sm text-gris">{piece.reference ?? 'Référence à choisir'}{piece.reference && piece.extrait && ' · référence trouvée'}</p>
         </div>
         <label className="shrink-0 text-sm text-gris">
           Quantité

@@ -23,6 +23,8 @@ Lancer depuis la racine de `relais/` : `uv run --project backend uvicorn relais.
 - Après paiement, Stripe renvoie le client sur sa page de suivi. Le dossier ne passe à `paye` que lorsqu'un écran appelle `GET /dossiers/{id}/paiement`.
 - `GET /sante` : `paiement` vaut `inactif` ou `actif (mode test)` ; `suivi` vaut `secret de démonstration` ou `secret configuré`.
 - **Points à confirmer** : `POST /ticket` et `/facture/valider` répondent 409 tant que `ticket.a_confirmer` n'est pas vide ; l'écran renvoie la liste sans les points réglés. Une quantité nulle, négative ou de plus de 1 000 retire la pièce du ticket et devient un point à confirmer.
+- **Signature** : `POST /facture/valider` exige `empreinte`, lue dans `facture_preparee.empreinte` ; 409 « La facture a changé, relisez-la » si elle a changé, 422 si elle manque.
+- **Portée d'une correction** : `POST /facture/corriger/apercu` (même corps que `corriger`, n'enregistre rien) et `corriger` renvoient `portee` : `{nombre, total_avant, total_apres, ecart, euros_en_jeu}`, autres dossiers à valider seulement.
 - **Points à vérifier** : `POST /facture/valider` attend aussi `points_regles`, la liste des `code` de `facture_preparee.a_verifier` que la personne a vérifiés ; 409 s'il en manque un. Ces points sont notés dans l'événement de validation.
 - Ticket sur un bon annulé, une visite préventive ou une installation : enregistré, dossier `clos`, motif dans `facture_preparee.motif`. Client absent déjà facturé : correction et validation refusées (409).
 - `GET /dossiers/{id}/paiement` : 60 lectures par minute et par adresse (429), état relu chez Stripe toutes les 5 secondes au plus.

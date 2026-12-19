@@ -4,7 +4,7 @@ from urllib.parse import parse_qs
 
 import httpx
 import pytest
-from test_api import BON, client, confirmer  # noqa: F401
+from test_api import BON, client, confirmer, signer  # noqa: F401
 
 from relais import api, paiement
 
@@ -52,7 +52,7 @@ def stripe(client, monkeypatch, horloge):
 
 def valider(client):
     confirmer(client)
-    reponse = client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"})
+    reponse = signer(client)
     return reponse.json()["facture_preparee"]
 
 

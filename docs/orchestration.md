@@ -1,81 +1,52 @@
 # How we worked with AI agents
 
 ```mermaid
-flowchart TD
-    H["Human team<br/>decides scope, arbitrates, submits"]
-    P["Pilot session · Claude<br/>splits work, reconciles reports, integrates, commits"]
-    H <--> P
-    RAW["Brévane raw exports<br/>CSV, JSONL, memos, interviews"]
+flowchart LR
+    A["<b>1. Humans</b><br/>and a Claude<br/>pilot session<br/>in Herdr"] --> B["<b>2. Raw exports</b><br/>then counter-check<br/>no invoice found:<br/>1,019 → 333 jobs"]
+    B --> C["<b>3. SPEC.md</b><br/>one shared<br/>contract"]
+    C --> D["<b>4. Four lots</b><br/>Claude Opus<br/>in parallel:<br/>rules, AI + API,<br/>screens, delivery"]
+    D --> E["<b>5. GPT reviews</b><br/>code review,<br/>architecture,<br/>two jurors<br/>then fixes"]
+    E --> F["<b>6. Docker</b><br/>one image,<br/>tested locally"]
+    F --> G["<b>7. Public URL</b><br/>TO BE VERIFIED"]
+    style G stroke-dasharray: 5 5
+```
 
-    subgraph D["1 · Understand the data"]
-        E1["Round 1 · 4 Claude agents<br/>cash, field, interviews, messages"]
-        E2["Round 2 · 5 Claude agents<br/>P&L, customers, capacity, weak signals"]
-        DEV["...including 1 devil's advocate<br/>hunts dataset traps, downgrades our own findings"]
-        R["2 Claude research agents<br/>levers elsewhere, levers at Brévane"]
-        E1 --> E2
-        E2 --- DEV
-        E2 --> R
-    end
+The same diagram as an image: [`orchestration.png`](orchestration.png).
 
-    subgraph C["2 · Challenge the idea"]
-        G1["GPT reviewer<br/>re-reads our research"]
-        J["2 simulated GPT jurors, 3 review rounds<br/>62 and 64 at first, 75 and 76 at the end"]
-        X["Second Claude session<br/>contradicts the pitch"]
-    end
+Inside the product, a report follows this path:
 
-    SPEC["SPEC.md · one shared contract<br/>API shapes, interfaces, acceptance criteria"]
-
-    subgraph B["3 · Build in parallel, tests first"]
-        LA["Lot A · Claude<br/>database, rules, replay"]
-        LB["Lot B · Claude<br/>AI and API"]
-        LC["Lot C · Claude<br/>screens"]
-        LD["Lot D · Claude<br/>image, CI, docs"]
-    end
-
-    INT["Integration by the pilot session"]
-    QA["GPT reviewer<br/>code review and end-to-end tests"]
-    LIVE["Hosted app"]
-
-    RAW --> E1
-    P --> D
-    D -->|written reports and scripts| C
-    C -->|objections| P
-    P --> SPEC
-    SPEC --> LA & LB & LC & LD
-    LA & LB & LC & LD --> INT
-    INT --> QA
-    QA -->|defects| INT
-    INT --> AUD["GPT auditor, read-only<br/>architecture and scaling"]
-    AUD -->|weak points| INT
-    INT --> LIVE
+```mermaid
+flowchart LR
+    T["Text<br/>typed or dictated"] --> M["AI model,<br/>or rule-based<br/>fallback"]
+    M --> K["Part catalogue<br/>matches references"]
+    K --> V["Technician<br/>reviews"]
+    V --> R["Python rules<br/>compute amounts"]
+    R --> C["Accounting<br/>approves"]
 ```
 
 ## Who did what
 
-| Stage | Agents | Output | Why this choice |
-|---|---|---|---|
-| Pilot | 1 Claude session, all day | Task split, arbitration, integration, commits | One place where decisions are made, so parallel agents never negotiate with each other |
-| Data, round 1 | 4 Claude agents | One report each: cash, field work, interviews, messages | Four angles on the same exports, read independently |
-| Data, round 2 | 5 Claude agents, one of them a devil's advocate | P&L, customers, capacity, weak signals, dataset traps | Round 1 findings were too flattering. One agent had a single job: prove them wrong |
-| Research | 2 Claude agents | What else can be automated, and what pays | Scope the product before writing code |
-| Outside view | 1 GPT agent | Review of our research | A different model family does not share the same blind spots |
-| Simulated jury | 2 GPT agents | Scores and objections over three review rounds | 62 and 64 on the first pitch, 75 and 76 on the last one |
-| Contradiction | 1 second Claude session | Counter-arguments to the pitch | Keep the pilot from defending its own idea |
-| Build | 4 Claude agents, one lot each | Data and rules, AI and API, screens, delivery | Separate folders, one written contract, no shared files |
-| Review | 1 GPT agent | Independent review: new dictations, recomputed invoices, README claims ([findings](REVUE.md)) | The model that wrote the code does not sign it off |
-| Architecture audit | 1 GPT agent, read-only | Load measurements and weak points ([summary](PASSAGE-A-L-ECHELLE.md)) | Know what breaks first before anyone asks |
+Each agent runs in its own terminal session in Herdr, a terminal manager. Agent counts come from our own session history and
+**cannot be reproduced from this repository**.
 
-The juror scores come from simulated jurors reading a pitch. They measured our progress, they say nothing about
-the real jury.
+| Step | Who | Output | Why this choice |
+|---|---|---|---|
+| 1. Pilot | Human team and 1 Claude session | Task split, arbitration, integration, commits | One place where decisions are made |
+| 2. Exports | 9 Claude agents in two rounds, one of them a devil's advocate, then 2 for research | One report per angle: cash, field work, interviews, messages, accounts, customers, capacity, dataset quirks | First findings were too flattering. One agent's only job was to prove them wrong |
+| 3. Contract | Pilot session | [`SPEC.md`](../SPEC.md) | Agents build against a text, not against each other |
+| 4. Build | 4 Claude Opus agents, one lot each | Data and rules, AI and API, screens, delivery | Separate folders, so they can work in parallel |
+| 5. Reviews | GPT agents, which wrote none of the code | Code review ([findings](REVUE.md)), architecture audit ([summary](PASSAGE-A-L-ECHELLE.md)), two jurors, one for business and one for engineering | A different model family does not share the same blind spots |
+| 6. Image | Delivery lot | One Docker image, tested by `docker/test_image.sh` | What we test is what we ship |
+| 7. Public URL | Human team | **To be verified** | Nothing here has been tested online yet |
 
 ## What kept it honest
 
-- **Specification, then tests, then code.** The four lots build from [`SPEC.md`](../SPEC.md). Each lot writes its
-  tests from that file, watches them fail, then implements. Departures are logged in [`ECARTS.md`](../ECARTS.md).
+- **Specification, then tests, then code.** The four lots build from [`SPEC.md`](../SPEC.md). Each lot was told to write
+  its tests from that file first. Commits group code and tests together, so git does not prove that order. Departures are logged in [`ECARTS.md`](../ECARTS.md).
 - **Real invoices as the yardstick.** The rules are compared with the amounts of invoices Brévane really issued in the exports, not
   against values an agent made up.
-- **The devil's advocate changed the product.** It showed that a naive join on Lyon's empty work-order references
-  inflates missed billing about threefold, and that missed billing does not explain Brévane's losses. We dropped the claims
+- **The devil's advocate changed the product.** In Lyon, over ten months, a join on the work-order reference alone flags 1,019
+  jobs as having no invoice. Matching by customer, date and amount leaves 333 (`db/verifier_readme.py`). It also showed that missed billing does not explain Brévane's losses. We dropped the claims
   that did not survive.
 - **AI never computes money.** At build time and at run time, amounts come from Python rules with a source.
 

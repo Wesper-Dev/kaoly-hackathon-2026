@@ -90,6 +90,16 @@ DEUX_JOINTS = {"pieces": [{"reference": "JOINT-UNI-100", "quantite": 1}, {"refer
                "duree_heures": 1}
 
 
+@pytest.mark.parametrize("champ, valeur", [("quantite", 4), ("prix_unitaire", 10)])
+def test_une_correction_de_piece_incluse_ne_touche_que_sa_reference(conn, champ, valeur):
+    avant = calculer_facture(conn, "INT-IDF-2025-18197", DEUX_JOINTS)
+    joint, voisin = (ligne for ligne in avant["lignes"] if ligne["reference"])
+    assert joint["regle"]["code"] == voisin["regle"]["code"] == "PIECE_INCLUSE"
+    correction = {"regle_code": "PIECE_INCLUSE", "regle_source": joint["regle"]["source"], "champ": champ, "valeur": valeur}
+    apres = calculer_facture(conn, "INT-IDF-2025-18197", DEUX_JOINTS, [correction])
+    assert (apres["lignes"][-2][champ], apres["lignes"][-1]) == (valeur, voisin)
+
+
 @pytest.mark.parametrize("champ, valeur, ecart", [("prix_unitaire", 10, 10 - 33.42), ("quantite", 4, 3 * 33.42)])
 def test_une_correction_ne_touche_que_sa_reference(conn, champ, valeur, ecart):
     avant = calculer_facture(conn, "LY25-0646", DEUX_JOINTS)
@@ -111,9 +121,10 @@ def prix_corrige_sur(facture, dossier_id, prix):
 def test_une_correction_venue_d_ailleurs_ne_rejuge_pas_une_facture_conforme(conn):
     dossier = charger_dossier(conn, "LY26-3635")
     assert dossier["etat"] == "facture" and "conforme" in dossier["prochaine_action"]["libelle"]
-    correction = prix_corrige_sur(dossier["facture_preparee"], "LY26-1346", 12)
+    d_origine = calculer_facture(conn, "LY26-3635")
+    correction = prix_corrige_sur(d_origine, "LY26-1346", 12)
     facture = calculer_facture(conn, "LY26-3635", corrections=[correction])
-    assert facture == dossier["facture_preparee"]
+    assert facture == d_origine
     assert facture["total_ht"] == pytest.approx(dossier["facture_historique"]["total_ht"], abs=1)
 
 

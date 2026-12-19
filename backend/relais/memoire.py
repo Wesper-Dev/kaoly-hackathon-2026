@@ -3,6 +3,7 @@
 Tout est écrit dans une copie de travail ; la base de départ n'est jamais modifiée.
 """
 
+import hashlib
 import json
 import math
 import os
@@ -206,7 +207,13 @@ def lire_facture(conn, dossier_id: str) -> dict:
     if figee:
         return json.loads(figee["contenu"]) | {
             "etat": "validee", "validee_par": figee["validee_par"], "validee_le": figee["validee_le"]}
-    return calculer(conn, dossier_id) | {"etat": "a_valider", "validee_par": None, "validee_le": None}
+    facture = calculer(conn, dossier_id)
+    return facture | {"empreinte": calculer_empreinte(facture), "etat": "a_valider", "validee_par": None, "validee_le": None}
+
+
+def calculer_empreinte(facture: dict) -> str:
+    """Change dès qu'une ligne, un total ou un point à vérifier change : elle dit quelle facture a été lue."""
+    return hashlib.sha256(json.dumps(facture, sort_keys=True).encode()).hexdigest()
 
 
 def calculer(conn, dossier_id: str, sans_correction: int | None = None) -> dict:
@@ -262,8 +269,6 @@ def enregistrer_ticket(conn, dossier_id: str, ticket: dict, auteur: str) -> None
     avancer_apres_ticket(conn, dossier_id, facture)
     if ticket["demande_devis"]:
         transmettre_devis(conn, dossier_id, ticket["demande_devis"]["objet"], auteur)
-    else:
-        conn.execute("DELETE FROM demande_devis WHERE dossier_id = ? AND pris_par IS NULL", (dossier_id,))
 
 
 def avancer_apres_ticket(conn, dossier_id: str, facture: dict) -> None:
@@ -318,11 +323,13 @@ def transmettre_devis(conn, dossier_id: str, objet: str, auteur: str) -> None:
            ON CONFLICT(dossier_id) DO UPDATE SET objet = excluded.objet""", (dossier_id, objet, date))
 
 
-def valider_facture(conn, dossier_id: str, auteur: str, points_regles: list[str]) -> None:
-    """`points_regles` : codes de `a_verifier` que la personne qui signe déclare avoir vérifiés."""
+def valider_facture(conn, dossier_id: str, auteur: str, points_regles: list[str], empreinte: str) -> None:
+    """`points_regles` : codes de `a_verifier` déclarés vérifiés. `empreinte` : celle de la facture affichée."""
     exiger_facture_ouverte(conn, dossier_id)
     etat = conn.execute("SELECT etat FROM intervention WHERE id = ?", (dossier_id,)).fetchone()["etat"]
     facture = calculer(conn, dossier_id)
+    if empreinte != calculer_empreinte(facture):
+        raise Conflit("La facture a changé, relisez-la")
     if etat != "facture_a_valider" or not facture["lignes"]:
         raise Conflit(f"Aucune facture à valider : {facture['motif'] or 'dossier déjà traité'}")
     refuser_absence_deja_facturee(conn, dossier_id)
@@ -337,7 +344,7 @@ def valider_facture(conn, dossier_id: str, auteur: str, points_regles: list[str]
     texte += "".join(f". Vérifié : {doute['texte']}" for doute in facture["a_verifier"])
     date = noter(conn, dossier_id, "validation", auteur, texte)
     conn.execute("INSERT INTO facture_preparee VALUES (?, ?, ?, ?)",
-                 (dossier_id, json.dumps(facture, ensure_ascii=False), auteur, date))
+                 (dossier_id, json.dumps(facture | {"empreinte": empreinte}, ensure_ascii=False), auteur, date))
     changer_etat(conn, dossier_id, "facture_validee")
 
 
@@ -380,6 +387,23 @@ def corriger(conn, dossier_id: str, ligne_id: int, champ: str, valeur: float, ra
     changer_etat(conn, dossier_id, "facture_a_valider")
     exiger_totaux_finis(calculer(conn, dossier_id))
     return lire_correction(conn, curseur.lastrowid)
+
+
+def previsualiser_correction(conn, dossier_id: str, **champs) -> dict:
+    """Portée qu'aurait la correction : elle est appliquée, mesurée, puis annulée."""
+    conn.execute("SAVEPOINT apercu")
+    try:
+        return mesurer_portee(conn, corriger(conn, dossier_id, **champs)["id"])
+    finally:
+        conn.execute("ROLLBACK TO apercu")
+
+
+def mesurer_portee(conn, correction_id: int) -> dict:
+    """Autres dossiers à valider dont le total change, et ce total avant et après."""
+    autres = qui_dautre(conn, correction_id)
+    avant, apres = (round(sum(d[total] for d in autres["dossiers"]), 2) for total in ("total_actuel", "total_corrige"))
+    return {"nombre": autres["nombre"], "total_avant": avant, "total_apres": apres, "ecart": round(apres - avant, 2),
+            "euros_en_jeu": autres["euros_en_jeu"]}
 
 
 def lire_correction(conn, correction_id: int) -> dict:

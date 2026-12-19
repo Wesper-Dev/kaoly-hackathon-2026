@@ -10,6 +10,7 @@ employees, configurable branches before a third site, and accounts and data sepa
 
 [Measured] Brévane's exports were copied and renumbered to simulate larger companies. Times are medians of five requests, in
 milliseconds, on a shared laptop, without network. They are not measurements of the hosted app or of many users at once.
+The script that generated the larger companies is not in this repository, so these figures are not reproducible here.
 
 | Employees simulated | Jobs | Database | Open a job | Search | Replay a month, Lyon | Replay a month, Paris |
 |---|---:|---:|---:|---:|---:|---:|

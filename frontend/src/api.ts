@@ -1,6 +1,8 @@
 export type Regle = { code: string; texte: string; source: string }
 
 export type LigneFacture = {
+  /** Référence du catalogue ; vide pour le déplacement et la main-d'œuvre. */
+  reference: string | null
   id: number
   libelle: string
   quantite: number
@@ -20,6 +22,8 @@ export type FacturePreparee = {
   bloquee: boolean
   motif: string | null
   a_verifier: Doute[]
+  /** Ce que la personne a sous les yeux : l'API refuse de valider une autre version. */
+  empreinte: string
   validee_par: string | null
   validee_le: string | null
   lignes: LigneFacture[]
@@ -62,6 +66,7 @@ export type ResumeDossier = {
   id: string
   agence: string
   etat: string
+  type: string
   date: string
   maj: string
   client: { id: string; nom: string; ville: string | null }
@@ -80,6 +85,9 @@ export type Dossier = ResumeDossier & {
 }
 
 export type DevisEnAttente = { dossier: string; agence: string; client: { nom: string; ville: string | null }; objet: string; transmise_le: string }
+
+/** Les autres dossiers à valider qu'une correction toucherait, en sommes HT. */
+export type Portee = { nombre: number; total_avant: number; total_apres: number; ecart: number }
 
 export type Correction = { ligne_id: number; champ: string; valeur: number | string; raison: string; auteur: string }
 
@@ -155,10 +163,12 @@ export const api = {
   lire: <T>(chemin: string) => appeler<T>(chemin),
   cheminDossier,
   cheminRecherche: (q: string, agence: string) => '/dossiers?' + new URLSearchParams({ q, agence }),
+  cheminPlanifies: (q: string) => '/dossiers?' + new URLSearchParams({ q, etat: 'planifie' }),
   cheminCatalogue: (q: string) => '/catalogue?' + new URLSearchParams({ q }),
   comprendre: (texte: string, intervention_id: string) => appeler<Ticket>('/dictee', { texte, intervention_id }),
   confirmer: (id: string, ticket: Ticket, auteur: string) => appeler<Dossier>(cheminDossier(id) + '/ticket', { ticket, auteur }),
-  valider: (id: string, auteur: string, points_regles: string[]) => appeler<Dossier>(cheminDossier(id) + '/facture/valider', { auteur, points_regles }),
+  valider: (id: string, signature: { auteur: string; points_regles: string[]; empreinte: string }) => appeler<Dossier>(cheminDossier(id) + '/facture/valider', signature),
+  mesurerCorrection: async (id: string, correction: Correction) => (await appeler<{ portee: Portee }>(cheminDossier(id) + '/facture/corriger/apercu', correction)).portee,
   corriger: (id: string, correction: Correction) =>
     appeler<{ dossier: Dossier }>(cheminDossier(id) + '/facture/corriger', correction).then((r) => r.dossier),
   prendreDevis: (id: string, auteur: string) => appeler<Dossier>(cheminDossier(id) + '/devis/prendre', { auteur }),
@@ -169,5 +179,4 @@ export const api = {
   creerLienPaiement: (id: string) => appeler<Paiement>(cheminDossier(id) + '/paiement/lien', {}),
   cheminPreuve: (agence: string, mois: string) => '/preuve?' + new URLSearchParams({ agence, mois }),
   adresseExportPreuve: (agence: string, mois: string) => '/api/preuve/export.csv?' + new URLSearchParams({ agence, mois }),
-  remettreAZero: () => appeler<unknown>('/demo/reset', {}),
 }

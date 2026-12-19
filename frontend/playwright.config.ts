@@ -13,7 +13,7 @@ const api = `http://${hote}:${portApi}`
 
 export default defineConfig({
   testDir: 'e2e',
-  outputDir: 'node_modules/.playwright',
+  outputDir: serveurLance ? 'node_modules/.playwright-serveur' : 'node_modules/.playwright',
   workers: 1,
   reporter: 'list',
   use: { baseURL: ecrans, locale: 'fr-FR', timezoneId: 'Europe/Paris', trace: 'retain-on-failure' },

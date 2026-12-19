@@ -54,6 +54,7 @@ FAMILLES = {
     "CHARN": r"charnieres?|ferme-portes?",
 }
 REFERENCE = re.compile(rf"\b({'|'.join(FAMILLES)})[ -]?([a-z]{{3}})[ -]?(\d{{3}})\b", re.I)
+NOM_DE_PIECE = "|".join([rf"(?:{'|'.join(FAMILLES)})[ -]?[a-z]{{3}}[ -]?\d{{3}}".lower(), *FAMILLES.values()])
 PIECE = re.compile("|".join(rf"(?P<{code}>\b(?:{motif})\b)" for code, motif in FAMILLES.items()))
 MARQUES = ("frigonord", "glaceo", "inoxa", "kalda", "polarys", "thermaline", "vulcane")
 MARQUE = "|".join(MARQUES)
@@ -64,6 +65,9 @@ NUMERO_DIT = re.compile(
     rf"(?:\b(?:l[ea]s?|1|des|du|par|c'est|c'etait|modele|numero|reference|ref|marque) |\b(?=(?:{MARQUE}) ))"
     rf"((?:(?:{MARQUE}) )?\d{{3}})\b{SANS_UNITE}")
 DEVIS_POSSIBLE = re.compile(r"\bdevis ?\?|\b(?:proposer|prevoir) (?:un |le )?remplacement|appareil ancien|fin de vie|trop vieux")
+DEVIS_REFUSE = re.compile(
+    r"\b(?:pas|plus|aucun|sans|ni|jamais|refus\w*|declin\w*|annul\w*) (?:(?!faut|veut|veulent|voudrai|souhait)[\w']+ ){0,5}(?:[ld]')?devis\b"
+    r"|\bdevis\W+(?:(?:est|etait|a|ete) )*(?:refuse|decline|annule|abandonne|inutile|(?:pas|non) (?:\w+ )?(?:necessaire|utile|souhaite|voulu|demande))")
 VENTILATEUR_SEUL = re.compile(r"\bventil(?:ateur|o)s?\b")
 
 Etat = Literal["posee", "a_commander", "incertaine", "non_dite"]
@@ -163,7 +167,7 @@ def composer_ticket(texte, lecture, machine, catalogue, references_connues, moti
         motif_secours=motif_secours,
         duree_heures=duree,
         resolu=lecture.resolu,
-        demande_devis=DemandeDevis(objet=lecture.devis_objet) if lecture.devis_objet else None,
+        demande_devis=DemandeDevis(objet=lecture.devis_objet) if lecture.devis_objet and not devis_ecarte(texte) else None,
     )
     for lue in lecture.pieces:
         ranger_piece(ticket, texte, lue, machine, catalogue, references_connues)
@@ -183,10 +187,13 @@ def retenir_duree(texte: str, minutes: float | None) -> tuple[float | None, str 
         return None, "Durée sur place non dite"
     heures = round(minutes / 60, 2)
     dites, autres = lire_durees(sans_accents(texte))
-    if heures in dites or not dites | autres:
+    if heures in dites:
         return heures, None
-    if heures in autres:
+    if heures in autres or not dites | autres:
         return None, "Durée sur place non dite"
+    if len(dites) == 1:
+        dite = dites.pop()
+        return dite, f"Durée à confirmer : {dite:g} h dans le texte, {heures:g} h selon l'IA"
     return heures, f"Durée à confirmer : {heures:g} h"
 
 
@@ -200,7 +207,10 @@ def ranger_piece(ticket, texte, lue, machine, catalogue, references_connues):
     if lue.etat in ("incertaine", "non_dite") or not candidats or (lue.etat == "posee" and pose_contredite(texte, lue)):
         ticket.a_confirmer.append(f"Pièce posée ou non ? « {lue.extrait} »")
         return
+    proposee, lue = lue.quantite, retenir_quantite(texte, lue)
     piece = composer_piece(lue, candidats)
+    if lue.quantite != proposee:
+        ticket.a_confirmer.append(f"Quantité à vérifier pour {piece.libelle} : {piece.quantite:g} d'après le texte, {proposee:g} selon l'IA")
     destination = ticket.pieces if lue.etat == "posee" else ticket.pieces_a_commander
     deja = next((p for p in destination if (p.reference, p.choix) == (piece.reference, piece.choix)), None)
     if deja:
@@ -241,6 +251,21 @@ def quantite_refusee(texte: str, lue: PieceLue) -> float | None:
     return next((p.quantite for p in [lue, *relire_piece(texte, lue)] if p.quantite_invalide()), None)
 
 
+def retenir_quantite(texte: str, lue: PieceLue) -> PieceLue:
+    """Une quantité que le texte ne contient pas n'est jamais facturée : celle du texte la remplace, ou aucune."""
+    lues = [p.quantite for p in relire_piece(texte, lue) if p.quantite is not None]
+    if lue.quantite is None or lue.quantite in lues or (not lues and lue.quantite in {1, *lire_nombres(texte)}):
+        return lue
+    return lue.model_copy(update={"quantite": lues[0] if lues else None})
+
+
+def lire_nombres(texte: str) -> set[float]:
+    """Nombres et poids dits, sans les durées ni les numéros de référence."""
+    chiffres = DUREE.sub(" ", REFERENCE.sub(" ", nombres_en_chiffres(sans_accents(texte))))
+    masses = {lire_masse(m[0]) for m in MASSE.finditer(chiffres)}
+    return masses | {float(n.replace(",", ".")) for n in re.findall(r"(?<![\w,.])\d+(?:[.,]\d+)?", chiffres)}
+
+
 def pose_contredite(texte: str, lue: PieceLue) -> bool:
     """Le texte prime sur le lecteur : extrait introuvable, négation, futur ou commande explicites interdisent de facturer la pose.
 
@@ -264,7 +289,7 @@ def pose_contredite(texte: str, lue: PieceLue) -> bool:
 def dementi(simple: str, propositions: list, rang: int) -> bool:
     """Négation, futur, doute ou commande dits en toutes lettres, dans la proposition ou dans ce qui suit sur la même pièce."""
     debut, fin, _ = propositions[rang]
-    return any(DEMENTI.search(sans_noms(morceau)) or APPOINT_NIE.search(morceau)
+    return any(DEMENTI.search(sans_noms(morceau)) or APPOINT_NIE.search(morceau) or EXCLUE.search(morceau)
                for morceau in (simple[debut:fin], *suites_sans_piece(simple, propositions, rang)))
 
 
@@ -452,9 +477,15 @@ NON_POSEE = {"a_commander", "incertaine"}
 POSER = r"(?:re)?(?:remplac|chang|charg|pos|mont|install|ajout|mis\b|mett|mets?\b)"
 PAS_POSEE = re.compile(
     rf"\bpas (?:(?:encore|ete|pu|eu|le|la|les|l'|temps|de|du|tout|reussi|a|voulu|que|qu'|on|je|il|nous|fait) ?)*{POSER}"
-    rf"|\b(?:non|ni|jamais|rien|sans) (?:ete |la |le |les )?{POSER}|\baucune?s? (?:\w+ )?{POSER}"
+    rf"|\b(?:non|ni|jamais|rien|sans) (?:ete |avoir |la |le |les )?{POSER}|\baucune?s? (?:\w+ )?{POSER}"
     rf"|\b{POSER}\w* (?:pas|rien|jamais|aucune?|nulle part)\b|\b{POSER}\w* plus\W*$"
-    r"|\btouch\w* (?:pas|a rien)\b|\b(?:pas|rien) touch|^\W*non\W*$|\bimpossible\b|\brefus")
+    r"|\btouch\w* (?:pas|a rien)\b|\b(?:pas|rien) touch|^\W*(?:(?:l[ea]s?|1|une?)\s+)?(?:non|pas)\W*$"
+    r"|\bimpossible\b|\brefus|\b(?:annule|reporte|ajourne|abandonne|differe)e?s?\b|\bremise?s? a (?:plus tard|demain|une autre)"
+    r"|\b(?:pas|non|jamais) (?:(?:ete|encore) )*(?:fait|effectue|realise)e?s?\W*$")
+# « pas le compresseur », « sauf la sonde », « sans toucher au joint » : la pièce nommée juste après n'est pas posée.
+EXCLUE = re.compile(
+    rf"\b(?:pas|ni|non|sauf|excepte|hormis) (?:(?:l[ea]s?|des?|du|une?|ce|cette|aux?|pour) |[ld]')*(?:{NOM_DE_PIECE})\b"
+    r"|\bsans (?:avoir )?touche")
 FUTUR = re.compile(
     rf"\b{POSER}\w*r(?:ai|as|a|ons|ez|ont)\b|\b(?:sera|seront|serait|devra|devront|devrait|doit|doivent|pourrait|faudrait)\b"
     rf"|\b(?:vais|va|allons|vont) (?:\w+ ){{0,3}}(?:etre|{POSER})|\ba (?:poser|monter|installer|mettre|recharger|completer)\b"
@@ -467,7 +498,7 @@ COMMANDE_FERME = re.compile(r"\ben (?:re)?prendre\b|\bcommand(?:er\w*|ee?s?)\b|\
 POSEE = re.compile(
     r"\b(?:remplace(?:e?s?|ment)|change(?:e?s?|ment)|pose(?:e?s?)|monte(?:e?s?)|installe(?:e?s?)|remis(?:e?s?)"
     r"|(?:re)?charge(?:e?s?)|(?:r)?ajoute(?:e?s?)"
-    r"|mis (?:un|une|des|deux))\b")
+    r"|mis (?:une?|des|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|\d+))\b")
 # Ces mots ne valent pose que pour le fluide : « fiche complétée » n'est pas une pièce.
 RECHARGE = re.compile(r"\brecharges?\b")
 EN_PANNE = re.compile(r"\b(?:hs|defectueu\w*|morte?s?|usee?s?)\b")
@@ -491,7 +522,7 @@ MASSE = re.compile(
     rf"|(?P<kilos>\d+(?:[.,]\d+)?) ?(?:kg|kilos?)\b(?: et (?P<fraction>demie?|quart)\b| (?P<reste>\d{{1,3}})\b{SANS_UNITE})?"
     r"|(?P<nombre>\d+(?:[.,]\d+)?) (?:de |d')?\s*$)")
 SYMPTOME_DE_FLUIDE = re.compile(r"\b(?:manqu\w*|fuites?|pertes?|perd\w*|plus|assez|niveau|pression)(?: \w+)? (?:de |d'|du )\s*$")
-SEPARATEUR = re.compile(r"[,;+]|->|\bet\b(?! (?:demie?|quart))|\bmais\b|\bpuis\b")
+SEPARATEUR = re.compile(rf"[,;+]|->|\bet\b(?! (?:demie?|quart))|\bmais\b|\bpuis\b|(?={EXCLUE.pattern})|(?=\bsans (?:avoir )?{POSER})")
 
 
 def lire_par_regles(texte: str, marque: str | None) -> Lecture:
@@ -506,18 +537,28 @@ def lire_par_regles(texte: str, marque: str | None) -> Lecture:
 
 
 def separer_devis(texte: str, simple: str) -> tuple[str, str | None]:
-    """Masque la demande de devis : ses pièces ne sont ni posées ni à commander."""
-    demande = re.search(r"[^.,;!?\n]*\bdevis\b([^.!?\n]*)", simple)
-    if not demande:
-        return simple, None
-    travaux = simple[:demande.start()] + " " * len(demande[0]) + simple[demande.end():]
-    if re.search(r"\bpas (?:de|besoin de) devis|\bdevis ?\?", simple[demande.start():demande.end() + 1]):
-        return travaux, None
-    lien = re.match(r"\W*(?:pour|de|sur|concernant)?\W*", demande[1])
-    objet = texte[demande.start(1) + lien.end():demande.end(1)].strip()
-    if not objet:
-        objet = texte[demande.start():demande.end()].strip()
-    return travaux, objet[0].upper() + objet[1:]
+    """Masque ce qui parle de devis : ses pièces ne sont ni posées ni à commander. Objet : la première demande non refusée."""
+    travaux, objet, depart = simple, None, 0
+    while demande := re.compile(r"[^.,;!?\n]*\bdevis\b([^.,;!?\n]*)").search(simple, depart):
+        depart = demande.end()
+        if not DEVIS_REFUSE.search(demande[0]) and simple[demande.end():demande.end() + 1] != "?":
+            objet = objet or lire_objet_de_devis(texte, simple, demande)
+            depart = re.compile(r"[^.!?\n]*").match(simple, depart).end()
+        travaux = travaux[:demande.start()] + " " * (depart - demande.start()) + simple[depart:]
+    return travaux, objet
+
+
+def lire_objet_de_devis(texte: str, simple: str, demande: re.Match) -> str:
+    fin = re.compile(r"[^.!?\n]*").match(simple, demande.end()).end()
+    lien = re.match(r"\W*(?:pour|de|sur|concernant)?\W*", simple[demande.start(1):fin])
+    objet = texte[demande.start(1) + lien.end():fin].strip() or texte[demande.start():fin].strip()
+    return objet[0].upper() + objet[1:]
+
+
+def devis_ecarte(texte: str) -> bool:
+    """Le texte parle de devis, mais seulement pour le refuser ou s'interroger : le modèle ne peut pas en faire une demande."""
+    travaux, objet = separer_devis(texte, sans_accents(texte))
+    return objet is None and travaux != sans_accents(texte)
 
 
 def lire_pieces(texte: str, simple: str, marque_machine: str | None) -> list[PieceLue]:
@@ -613,6 +654,8 @@ def etat_dit(proposition: str) -> Etat | None:
     du_fluide = any(famille == "FLUID" for _, _, famille, _ in reperer_pieces(proposition))
     pas_posee = PAS_POSEE.search(reste) or FUTUR.search(reste) or (du_fluide and APPOINT_NIE.search(proposition))
     pose = (POSEE.search(reste) or (du_fluide and APPOINT.search(proposition))) and not pas_posee
+    if EXCLUE.search(proposition) and not COMMANDE_FERME.search(reste):
+        return "incertaine"
     if A_COMMANDER.search(reste) and not DOUTE.search(reste):
         return "incertaine" if pose else "a_commander"
     if pas_posee or DOUTE.search(reste):

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, type Contrat, type Dossier, type Doute, type FacturePreparee, type LigneFacture } from './api.ts'
+import { api, ErreurApi, type Contrat, type Dossier, type Doute, type FacturePreparee, type LigneFacture, type Portee } from './api.ts'
 import { useEnvoi } from './donnees.ts'
 import { useAuteur, useComptabilite } from './identite.tsx'
 import { enDate, enEuros, enJour, enNombre, enPeriode, libelle } from './libelles.ts'
@@ -9,9 +9,18 @@ import { Alerte, Attention, ModeSecours, PointsAVerifier, tousVerifies } from '.
 
 type Props = { dossier: Dossier; surChangement: (dossier: Dossier) => void }
 
-export function Facture({ dossier, surChangement, paiementActif }: Props & { paiementActif: boolean }) {
+export function Facture({ dossier, surChangement: remplacer, paiementActif }: Props & { paiementActif: boolean }) {
   const facture = dossier.facture_preparee
   const preparee = facture !== null && facture.lignes.length > 0
+  const [lue, setLue] = useState<string | null>(null)
+  if (preparee && lue === null) setLue(facture.empreinte)
+
+  /** Ce que cette personne vient de faire elle-même n'est pas à relire ; ce que fait quelqu'un d'autre l'est. */
+  function surChangement(nouveau: Dossier) {
+    setLue(nouveau.facture_preparee?.empreinte ?? null)
+    remplacer(nouveau)
+  }
+
   return (
     <section className="feuille" aria-labelledby="facture">
       <h2 id="facture" className="text-xl font-bold">Facture préparée</h2>
@@ -28,11 +37,13 @@ export function Facture({ dossier, surChangement, paiementActif }: Props & { pai
           <p className="mt-1 text-gris">Ouvre une ligne pour voir sa règle.</p>
           <ul className="mt-3 divide-y divide-filet border-y border-filet">
             {facture.lignes.map((ligne) => (
-              <Ligne key={ligne.id} ligne={ligne} dossier={dossier} corrigeable={dossier.etat === 'facture_a_valider'} surChangement={surChangement} />
+              <Ligne key={ligne.id + (ligne.reference ?? ligne.libelle)} ligne={ligne} dossier={dossier} corrigeable={dossier.etat === 'facture_a_valider'} surChangement={surChangement} />
             ))}
           </ul>
           <Totaux total_ht={facture.total_ht} tva={facture.tva} total_ttc={facture.total_ttc} />
-          <Validation dossier={dossier} surChangement={surChangement} />
+          {estValidable(dossier) && lue !== null && lue !== facture.empreinte
+            ? <FactureChangee total_ht={facture.total_ht} surRelecture={() => setLue(facture.empreinte)} />
+            : <Validation dossier={dossier} surChangement={surChangement} />}
           {facture.validee_par && <ExportFacture id={dossier.id} />}
           {facture.validee_par && paiementActif && facture.total_ttc > 0 && <PaiementFacture dossier={dossier} />}
         </>
@@ -88,6 +99,18 @@ function Validation({ dossier, surChangement }: Props) {
   const points = facture.a_verifier.map((doute) => doute.texte)
   const aVerifier = !tousVerifies(points, verifies)
   const codesRegles = facture.a_verifier.filter((doute) => verifies.includes(doute.texte)).map((doute) => doute.code)
+
+  async function valider() {
+    try {
+      surChangement(await api.valider(dossier.id, { auteur, points_regles: codesRegles, empreinte: facture.empreinte }))
+    } catch (refus) {
+      if (!(refus instanceof ErreurApi) || refus.statut !== 409) throw refus
+      surChangement(await api.lire<Dossier>(api.cheminDossier(dossier.id)))
+      setVerifies([])
+      throw new Error(refus.message + '. Le dossier vient d’être rechargé : relis-le avant de valider.')
+    }
+  }
+
   return (
     <div className="mt-5 space-y-3">
       {points.length > 0 && <PointsAVerifier points={points} verifies={verifies} changer={setVerifies} />}
@@ -95,13 +118,22 @@ function Validation({ dossier, surChangement }: Props) {
       {estComptable && aVerifier && <p className="text-alerte">Coche chaque point à vérifier pour valider.</p>}
       {estComptable && (
         <>
-          <button type="button" className="bouton-plein w-full" disabled={enCours || aVerifier} onClick={() => envoyer(async () => surChangement(await api.valider(dossier.id, auteur, codesRegles)))}>
+          <button type="button" className="bouton-plein w-full" disabled={enCours || aVerifier} onClick={() => envoyer(valider)}>
             {rienAFacturer(facture) ? 'Confirmer : rien à facturer' : 'Valider la facture'}
           </button>
           <p className="text-sm text-gris">Signé {auteur}. Rien n'est envoyé au client.</p>
         </>
       )}
       {erreur && <Alerte>{erreur}</Alerte>}
+    </div>
+  )
+}
+
+function FactureChangee({ total_ht, surRelecture }: { total_ht: number; surRelecture: () => void }) {
+  return (
+    <div className="mt-5 space-y-3" role="alert">
+      <Attention><strong>La facture a changé pendant ta lecture.</strong> Son total est maintenant de {enEuros(total_ht)} HT. Relis les lignes avant de valider.</Attention>
+      <button type="button" className="bouton-clair w-full" onClick={surRelecture}>J'ai relu la facture</button>
     </div>
   )
 }
@@ -202,14 +234,18 @@ function Correction({ ligne, dossierId, surAbandon, surEnregistrement }: PropsCo
   const { enCours, erreur, envoyer } = useEnvoi()
   const nombre = Number(valeur.replace(',', '.'))
   const complete = valeur.trim() !== '' && nombre >= 0 && raison.trim() !== ''
+  const [portee, setPortee] = useState<Portee | null>(null)
 
-  function enregistrer(e: React.FormEvent) {
-    e.preventDefault()
-    envoyer(async () => surEnregistrement(await api.corriger(dossierId, { ligne_id: ligne.id, champ, valeur: nombre, raison: raison.trim(), auteur })))
+  /** Une correction de prix peut toucher d'autres dossiers : on le dit avant d'écrire. */
+  async function enregistrer() {
+    const correction = { ligne_id: ligne.id, champ, valeur: nombre, raison: raison.trim(), auteur }
+    const mesuree = portee ?? await api.mesurerCorrection(dossierId, correction)
+    if (!portee && mesuree.nombre > 0) return setPortee(mesuree)
+    surEnregistrement(await api.corriger(dossierId, correction))
   }
 
   return (
-    <form onSubmit={enregistrer} className="mt-4 space-y-4 rounded-lg bg-papier p-4">
+    <form onChange={() => setPortee(null)} onSubmit={(e) => { e.preventDefault(); envoyer(enregistrer) }} className="mt-4 space-y-4 rounded-lg bg-papier p-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="font-semibold">
           Ce qui change
@@ -227,10 +263,21 @@ function Correction({ ligne, dossierId, surAbandon, surEnregistrement }: PropsCo
         <input className="champ mt-1 font-normal" placeholder="Elle servira au prochain dossier" value={raison} onChange={(e) => setRaison(e.target.value)} />
       </label>
       {erreur && <Alerte>{erreur}</Alerte>}
+      {portee && <div role="alert"><AutresDossiers {...portee} /></div>}
       <div className="flex flex-wrap gap-3">
-        <button type="submit" className="bouton-plein" disabled={enCours || !complete}>Enregistrer la correction</button>
+        <button type="submit" className="bouton-plein py-2" disabled={enCours || !complete}>{portee ? 'Confirmer pour tous ces dossiers' : 'Enregistrer la correction'}</button>
         <button type="button" className="bouton-clair" onClick={surAbandon}>Annuler</button>
       </div>
     </form>
+  )
+}
+
+function AutresDossiers({ nombre, total_avant, total_apres, ecart }: Portee) {
+  const autres = nombre > 1 ? `${enNombre(nombre)} autres dossiers` : '1 autre dossier'
+  return (
+    <Attention>
+      <strong>Cette correction s'appliquera aussi à {autres} à valider.</strong>
+      <span className="block">Leur total passe de {enEuros(total_avant)} à {enEuros(total_apres)} HT, soit {enEuros(ecart)}.</span>
+    </Attention>
   )
 }

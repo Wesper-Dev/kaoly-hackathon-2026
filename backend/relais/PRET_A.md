@@ -5,7 +5,7 @@ Construire la base : `uv run db/build_db.py` (environ 3 s, résultat identique �
 | Fonction | État |
 |---|---|
 | `relais.modele.ouvrir(chemin=None)` | prête ; `RELAIS_DB`, sinon `db/relais.sqlite` |
-| `relais.modele.charger_dossier(conn, id)` | prête ; `LookupError` si le dossier n'existe pas |
+| `relais.modele.charger_dossier(conn, id)` | prête ; sans `facture_preparee`, ajoutée par `memoire.lire_dossier` ; `LookupError` si le dossier n'existe pas |
 | `relais.modele.chercher_dossiers(conn, q, agence, etat, limite)` | prête ; sans accent ni casse, tous les mots exigés |
 | `relais.regles.calculer_facture(conn, id, ticket, corrections)` | prête |
 | `relais.export_preuve.exporter_mois(conn, agence, mois)` | prête ; texte CSV de tous les bons du mois, hors calcul compris |

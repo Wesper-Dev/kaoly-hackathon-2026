@@ -29,7 +29,7 @@ la facture que Relais prépare ; elle s'écarte de l'émis chaque fois qu'une pi
 | idf | 96,8 % (15362 sur 15862) | 99,4 % (10575 sur 10634) | 99,4 % (10575 sur 10634) | 100,0 % (1629 sur 1629) | 100,0 % (1629 sur 1629) |
 | lyon | 85,6 % (4316 sur 5044) | 99,7 % (2580 sur 2587) | 89,5 % (2315 sur 2587) | 46,7 % (128 sur 274) | 45,3 % (124 sur 274) |
 
-À Lyon, sous contrat, part des désaccords où la facture est exactement celle d'un client hors contrat : 95,2 % (139 sur 146).
+À Lyon, sous contrat, part des désaccords classés « facturé à tort », au tarif hors contrat à 1 € près : 95,2 % (139 sur 146).
 
 ## Le mois de preuve : Lyon, 2026-04
 

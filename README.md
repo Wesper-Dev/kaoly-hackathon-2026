@@ -17,61 +17,22 @@ All data is synthetic. Brévane Froid & Cuisine, its customers and its staff do 
 ## How we worked with AI agents
 
 ```mermaid
-flowchart TD
-    H["Human team<br/>decides scope, arbitrates, submits"]
-    P["Pilot session · Claude<br/>splits work, reconciles reports, integrates, commits"]
-    H <--> P
-    RAW["Brévane raw exports<br/>CSV, JSONL, memos, interviews"]
-
-    subgraph D["1 · Understand the data"]
-        E1["Round 1 · 4 Claude agents<br/>cash, field, interviews, messages"]
-        E2["Round 2 · 5 Claude agents<br/>P&L, customers, capacity, weak signals"]
-        DEV["...including 1 devil's advocate<br/>hunts dataset traps, downgrades our own findings"]
-        R["2 Claude research agents<br/>levers elsewhere, levers at Brévane"]
-        E1 --> E2
-        E2 --- DEV
-        E2 --> R
-    end
-
-    subgraph C["2 · Challenge the idea"]
-        G1["GPT reviewer<br/>re-reads our research"]
-        J["2 simulated GPT jurors, 3 review rounds<br/>62 and 64 at first, 75 and 76 at the end"]
-        X["Second Claude session<br/>contradicts the pitch"]
-    end
-
-    SPEC["SPEC.md · one shared contract<br/>API shapes, interfaces, acceptance criteria"]
-
-    subgraph B["3 · Build in parallel, tests first"]
-        LA["Lot A · Claude<br/>database, rules, replay"]
-        LB["Lot B · Claude<br/>AI and API"]
-        LC["Lot C · Claude<br/>screens"]
-        LD["Lot D · Claude<br/>image, CI, docs"]
-    end
-
-    INT["Integration by the pilot session"]
-    QA["GPT reviewer<br/>code review and end-to-end tests"]
-    LIVE["Hosted app"]
-
-    RAW --> E1
-    P --> D
-    D -->|written reports and scripts| C
-    C -->|objections| P
-    P --> SPEC
-    SPEC --> LA & LB & LC & LD
-    LA & LB & LC & LD --> INT
-    INT --> QA
-    QA -->|defects| INT
-    INT --> AUD["GPT auditor, read-only<br/>architecture and scaling"]
-    AUD -->|weak points| INT
-    INT --> LIVE
+flowchart LR
+    A["<b>1. Humans</b><br/>and a Claude<br/>pilot session<br/>in Herdr"] --> B["<b>2. Raw exports</b><br/>then counter-check<br/>no invoice found:<br/>1,019 → 333 jobs"]
+    B --> C["<b>3. SPEC.md</b><br/>one shared<br/>contract"]
+    C --> D["<b>4. Four lots</b><br/>Claude Opus<br/>in parallel:<br/>rules, AI + API,<br/>screens, delivery"]
+    D --> E["<b>5. GPT reviews</b><br/>code review,<br/>architecture,<br/>two jurors<br/>then fixes"]
+    E --> F["<b>6. Docker</b><br/>one image,<br/>tested locally"]
+    F --> G["<b>7. Public URL</b><br/>TO BE VERIFIED"]
+    style G stroke-dasharray: 5 5
 ```
 
-- **Models and roles.** Claude explores, specifies and builds. GPT reviews, plays the jury and tests, because a second
-  model family does not share the first one's blind spots.
-- **Parallelism.** Four build agents work at the same time in separate folders, from one written contract:
-  [`SPEC.md`](SPEC.md).
-- **Verification.** Tests come before code, and we compare each calculation with the amount issued in the exports.
-  One agent's only job was to prove our findings wrong.
+- **Tooling.** Each agent runs in its own terminal session in Herdr, a terminal manager. The pilot session splits the work, passes
+  messages, integrates and commits. The humans choose the product and submit.
+- **Two model families.** Claude explores, specifies and builds. GPT reviews, because a second family does not share the first one's
+  blind spots.
+- **The counter-check changed our numbers.** In Lyon, over ten months, jobs flagged as having no invoice drop from 1,019 to 333
+  once invoices without a reference are matched. Recompute it: `uv run --project backend python db/verifier_readme.py`.
 
 ## The problem
 
@@ -108,24 +69,24 @@ A dashboard would show the loss a month later. Relais acts when the technician c
 **The AI understands and writes. It never computes an amount.** Amounts come from Python rules. Nothing goes to a customer
 without a human approving it.
 
-## Try it in 60 seconds
+## Try it
 
 1. Open the live app (TODO: URL) and search for `LY25-0646`. Relais proposes €1,244.52, with the rule behind each line, and asks
    you to check the quantity. Reveal the original invoice: €86. It was paid long ago, so this only shows the gap.
 2. Now a job with no invoice yet: `PLAN-2026-0182`, a dishwasher under contract. On the technician screen, type or dictate a
    made-up visit: *« Une pompe de vidange Vulcane 107 à commander. Une heure sur place. Panne non résolue. Le client veut un devis
    pour une machine neuve. »* Review and confirm: nothing to bill.
-3. Dictate again on the same job, this time with *« remplacée »* and *« Ça marche »*. The invoice becomes €126.01: the contract
+3. Dictate the whole text again on the same job, quote request included, this time with *« remplacée »* and *« Ça marche »*. The invoice becomes €126.01: the contract
    covers the visit and the labour, not the part. Use your own words if you prefer.
 4. Pick « Comptabilité », then approve or correct the invoice.
 5. Open the job in two windows. In one, pick « Service devis » and click « Je prends ». The other updates by itself.
-6. Open `/preuve`: Lyon, April 2026, replayed from every completed job.
+6. Open `/preuve`: Lyon, April 2026, replayed from every visit made.
 
 If the AI provider is unreachable, Relais falls back to a rule-based parser and says so on screen (« mode secours »).
 
 ## Proof
 
-**One closed month, replayed from the jobs and not from the invoices.** Lyon, April 2026, 518 completed jobs. These figures
+**One closed month, replayed from the jobs and not from the invoices.** Lyon, April 2026, 518 visits: 506 completed and 12 where the customer was absent. These figures
 come from `GET /api/preuve?agence=lyon&mois=2026-04`; the `/preuve` page computes them live.
 
 | Verdict | Jobs | € excl. VAT |
@@ -140,21 +101,22 @@ come from `GET /api/preuve?agence=lyon&mois=2026-04`; the `/preuve` page compute
   (35 jobs) assumes a quantity of one, because the work order gives none. The exports hold invoice totals, not invoice lines, so a missing part is inferred from the amount.
 - **False alarms ruled out: 52 jobs, €11,115.** Their invoice exists but carries no work-order reference. A plain join would
   have flagged them. Example: `LY26-5876`, found on invoice `LY-F2026-01086`.
-- **Coverage.** Over ten closed months, the engine computes 96.8% of Paris jobs and 85.6% of Lyon jobs without raising a doubt of
-  its own. A few of them still end up in review.
+- **Coverage.** Over ten closed months, the engine can compute 96.8% of Paris jobs and 85.6% of Lyon jobs. In Lyon, some of those
+  still carry an alert about an assumed quantity: 77.4% (3,904 of 5,044) raise no alert at all.
 - **Agreement with the invoice issued, within €1**, counting only parts that were typed in, on invoices that cite their
   job. Without a contract: 99.4% in Paris, 99.7% in Lyon. Under contract: 100%
-  in Paris, but **46.7% in Lyon**. In 95% of those Lyon disagreements, the invoice is exactly what a customer with no contract
-  would pay. Add the parts we read from the text and Lyon without a contract drops to 89.5%: that difference is the gap Relais looks for.
+  in Paris, but **46.7% in Lyon**. In 144 of those 146 Lyon disagreements, the invoice is within €1 of what a customer with
+  no contract would pay. The replay classes 139 of them (95.2%) as billed too much and leaves the others for review. Add the parts we read from the text and Lyon without a contract drops to 89.5%: that difference is the gap Relais looks for.
 
-All measurements, and how the matching was tested by hiding known references: [`db/MESURES.md`](db/MESURES.md).
+All measurements, and how the matching was tested by hiding known references: [`db/MESURES.md`](db/MESURES.md). The figures on
+alerts, on the 146 disagreements and on absent customers come from `uv run --project backend python db/verifier_readme.py`.
 
 | Claim | File | Test | Route or command that proves it |
 |---|---|---|---|
 | The prepared invoice matches invoices Brévane really issued, within €1 | `backend/relais/regles/` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY26-0646/facture` |
 | On `LY25-0646`, the work order says the compressor was replaced, and the €86 invoice only covers one hour of labour | `backend/relais/regles/facture.py` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY25-0646` |
 | Every line carries its rule and its source | `backend/relais/regles/registre.py` | `test_regles.py` | `GET /api/dossiers/LY25-0646/facture` |
-| A closed month is replayed from all completed jobs | `backend/relais/preuve.py` | `test_preuve.py` | `GET /api/preuve?agence=lyon&mois=2026-04` |
+| A closed month is replayed from all visits made, customer absent included | `backend/relais/preuve.py` | `test_preuve.py` | `GET /api/preuve?agence=lyon&mois=2026-04` |
 | Accounting can download every job of the month as CSV, with its verdict and reason | `backend/relais/export_preuve.py` | `test_preuve_export.py` | `GET /api/preuve/export.csv?agence=lyon&mois=2026-04` |
 | Quote requests nobody has taken are listed, oldest first | `backend/relais/memoire.py` | `test_api.py` | `GET /api/devis/en-attente` |
 | Parts to order are never billed | `backend/relais/ia.py` | `test_ia.py` | `POST /api/dictee` |
@@ -178,26 +140,34 @@ Python tests live in `backend/tests/`.
   tagged `suivi_intervention` among all calls with a reason filled in, in `data/telephonie/appels_aircall.csv`. Nearly a
   third of calls have no reason, so the true share is unknown. Anyone who has the link can open the page, and it does not expire. Without `RELAIS_SECRET`, links are
   signed with a public demo secret, and `GET /api/sante` says so. It protects this page only: the rest of the demo is open.
-- **Structured invoice.** This is a draft: the XML part of Factur-X, without the PDF. A sample passed the Factur-X EN 16931
-  XML schema. It is not compliant as it stands, and it is not sent to an approved platform. Brévane's own SIREN and VAT number
+- **Structured invoice.** This is a draft: the XML part of Factur-X, without the PDF. The tests read the XML
+  and check its content and totals, not its conformity to the EN 16931 schema. It is not compliant as it stands, and it is not sent to an approved platform. Brévane's own SIREN and VAT number
   are not in the exports. Customers' SIRET numbers are, but Relais does not load them yet. The invoice number is provisional.
 - **Payment link.** Stripe test mode only. Without an `sk_test_` key it stays off and answers 503. It has been tested with
   simulated Stripe answers, not with a real test key.
 
 **Blind test of the dictation.** A separate agent wrote 20 free-speech reports with the answers it expected. The agent that
-wrote the reader had not seen them. Three models read each report twice, on revision `9c5b3b9`: Claude Haiku 5.5, Sonnet 5.5
-and Opus 5.5. **Over these 120 readings, no wrong part reference and no unfitted part on the invoice.** We recommend Sonnet
-5.5: it made fewer errors than Haiku and was the fastest of the three in this test.
+wrote the reader had not seen them. Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5 read each report twice, on revision `9c5b3b9`.
+**Over these 120 readings, our team counted no wrong part reference and no unfitted part on the invoice.** We recommend Sonnet 5.5: it
+made fewer errors than Haiku and was the fastest in this test.
+
+The original outputs are not in this repository. The reports and a cleaned-up version of the script are, so you can run it with your
+own key (20 paid calls per pass; leave out the variables to measure the rule-based fallback for free):
+
+```sh
+LLM_PROVIDER=anthropic LLM_API_KEY=... LLM_MODEL=claude-sonnet-5-5 \
+  uv run --project backend python db/mesurer_dictee.py --passages 2
+```
 
 What this test does not show:
 
+- **It is no longer blind.** We used the mistakes to fix the reader. The header of [`db/mesurer_dictee.py`](db/mesurer_dictee.py)
+  explains how to run it on the revision we measured. A model's answers can also change from one run to the next.
 - The models did make other mistakes, on durations, on a refrigerant refill and on whether the fault was fixed. That is why
   the technician reviews every ticket. We give no accuracy rate: 20 reports are too few.
 - The reports were typed, not recorded. The microphone and real technicians' speech were not tested.
 - Six connection failures were retried and left out of the count. In the app, a failed call can end in the rule-based
-  fallback. The fallback did bill a part that was never fitted, on one of these 20 reports.
-- We then used these mistakes to fix the reader, so the same 20 reports are no longer a blind test. They are not in this
-  repository.
+  fallback. On that revision, the fallback billed a part that was never fitted, on one of these 20 reports.
 
 **Independent review.** A GPT agent tried to break the product and found four blocking defects in the code. We
 replayed each one before and after its fix. Findings and status, including what is still open, are in [`docs/REVUE.md`](docs/REVUE.md).
@@ -244,6 +214,19 @@ card, an invoice. Our architecture audit budgets
 
 ## Architecture
 
+What happens to a report:
+
+```mermaid
+flowchart LR
+    T["Text<br/>typed or dictated"] --> M["AI model,<br/>or rule-based<br/>fallback"]
+    M --> K["Part catalogue<br/>matches references"]
+    K --> V["Technician<br/>reviews"]
+    V --> R["Python rules<br/>compute amounts"]
+    R --> C["Accounting<br/>approves"]
+```
+
+How the code is laid out:
+
 ```mermaid
 flowchart LR
     X["data/<br/>raw Paris and Lyon exports"] --> K["connecteurs/<br/>idf.py, lyon.py"]
@@ -288,7 +271,7 @@ make dev      # API and screens, with reload
 make image    # build the container, run it, check it over HTTP
 ```
 
-Every push runs ruff, pytest and the frontend build: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+A GitHub workflow for ruff, pytest and the frontend build is written, but it is not active on this repository.
 Hosting steps, in French: [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 
 ## Known limits

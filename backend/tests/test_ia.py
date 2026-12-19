@@ -324,7 +324,7 @@ def test_manque_de_gaz_n_est_ni_pose_ni_commande(texte):
 
 
 @pytest.mark.parametrize("texte, quantite", [
-    ("le joint était mort, j'en ai monté deux neufs", 2), ("deux joints morts, j'en ai changé un", 1), ("le joint a été changé", 1)])
+    ("j'ai mis trois joints neufs", 3), ("mis 4 joints", 4), ("le joint était mort, j'en ai monté deux neufs", 2), ("deux joints morts, j'en ai changé un", 1), ("le joint a été changé", 1)])
 def test_nombre_vraiment_pose(texte, quantite):
     assert [p.quantite for p in comprendre(texte).pieces] == [quantite]
 
@@ -442,7 +442,7 @@ def test_nombre_en_lettres_rendu_par_le_modele(monkeypatch, piece, attendue):
 def test_numero_oublie_par_le_modele_relu_dans_le_texte(monkeypatch):
     lecture = {**LECTURE, "duree_minutes": 40, "pieces": [{**LECTURE["pieces"][0], "extrait": "le compresseur a grillé", "marque_dite": None}]}
     brancher(monkeypatch, "anthropic", lambda r: httpx.Response(200, json=reponse("anthropic", json.dumps(lecture))))
-    ticket = comprendre("le compresseur a grillé, remplacé par un cent sept, ça marche")
+    ticket = comprendre("le compresseur a grillé, remplacé par un cent sept, ça marche, quarante minutes")
     assert refs(ticket.pieces) == ["COMP-KAL-107"]
     assert ticket.duree_heures == 0.67
 
@@ -601,8 +601,9 @@ def lire_avec_modele(monkeypatch, texte, **lecture):
 
 @pytest.mark.parametrize("texte, minutes, heures, question", [
     ("une heure dix sur place", 70, 1.17, None), ("température bonne après quarante minutes", 40, None, "Durée sur place non dite"),
-    ("une heure dix sur place", 110, 1.83, "Durée à confirmer : 1.83 h"), ("une heure le matin, deux heures le soir", 180, 3, "Durée à confirmer : 3 h"),
-    ("arrivé à neuf heures, reparti à onze", 120, 2, "Durée à confirmer : 2 h"), ("toute la matinée", 240, 4, None),
+    ("une heure dix sur place", 110, 1.17, "Durée à confirmer : 1.17 h dans le texte, 1.83 h selon l'IA"), ("une heure le matin, deux heures le soir", 180, 3, "Durée à confirmer : 3 h"),
+    ("arrivé à neuf heures, reparti à onze", 120, 2, "Durée à confirmer : 2 h"), ("toute la matinée", 240, None, "Durée sur place non dite"),
+    ("Un JOINT-UNI-100 remplacé. Ça marche.", 120, None, "Durée sur place non dite"),
 ])
 def test_duree_du_modele_confrontee_au_texte(monkeypatch, texte, minutes, heures, question):
     ticket = lire_avec_modele(monkeypatch, texte, duree_minutes=minutes)
@@ -622,6 +623,75 @@ def test_piece_citee_deux_fois_commandee_une_fois(monkeypatch, marque):
         piece_lue("faut commander le compresseur", "a_commander", marque_dite=marque)])
     assert len(ticket.pieces_a_commander) == 1
     assert len(ticket.a_confirmer) == len(set(ticket.a_confirmer))
+
+
+@pytest.mark.parametrize("texte", [
+    "Je n'ai changé que le joint JOINT-UNI-100, pas le compresseur COMP-KAL-100", "changé le joint JOINT-UNI-100 mais pas le compresseur COMP-KAL-100",
+    "changé le joint JOINT-UNI-100 pas le COMP-KAL-100", "joint JOINT-UNI-100 remplacé, ni le compresseur COMP-KAL-100",
+    "j'ai tout remplacé, le joint JOINT-UNI-100, sauf le compresseur COMP-KAL-100", "remplacé le joint JOINT-UNI-100 sans changer le compresseur COMP-KAL-100",
+    "remplacé le joint JOINT-UNI-100 sans toucher au compresseur COMP-KAL-100", "J'ai changé le joint JOINT-UNI-100, le compresseur COMP-KAL-100 non",
+    "pas le compresseur COMP-KAL-100, j'ai changé le joint JOINT-UNI-100", "joint JOINT-UNI-100 changé, hormis le compresseur COMP-KAL-100",
+])
+def test_piece_exclue_jamais_facturee(monkeypatch, texte):
+    secours = comprendre(texte)
+    assert refs(secours.pieces) == ["JOINT-UNI-100"]
+    assert any("COMP-KAL-100" in question for question in secours.a_confirmer)
+    lu = lire_avec_modele(monkeypatch, texte, pieces=[
+        piece_lue("JOINT-UNI-100", "posee", famille="JOINT", marque_dite=None, reference_dite="JOINT-UNI-100"),
+        piece_lue("COMP-KAL-100", "posee", marque_dite=None, reference_dite="COMP-KAL-100")])
+    assert refs(lu.pieces) == ["JOINT-UNI-100"]
+
+
+@pytest.mark.parametrize("texte", [
+    "Remplacement du COMP-KAL-100 annulé. Une heure sur place. Tout remarche.", "Remplacement du COMP-KAL-100 reporté",
+    "remplacement du COMP-KAL-100, reporté à lundi", "changement du COMP-KAL-100 non effectué", "pose du COMP-KAL-100 pas faite",
+    "remplacement du COMP-KAL-100 remis à plus tard", "remplacement du COMP-KAL-100 ajourné", "COMP-KAL-100 : remplacement abandonné",
+])
+def test_travail_annule_ou_reporte_n_est_pas_une_pose(monkeypatch, texte):
+    assert comprendre(texte).pieces == []
+    lu = lire_avec_modele(monkeypatch, texte, pieces=[piece_lue("COMP-KAL-100", "posee", marque_dite=None, reference_dite="COMP-KAL-100")])
+    assert lu.pieces == []
+
+
+@pytest.mark.parametrize("texte", [
+    "compresseur COMP-KAL-100 remplacé, pas de fuite, ça marche", "compresseur COMP-KAL-100 remplacé, sans problème",
+    "ça marchait pas, compresseur COMP-KAL-100 remplacé", "compresseur COMP-KAL-100 changé, ni fuite ni bruit",
+])
+def test_negation_ailleurs_n_efface_pas_la_pose(texte):
+    assert refs(comprendre(texte).pieces) == ["COMP-KAL-100"]
+
+
+@pytest.mark.parametrize("texte", [
+    "Tout fonctionne. Le client a refusé le devis.", "le client refuse tout devis", "le devis a été refusé", "devis annulé", "le client ne veut plus de devis",
+    "il a pas voulu de devis", "aucun devis", "devis pas nécessaire", "le patron décline le devis", "pas la peine de faire un devis",
+])
+def test_devis_refuse_n_est_pas_une_demande(monkeypatch, texte):
+    assert comprendre(texte).demande_devis is None
+    assert lire_avec_modele(monkeypatch, texte, devis_objet="Une vitrine neuve").demande_devis is None
+
+
+@pytest.mark.parametrize("texte, objet", [
+    ("la vitrine ne marche plus il faut un devis pour la remplacer", "La remplacer"), ("devis pour un four qui ne chauffe plus", "Un four qui ne chauffe plus"),
+    ("Il a refusé le devis du four. Il veut un devis pour une vitrine.", "Une vitrine"), ("le client a refusé le devis, il veut un devis pour un four", "Un four"),
+])
+def test_demande_de_devis_malgre_une_negation(texte, objet):
+    assert comprendre(texte).demande_devis.objet == objet
+
+
+def test_objet_de_devis_sans_le_mot_laisse_au_modele(monkeypatch):
+    assert lire_avec_modele(monkeypatch, "proposez-leur une armoire neuve", devis_objet="Une armoire neuve").demande_devis
+
+
+@pytest.mark.parametrize("texte, proposee, retenue, questionnee", [
+    ("Un JOINT-UNI-100 remplacé. Ça marche.", 9, 1, True), ("deux JOINT-UNI-100 remplacés", 1, 2, True), ("JOINT-UNI-100 remplacés", 4, 1, True),
+    ("JOINT-UNI-100 remplacés, quatre heures sur place", 4, 1, True), ("un JOINT-UNI-100 remplacé, deux sondes contrôlées", 2, 1, True),
+    ("deux JOINT-UNI-100 remplacés", 2, 2, False), ("JOINT-UNI-100 remplacés, quatre en tout", 4, 4, False), ("JOINT-UNI-100 remplacé", 1, 1, False),
+])
+def test_quantite_du_modele_confrontee_au_texte(monkeypatch, texte, proposee, retenue, questionnee):
+    ticket = lire_avec_modele(monkeypatch, texte, pieces=[
+        piece_lue("JOINT-UNI-100", "posee", proposee, famille="JOINT", marque_dite=None, reference_dite="JOINT-UNI-100")])
+    assert [p.quantite for p in ticket.pieces] == [retenue]
+    assert any(question.startswith("Quantité") for question in ticket.a_confirmer) == questionnee
 
 
 def test_piece_posee_citee_deux_fois_jamais_facturee_deux_fois(monkeypatch):

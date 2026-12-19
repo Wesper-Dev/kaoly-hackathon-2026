@@ -26,6 +26,10 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   Si l'état saisi est faux, il faut le changer dans le système source ; Relais ne propose pas de réouverture.
 - **Une correction se rattache à la source de la ligne**, qui nomme la ligne du catalogue, donc la référence exacte.
   Une même référence dictée deux fois fait une seule ligne.
+- **La source d'une pièce incluse au contrat nomme aussi sa ligne du catalogue** : deux pièces incluses se corrigent
+  séparément.
+- **`charger_dossier` ne calcule plus la facture** (§ 13) : `lire_dossier` la calcule une seule fois, avec le ticket et les
+  corrections. L'API renvoie toujours `facture_preparee`.
 - **Une facture déjà émise et conforme reste jugée au prix de l'époque** : une correction de prix venue d'un autre dossier
   ne sert qu'aux dossiers encore à valider.
 - **« Écart potentiel » à l'écran, `oublie` dans l'API** : la clé du § 13 est gardée pour ne pas casser les écrans.
@@ -47,7 +51,7 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   dossier garde son responsable (technicien, puis comptabilité), calculé depuis son état ; `dossier.responsable_id` n'existe
   donc pas. Sans demande de devis, « Je prends » répond 409, contrairement au § 2 qui commence par ce geste.
 - **Route ajoutée : `GET /api/devis/en-attente`**, demandes sans preneur, la plus ancienne d'abord. Une demande redite garde sa
-  date ; elle disparaît si un nouveau compte rendu ne la contient plus.
+  date ; un nouveau compte rendu sans devis ne la retire pas.
 - **Portée d'une correction** : une quantité ne vaut que dans son dossier ; un prix de pièce vaut pour la même ligne du
   catalogue, partout ; un autre prix vaut chez le même client. `qui-dautre` ne compte que les dossiers encore à valider.
 - **Route ajoutée : `GET /api/catalogue?q=`**, demandée par la session pilote. Le ticket porte aussi `mode`,
@@ -88,10 +92,17 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **Correction rattachée à la référence exacte** : deux joints de même libellé ne se corrigent plus ensemble.
 - **Points à confirmer** : ticket et facture refusés (409) tant qu'il en reste dans `a_confirmer`. L'écran retire ceux que
   le technicien coche ; le serveur ne vérifie pas comment ils ont été réglés.
+- **`POST /facture/valider` exige `empreinte`** (absent des § 6 et 7) : celle de la facture affichée. Si la facture a changé entre
+  la lecture et la signature, 409. `corriger` renvoie aussi `portee`, et `corriger/apercu` la donne sans rien enregistrer.
 - **Points à vérifier** : la validation attend les codes réglés (`points_regles`), sinon 409. Le serveur contrôle qu'ils sont
   tous déclarés, pas qu'ils ont vraiment été vérifiés ; ils sont notés dans la ligne de temps.
-- **Le texte prime sur l'IA** : négation, futur, doute, commande ferme ou quantité impossible dits en toutes lettres sortent la
-  pièce de `pieces`, même si le modèle la dit posée. Une tournure que les règles ne connaissent pas ne dément plus le modèle.
+- **Le texte prime sur l'IA** : négation, exclusion (« pas le compresseur », « sauf la sonde »), travail annulé ou reporté, futur,
+  doute, commande ferme ou quantité impossible dits en toutes lettres sortent la pièce de `pieces`, même si le modèle la dit
+  posée. Une tournure que les règles ne connaissent pas ne dément pas le modèle.
+- **Quantité et durée proposées par le modèle** : une valeur que la dictée ne contient pas n'entre pas dans le ticket. Celle du
+  texte la remplace et devient un point à confirmer ; sans durée dans le texte, la durée reste vide. « Toute la matinée » est
+  donc à chiffrer à la main. Une addition de plusieurs durées dites est gardée, à confirmer.
+- **Devis refusé** : ne crée pas de demande, même si le modèle en propose une.
 - **Bon annulé** : un ticket est gardé, mais le dossier reste clos, sans facture. **Client absent déjà facturé** : ni
   correction ni nouvelle validation.
 - **Suivi client, facture structurée, paiement** : ajoutés après la spec, à la demande de la session pilote.
@@ -118,6 +129,9 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **`127.0.0.1` dans `vite.config.ts` et `playwright.config.ts`** (§ 10, critère 7) : outils de développement seulement. `src/` n'appelle que `/api`.
 - **Points à vérifier** : Confirmer et Valider restent désactivés tant qu'un point n'est pas coché. L'écran
   envoie à l'API les codes des points de facture cochés (`points_regles`).
+- **Accueil** : la saisie part de `PLAN-2026-0182`, puis du premier dépannage ou retour planifié encore libre ; `LY25-0646` ne sert qu'à montrer un cas réel.
+  Deux personnes qui ouvrent le même dossier au même instant peuvent encore le remplir toutes les deux : la dernière dictée l'emporte, et la facture demande une relecture.
+- **Remise à zéro** : plus de bouton à l'écran ; la route reste pour les tests.
 - **Paiement** : écran testé avec des réponses simulées, jamais avec une vraie clé de test Stripe.
 - **Facture structurée** : l'écran ajoute à la mention demandée que le SIREN et le numéro de TVA de Brévane restent à compléter.
 - **« Qui d'autre ? »** : la route existe, pas l'écran. Décision prévue à 15h00 (§ 11).

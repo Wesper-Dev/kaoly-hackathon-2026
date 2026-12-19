@@ -1,5 +1,11 @@
+import { randomInt } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test as base, type Page } from '@playwright/test'
+
+/** Chaque parcours est un visiteur distinct : l'API limite les écritures par adresse, la suite entière la dépasserait. */
+const test = base.extend({
+  extraHTTPHeaders: async ({}, use) => use({ 'x-forwarded-for': `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}` }),
+})
 
 const BON = 'LY25-0646'
 
@@ -211,6 +217,41 @@ test('la preuve se rejoue aussi en Île-de-France, sur le même mois', async ({ 
   await expect(page.getByRole('link', { name: /CSV/ })).toHaveAttribute('href', /agence=idf&mois=2026-04/)
 })
 
+test('deux visiteurs qui se suivent, sans remise à zéro, vont chacun au bout de la démonstration', async ({ browser }) => {
+  const racontes: string[] = []
+  for (const visiteur of ['premier', 'second']) {
+    const contexte = await browser.newContext({ locale: 'fr-FR', timezoneId: 'Europe/Paris' })
+    const page = await contexte.newPage()
+    await page.goto('/')
+    await expect(page.getByText(/à zéro/)).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Voir un cas réel' })).toHaveAttribute('href', '/d/' + BON)
+    await expect(page.getByRole('button', { name: 'Un autre dépannage' })).toBeVisible()
+    await page.getByRole('link', { name: 'Dicter un compte rendu' }).click()
+    await expect(page).toHaveURL(/dossier=/)
+    racontes.push(new URL(page.url()).searchParams.get('dossier')!)
+    await page.getByLabel('Compte rendu').fill('Un contacteur remplacé, référence CONTA-UNI-100, deux heures sur place, panne résolue.')
+    await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
+    await expect(page.getByText('CONTA-UNI-100 · référence trouvée'), visiteur).toBeVisible()
+    for (const point of await page.getByRole('checkbox').all()) await point.check()
+    await page.getByRole('button', { name: 'Confirmer' }).click()
+    await page.getByRole('link', { name: 'Voir le dossier' }).click()
+    await page.getByRole('button', { name: 'Continuer en tant que Comptabilité' }).click()
+    await page.getByRole('button', { name: /^(Valider la facture|Confirmer : rien à facturer)$/ }).click()
+    await expect(page.getByText(/Facture validée par Maxime Rodriguez/)).toBeVisible()
+    await contexte.close()
+  }
+  expect(racontes[0]).toBe('PLAN-2026-0182')
+  expect(racontes[1]).not.toBe(racontes[0])
+})
+
+test('« Un autre dépannage » en propose un différent', async ({ page }) => {
+  await page.goto('/')
+  const carte = page.getByRole('link', { name: 'Dicter un compte rendu' })
+  await expect(carte).toHaveAttribute('href', /PLAN-2026-0182/)
+  await page.getByRole('button', { name: 'Un autre dépannage' }).click()
+  await expect(carte).toHaveAttribute('href', /dossier=PLAN-(?!2026-0182)/)
+})
+
 test('l’accueil liste les devis sans preneur, et la prise en charge les en retire', async ({ page, request }) => {
   await page.goto('/')
   const bloc = page.getByRole('region', { name: 'Devis sans preneur' })
@@ -283,6 +324,69 @@ test('hors comptabilité, la facture se lit, et un clic suffit pour pouvoir la v
   await expect(corriger).toBeVisible()
   await valider.click()
   await expect(page.getByText(/Facture validée par Maxime Rodriguez/)).toBeVisible()
+})
+
+test('une facture changée par quelqu’un d’autre ne se valide pas sans relecture', async ({ page, request }) => {
+  const remplacerTicket = async (texte: string) => {
+    const ticket = await (await request.post('/api/dictee', { data: { intervention_id: BON, texte } })).json()
+    const envoi = await request.post('/api/dossiers/' + BON + '/ticket', { data: { ticket: { ...ticket, a_confirmer: [] }, auteur: 'Romain Maillard' } })
+    expect(envoi.ok()).toBeTruthy()
+  }
+  await remplacerTicket('Un JOINT-UNI-107 remplacé, une heure sur place, ça marche.')
+  const adresse = '**/api/dossiers/' + BON
+  await page.goto('/d/' + BON)
+  await jeSuis(page, 'Comptabilité')
+  const valider = page.getByRole('button', { name: 'Valider la facture' })
+  await expect(valider).toBeEnabled()
+
+  // L'écran suit le dossier chaque seconde : il prévient dès que la facture affichée n'est plus celle qui a été lue.
+  await remplacerTicket('Deux JOINT-UNI-107 remplacés, une heure sur place, ça marche.')
+  await expect(page.getByText('La facture a changé pendant ta lecture.')).toBeVisible()
+  await expect(valider).toHaveCount(0)
+  await page.getByRole('button', { name: "J'ai relu la facture" }).click()
+  await expect(valider).toBeEnabled()
+
+  // Même sans ce suivi, le serveur refuse une version que la personne n'a pas vue.
+  const affiche = await (await request.get('/api/dossiers/' + BON)).json()
+  await page.route(adresse, (route) => route.fulfill({ json: affiche }))
+  await page.waitForTimeout(1500)
+  await remplacerTicket('Trois JOINT-UNI-107 remplacés, une heure sur place, ça marche.')
+  const reponse = page.waitForResponse('**/facture/valider')
+  await page.route('**/facture/valider', async (route) => { await page.unroute(adresse); await route.continue() })
+  await valider.click()
+  expect((await reponse).status()).toBe(409)
+  await expect(page.getByRole('alert')).toContainText('La facture a changé')
+  await expect(page.getByText(/^3 × /)).toBeVisible()
+  await valider.click()
+  await expect(page.getByText(/Facture validée par/)).toBeVisible()
+})
+
+test('une correction de prix annonce les autres dossiers touchés avant d’être enregistrée', async ({ page }) => {
+  await page.goto('/d/' + BON)
+  await jeSuis(page, 'Comptabilité')
+  const ligne = page.getByRole('listitem').filter({ has: page.getByRole('button', { name: /^Compresseur/ }) })
+  await ligne.getByRole('button', { name: /^Compresseur/ }).click()
+  await ligne.getByRole('button', { name: 'Corriger cette ligne' }).click()
+  await ligne.getByLabel('Ce qui change').selectOption('prix_unitaire')
+  await ligne.getByLabel('Nouvelle valeur').fill('1000')
+  await ligne.getByLabel('Raison').fill('Prix revu avec le fournisseur')
+  await ligne.getByRole('button', { name: 'Enregistrer la correction' }).click()
+  await expect(ligne.getByText(/s'appliquera aussi à \d+ autres dossiers à valider/)).toBeVisible()
+  await expect(ligne.getByText(/corrigé par/)).toHaveCount(0)
+  await ligne.getByRole('button', { name: 'Confirmer pour tous ces dossiers' }).click()
+  await expect(ligne.getByText(/Prix unitaire HT corrigé par Maxime Rodriguez/)).toBeVisible()
+})
+
+test('une correction ouverte se referme si la ligne change de pièce', async ({ page, request }) => {
+  await page.goto('/d/' + BON)
+  await jeSuis(page, 'Comptabilité')
+  await page.getByRole('button', { name: /^Compresseur/ }).click()
+  await page.getByRole('button', { name: 'Corriger cette ligne' }).click()
+  await page.getByLabel('Nouvelle valeur').fill('1000')
+  const ticket = await (await request.post('/api/dictee', { data: { intervention_id: BON, texte: 'Deux JOINT-UNI-107 remplacés, une heure sur place, ça marche.' } })).json()
+  await request.post('/api/dossiers/' + BON + '/ticket', { data: { ticket: { ...ticket, a_confirmer: [] }, auteur: 'Romain Maillard' } })
+  await expect(page.getByRole('button', { name: /^Joint de porte/ })).toBeVisible()
+  await expect(page.getByLabel('Nouvelle valeur')).toHaveCount(0)
 })
 
 test('le refus de l’API pour un point non réglé s’affiche tel quel', async ({ page }) => {
