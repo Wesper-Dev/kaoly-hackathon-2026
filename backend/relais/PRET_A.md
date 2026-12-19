@@ -1,0 +1,36 @@
+# Lot A : livré
+
+Construire la base : `uv run db/build_db.py` (environ 3 s, résultat identique à chaque passage).
+
+| Fonction | État |
+|---|---|
+| `relais.modele.ouvrir(chemin=None)` | prête ; `RELAIS_DB`, sinon `db/relais.sqlite` |
+| `relais.modele.charger_dossier(conn, id)` | prête ; `LookupError` si le dossier n'existe pas |
+| `relais.modele.chercher_dossiers(conn, q, agence, etat, limite)` | prête ; sans accent ni casse, tous les mots exigés |
+| `relais.regles.calculer_facture(conn, id, ticket, corrections)` | prête |
+| `relais.preuve.rejouer_mois(conn, agence, mois)` | prête ; mois conseillé pour `/preuve` : `lyon`, `2026-04` |
+
+## À savoir
+
+- **États** : `planifie`, `en_cours`, `en_attente_piece`, `facture_a_valider`, `facture`, `clos`.
+- **Tables d'écriture** : créées par le lot B, absentes de la base versionnée. `charger_dossier` ne les lit pas ;
+  `demande_devis` vaut toujours `None`.
+- **Corrections** : les clés proposées par le lot B sont acceptées telles quelles. Une correction s'applique aux
+  lignes de même `regle_code` et de même `libelle`. Champ ou valeur invalide : `ValueError`.
+- **Ticket** : seules `pieces` et `duree_heures` changent la facture. Référence hors catalogue : `ValueError`.
+  Durée absente : on garde celle de l'export. Les pièces du ticket remplacent celles de l'export.
+- **`bloquee`** : durée impossible, intervention pas encore faite, ou rien à facturer (`motif` l'explique).
+  Corriger la quantité d'heures, ou envoyer un ticket avec une durée, débloque le premier cas.
+- **`a_verifier`** (en plus du § 6) : liste de `{code, texte}`. Ces doutes ne bloquent pas, il faut les afficher.
+- **Lignes à 0 €** : elles montrent ce que le contrat inclut. Les garder à l'écran.
+- **`facture_historique`** porte en plus `date` et `rapprochement` (`reference` ou `client_date_montant`).
+- **`planning`** (créneau, pièce attendue, note) est rempli pour les dossiers `PLAN-…`.
+
+## Forme de `rejouer_mois`
+
+`total`, `exclus` {motif: nombre}, `juste`, `oublie`, `a_tort`, `a_revoir`,
+`euros` {juste, oublie, a_tort, a_revoir, oublie_bons, oublie_pieces},
+`couverture` {nombre, sur, taux}, `justesse` {ensemble, hors_contrat, sous_contrat} de même forme,
+`faux_positifs_ecartes` {nombre, euros}, `exemples` (5 au plus par classe, dont `faux_positif_ecarte`),
+`bons` (tous les bons classés, pour vérification ; à retirer de la réponse web si elle est trop lourde).
+Chaque bon porte `id, client, date, classement, motif, ecart, montant_du, montant_facture, facture, compte_rendu`.

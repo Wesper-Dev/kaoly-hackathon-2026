@@ -1,0 +1,156 @@
+import { Link, useParams } from 'react-router-dom'
+import { api, type Contrat, type Dossier, type Evenement, type Sante } from '../api.ts'
+import { useEnvoi, useLecture } from '../donnees.ts'
+import { Facture } from '../Facture.tsx'
+import { useAuteur } from '../identite.tsx'
+import { enDate, enJour, libelle } from '../libelles.ts'
+import { Alerte, Chargement, ConnexionPerdue } from '../ui.tsx'
+
+const PERIODE_MS = 1000
+
+export function PageDossier() {
+  const { id = '' } = useParams()
+  return <DossierOuvert key={id} id={id} />
+}
+
+function DossierOuvert({ id }: { id: string }) {
+  const { donnees: dossier, erreur, remplacer } = useLecture<Dossier>(api.cheminDossier(id), PERIODE_MS)
+  const { donnees: sante } = useLecture<Sante>('/sante')
+
+  if (!dossier && erreur) return <Alerte>{erreur.statut === 404 ? `Dossier ${id} introuvable.` : erreur.message} <Link className="lien" to="/">Chercher un dossier</Link></Alerte>
+  if (!dossier) return <Chargement quoi="du dossier" />
+  return (
+    <div className="space-y-6">
+      <ConnexionPerdue erreur={erreur} />
+      <header>
+        <p className="text-gris">{dossier.id} · {libelle(dossier.agence)} · {libelle(dossier.etat)}</p>
+        <h1 className="text-3xl font-bold sm:text-4xl">{dossier.client.nom}</h1>
+        {dossier.client.ville && <p className="text-gris">{dossier.client.ville}</p>}
+      </header>
+      <Temoin dossier={dossier} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
+          <Facture dossier={dossier} surChangement={remplacer} />
+          <LigneDeTemps evenements={dossier.evenements} />
+        </div>
+        <aside className="space-y-6">
+          <DemandeDevis dossier={dossier} surChangement={remplacer} />
+          <Connu dossier={dossier} dateExport={sante?.date_base ?? null} />
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+function Temoin({ dossier: { responsable, prochaine_action, maj } }: { dossier: Dossier }) {
+  return (
+    <dl className="grid gap-x-8 gap-y-4 rounded-xl bg-relais p-5 text-white sm:grid-cols-[1fr_1fr_auto] sm:p-6">
+      <div>
+        <dt className="text-sm text-white/80">Responsable du dossier</dt>
+        <dd className="text-2xl font-bold">{responsable?.nom ?? 'Personne pour le moment'}</dd>
+        {responsable && <dd className="text-white/80">{libelle(responsable.role)}</dd>}
+      </div>
+      <div>
+        <dt className="text-sm text-white/80">Prochaine action</dt>
+        <dd className="text-2xl font-bold">{prochaine_action?.libelle ?? 'Aucune, le dossier est à jour'}</dd>
+        {prochaine_action && <dd className="text-white/80">{libelle(prochaine_action.role)}</dd>}
+      </div>
+      <div>
+        <dt className="text-sm text-white/80">Mis à jour</dt>
+        <dd className="tabular-nums">{enDate(maj)}</dd>
+      </div>
+    </dl>
+  )
+}
+
+type PropsAction = { dossier: Dossier; surChangement: (dossier: Dossier) => void }
+
+function DemandeDevis({ dossier, surChangement }: PropsAction) {
+  const auteur = useAuteur()
+  const { enCours, erreur, envoyer } = useEnvoi()
+  const demande = dossier.demande_devis
+  return (
+    <section className="feuille" aria-labelledby="devis">
+      <h2 id="devis" className="text-xl font-bold">Demande de devis</h2>
+      {!demande && <p className="mt-2 text-gris">Aucune demande sur ce dossier.</p>}
+      {demande && <p className="mt-2 text-lg">{demande.objet}</p>}
+      {demande && !demande.pris_par && (
+        <>
+          <p className="mt-1 text-alerte">Transmise au service devis. Personne ne l'a encore prise.</p>
+          <button type="button" className="bouton-plein mt-4 w-full" disabled={enCours} onClick={() => envoyer(async () => surChangement(await api.prendreDevis(dossier.id, auteur)))}>
+            Je prends
+          </button>
+        </>
+      )}
+      <div aria-live="polite">
+        {demande?.pris_par && (
+          <p className="mt-3 rounded-lg bg-relais-clair px-4 py-3 font-semibold text-relais">
+            Pris par {demande.pris_par}{demande.pris_le && `, le ${enDate(demande.pris_le)}`}
+          </p>
+        )}
+      </div>
+      {erreur && <div className="mt-3"><Alerte>{erreur}</Alerte></div>}
+    </section>
+  )
+}
+
+function Connu({ dossier: { machine, contrat }, dateExport }: { dossier: Dossier; dateExport: string | null }) {
+  const provenance = (source: string) => dateExport ? `${source}, export du ${enJour(dateExport)}` : source
+  return (
+    <section className="feuille" aria-labelledby="connu">
+      <h2 id="connu" className="text-xl font-bold">Machine et contrat</h2>
+      <div className="mt-3 divide-y divide-filet">
+        <div className="pb-4">
+          <h3 className="text-sm text-gris">Machine</h3>
+          <p className="font-semibold">{[machine?.type, machine?.marque].filter(Boolean).join(', ') || 'Non identifiée'}</p>
+          {machine?.id && <p className="text-sm">{machine.id}</p>}
+          {machine && <p className="mt-1 text-sm break-words text-gris">{provenance(machine.source)}</p>}
+        </div>
+        <div className="pt-4">
+          <h3 className="text-sm text-gris">Contrat</h3>
+          {contrat ? <ResumeContrat contrat={contrat} provenance={provenance(contrat.source)} /> : <p className="font-semibold">Aucun contrat à la date de l'intervention</p>}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function ResumeContrat({ contrat, provenance }: { contrat: Contrat; provenance: string }) {
+  const postes = [
+    { nom: 'Déplacement', couvert: contrat.couvre.deplacement },
+    { nom: "Main-d'œuvre", couvert: contrat.couvre.main_oeuvre },
+    { nom: 'Pièces', couvert: contrat.couvre.pieces },
+  ]
+  return (
+    <>
+      <p className="font-semibold">{libelle(contrat.formule)}</p>
+      <p>du {enJour(contrat.debut)} au {enJour(contrat.fin)}</p>
+      <ul className="mt-1">
+        {postes.map(({ nom, couvert }) => <li key={nom}>{nom} : {couvert ? 'compris' : 'à facturer'}</li>)}
+      </ul>
+      <p className="mt-1 text-sm break-words text-gris">{provenance}</p>
+    </>
+  )
+}
+
+function LigneDeTemps({ evenements }: { evenements: Evenement[] }) {
+  const recentsDAbord = [...evenements].sort((a, b) => b.date.localeCompare(a.date))
+  return (
+    <section className="feuille" aria-labelledby="temps">
+      <h2 id="temps" className="text-xl font-bold">Ligne de temps</h2>
+      {evenements.length === 0 && <p className="mt-2 text-gris">Rien n'est encore arrivé sur ce dossier.</p>}
+      <ol className="mt-4 space-y-5">
+        {recentsDAbord.map((e) => (
+          <li key={e.date + e.type + e.texte} className="grid gap-x-5 sm:grid-cols-[11rem_1fr]">
+            <time className="text-sm tabular-nums text-gris" dateTime={e.date}>{enDate(e.date)}</time>
+            <div className="min-w-0">
+              <p className="font-semibold">{[libelle(e.type), e.auteur].filter(Boolean).join(' · ')}</p>
+              <p>{e.texte}</p>
+              <p className="text-sm break-words text-gris">{e.source}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}

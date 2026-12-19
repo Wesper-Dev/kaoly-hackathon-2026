@@ -1,0 +1,133 @@
+export type Regle = { code: string; texte: string; source: string }
+
+export type LigneFacture = {
+  id: number
+  libelle: string
+  quantite: number
+  prix_unitaire: number
+  montant: number
+  regle: Regle
+  extrait_dictee: string | null
+}
+
+export type FacturePreparee = {
+  total_ht: number
+  tva: number
+  total_ttc: number
+  bloquee: boolean
+  motif: string | null
+  etat: string
+  validee_par: string | null
+  validee_le: string | null
+  lignes: LigneFacture[]
+}
+
+export type PieceCatalogue = { reference: string; libelle: string }
+
+export type Piece = {
+  reference: string | null
+  libelle: string
+  quantite: number
+  confiance: number
+  extrait: string
+  choix: PieceCatalogue[]
+}
+
+export type Ticket = {
+  mode: 'ia' | 'secours'
+  motif_secours: string | null
+  pieces: Piece[]
+  pieces_a_commander: Piece[]
+  duree_heures: number | null
+  resolu: boolean | null
+  demande_devis: { objet: string } | null
+  a_confirmer: string[]
+}
+
+export type Contrat = {
+  formule: string
+  debut: string
+  fin: string
+  couvre: { deplacement: boolean; main_oeuvre: boolean; pieces: boolean }
+  source: string
+}
+
+export type Evenement = { type: string; date: string; auteur: string | null; texte: string; source: string }
+
+export type ResumeDossier = {
+  id: string
+  agence: string
+  etat: string
+  maj: string
+  client: { id: string; nom: string; ville: string | null }
+  machine: { id: string | null; type: string | null; marque: string | null; source: string } | null
+  prochaine_action: { libelle: string; role: string } | null
+}
+
+export type Dossier = ResumeDossier & {
+  contrat: Contrat | null
+  responsable: { id: string; nom: string; role: string } | null
+  evenements: Evenement[]
+  facture_historique: { numero: string; total_ht: number } | null
+  facture_preparee: FacturePreparee | null
+  demande_devis: { objet: string; etat: string; pris_par: string | null; pris_le: string | null } | null
+  ticket: Ticket | null
+}
+
+export type Correction = { ligne_id: number; champ: string; valeur: number | string; raison: string; auteur: string }
+
+export type Sante = { etat: string; version: string; date_base: string; mode_ia: string }
+
+export type Preuve = {
+  total: number
+  exclus: Record<string, number>
+  juste: number
+  oublie: number
+  a_tort: number
+  a_revoir: number
+  euros: Record<string, number>
+  exemples: ExemplePreuve[]
+}
+
+export type ExemplePreuve = { id: string; classement: string; ecart?: number | null; motif?: string | null }
+
+export class ErreurApi extends Error {
+  statut: number
+  constructor(statut: number, message: string) {
+    super(message)
+    this.statut = statut
+  }
+}
+
+async function appeler<T>(chemin: string, corps?: unknown): Promise<T> {
+  const options = corps === undefined
+    ? undefined
+    : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) }
+  const reponse = await fetch('/api' + chemin, options).catch(() => {
+    throw new ErreurApi(0, 'Relais ne répond pas. Vérifie la connexion.')
+  })
+  if (!reponse.ok) throw new ErreurApi(reponse.status, await messageErreur(reponse))
+  return reponse.json()
+}
+
+async function messageErreur(reponse: Response): Promise<string> {
+  const corps = await reponse.json().catch(() => null)
+  if (typeof corps?.detail === 'string') return corps.detail
+  return reponse.status === 404 ? 'Introuvable.' : `Relais a rencontré une erreur (${reponse.status}).`
+}
+
+const cheminDossier = (id: string) => '/dossiers/' + encodeURIComponent(id)
+
+export const api = {
+  lire: <T>(chemin: string) => appeler<T>(chemin),
+  cheminDossier,
+  cheminRecherche: (q: string, agence: string) => '/dossiers?' + new URLSearchParams({ q, agence }),
+  cheminCatalogue: (q: string) => '/catalogue?' + new URLSearchParams({ q }),
+  comprendre: (texte: string, intervention_id: string) => appeler<Ticket>('/dictee', { texte, intervention_id }),
+  confirmer: (id: string, ticket: Ticket, auteur: string) => appeler<Dossier>(cheminDossier(id) + '/ticket', { ticket, auteur }),
+  valider: (id: string, auteur: string) => appeler<Dossier>(cheminDossier(id) + '/facture/valider', { auteur }),
+  corriger: (id: string, correction: Correction) =>
+    appeler<{ dossier: Dossier }>(cheminDossier(id) + '/facture/corriger', correction).then((r) => r.dossier),
+  prendreDevis: (id: string, auteur: string) => appeler<Dossier>(cheminDossier(id) + '/devis/prendre', { auteur }),
+  remettreAZero: () => appeler<unknown>('/demo/reset', {}),
+}

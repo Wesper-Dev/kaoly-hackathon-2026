@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "playwright test"
+    "test": "playwright test --grep-invert @captures",
+    "captures": "playwright test --grep @captures"
   },
   "dependencies": {
     "@fontsource-variable/public-sans": "^5.3.1",

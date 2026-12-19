@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/public-sans';
+
+@theme {
+  --font-sans: 'Public Sans Variable', system-ui, sans-serif;
+  --color-papier: #f6f5f1;
+  --color-encre: #1b2422;
+  --color-gris: #56615e;
+  --color-filet: #d9d8d0;
+  --color-relais: #0f4c4a;
+  --color-relais-fonce: #0a3836;
+  --color-relais-clair: #e2eeec;
+  --color-alerte: #7a4b00;
+  --color-alerte-clair: #fcf0d6;
+  --color-refus: #98291b;
+  --color-refus-clair: #fbe9e5;
+}
+
+@layer base {
+  html { font-size: 17px; -webkit-font-smoothing: antialiased; }
+  body { background: var(--color-papier); color: var(--color-encre); font-family: var(--font-sans); }
+  button, select, summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  button { touch-action: manipulation; }
+  :focus-visible { outline: 3px solid var(--color-relais); outline-offset: 2px; }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+@utility bouton { @apply inline-flex min-h-12 items-center justify-center rounded-lg px-5 font-semibold transition-colors disabled:opacity-50; }
+@utility bouton-plein { @apply bouton bg-relais text-white enabled:hover:bg-relais-fonce; }
+@utility bouton-clair { @apply bouton border border-relais bg-white text-relais enabled:hover:bg-relais-clair; }
+@utility champ { @apply min-h-12 w-full rounded-lg border border-gris/60 bg-white px-3 text-encre; }
+@utility feuille { @apply rounded-xl border border-filet bg-white p-5; }
+@utility lien { @apply font-semibold text-relais underline underline-offset-4; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .ecoute { animation: ecoute 1.6s ease-in-out infinite; }
+  @keyframes ecoute { 50% { box-shadow: 0 0 0 18px rgb(152 41 27 / 0.15); } }
+}

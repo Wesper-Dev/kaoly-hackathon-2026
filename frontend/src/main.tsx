@@ -1,3 +1,68 @@
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router-dom'
+import { ChoixIdentite, FournisseurIdentite } from './identite.tsx'
+import { Accueil } from './pages/Accueil.tsx'
+import { PageDossier } from './pages/Dossier.tsx'
+import { PagePreuve } from './pages/Preuve.tsx'
+import { Technicien } from './pages/Technicien.tsx'
+import { Vision } from './pages/Vision.tsx'
+import './styles.css'
 
-createRoot(document.getElementById('root')!).render(null)
+const PAGES = [
+  { vers: '/', nom: 'Dossiers' },
+  { vers: '/t', nom: 'Dicter' },
+  { vers: '/preuve', nom: 'Preuve' },
+  { vers: '/vision', nom: 'La suite' },
+]
+
+function Entete() {
+  return (
+    <header className="border-b border-filet bg-white">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-1 px-4 py-2 sm:px-6">
+        <Link to="/" className="flex min-h-11 items-center text-xl font-extrabold text-relais">Relais</Link>
+        <nav aria-label="Pages" className="flex gap-4 sm:gap-6">
+          {PAGES.map(({ vers, nom }) => (
+            <NavLink key={vers} to={vers} end className="flex min-h-11 items-center border-b-2 border-transparent text-gris aria-[current=page]:border-relais aria-[current=page]:font-semibold aria-[current=page]:text-encre">
+              {nom}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="w-full min-w-0 md:ml-auto md:w-auto"><ChoixIdentite /></div>
+      </div>
+    </header>
+  )
+}
+
+function PageInconnue() {
+  return <p role="alert" className="py-8">Cette page n'existe pas. <Link to="/" className="lien">Revenir aux dossiers</Link></p>
+}
+
+function Application() {
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <Entete />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
+        <Routes>
+          <Route path="/" element={<Accueil />} />
+          <Route path="/t" element={<Technicien />} />
+          <Route path="/d/:id" element={<PageDossier />} />
+          <Route path="/preuve" element={<PagePreuve />} />
+          <Route path="/vision" element={<Vision />} />
+          <Route path="*" element={<PageInconnue />} />
+        </Routes>
+      </main>
+      <footer className="border-t border-filet px-4 py-5 text-center text-sm text-gris">Données 100 % synthétiques</footer>
+    </div>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <BrowserRouter>
+      <FournisseurIdentite>
+        <Application />
+      </FournisseurIdentite>
+    </BrowserRouter>
+  </StrictMode>,
+)

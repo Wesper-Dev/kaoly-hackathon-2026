@@ -1,0 +1,362 @@
+"""Ce que les humains ajoutent au dossier : compte rendu, corrections signées, prise en charge, validation.
+
+Tout est écrit dans une copie de travail ; la base de départ n'est jamais modifiée.
+"""
+
+import json
+import os
+import shutil
+import tempfile
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+
+from relais.modele import BASE_DE_DEPART, charger_dossier, ouvrir, sans_accent
+from relais.regles import calculer_facture
+
+TABLES = """
+CREATE TABLE IF NOT EXISTS dossier (
+  id TEXT PRIMARY KEY REFERENCES intervention(id), responsable_nom TEXT, responsable_depuis TEXT, maj TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS evenement (
+  id INTEGER PRIMARY KEY, dossier_id TEXT NOT NULL REFERENCES intervention(id), type TEXT NOT NULL, date TEXT NOT NULL,
+  auteur TEXT NOT NULL, texte TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ticket (
+  id INTEGER PRIMARY KEY, dossier_id TEXT NOT NULL REFERENCES intervention(id), contenu TEXT NOT NULL,
+  auteur TEXT NOT NULL, date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS facture_preparee (
+  dossier_id TEXT PRIMARY KEY REFERENCES intervention(id), contenu TEXT NOT NULL, validee_par TEXT NOT NULL,
+  validee_le TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS demande_devis (
+  dossier_id TEXT PRIMARY KEY REFERENCES intervention(id), objet TEXT NOT NULL, transmise_le TEXT NOT NULL,
+  pris_par TEXT, pris_le TEXT
+);
+CREATE TABLE IF NOT EXISTS correction (
+  id INTEGER PRIMARY KEY, dossier_id TEXT NOT NULL REFERENCES intervention(id), client_id TEXT NOT NULL,
+  ligne_id INTEGER NOT NULL, regle_code TEXT NOT NULL, regle_source TEXT NOT NULL, libelle TEXT NOT NULL,
+  champ TEXT NOT NULL, ancienne_valeur REAL NOT NULL, valeur REAL NOT NULL, raison TEXT NOT NULL,
+  auteur TEXT NOT NULL, date TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS journal (
+  id INTEGER PRIMARY KEY, date TEXT NOT NULL, dossier_id TEXT NOT NULL, mode TEXT NOT NULL, motif_secours TEXT
+);
+"""
+
+
+class Introuvable(Exception):
+    pass
+
+
+class Conflit(Exception):
+    pass
+
+
+class Invalide(Exception):
+    pass
+
+
+# --- Copie de travail ---
+
+
+def chemin_travail() -> Path:
+    chemin = Path(os.environ.get("RELAIS_DB") or Path(tempfile.gettempdir()) / "relais-travail.sqlite")
+    if chemin.resolve() == BASE_DE_DEPART.resolve():
+        raise RuntimeError("RELAIS_DB désigne la base de départ : choisir un autre fichier pour la copie de travail")
+    return chemin
+
+
+def preparer_travail() -> None:
+    """Garde la copie de travail, sauf si la base de départ a été reconstruite depuis."""
+    travail = chemin_travail()
+    if not travail.exists() or travail.stat().st_mtime < BASE_DE_DEPART.stat().st_mtime:
+        restaurer()
+        return
+    with lecture() as conn:
+        conn.executescript(TABLES)
+
+
+def restaurer() -> None:
+    travail = chemin_travail()
+    copie = travail.with_suffix(".copie")
+    shutil.copyfile(BASE_DE_DEPART, copie)
+    conn = ouvrir(str(copie))
+    conn.executescript(TABLES)
+    conn.close()
+    copie.replace(travail)
+
+
+@contextmanager
+def lecture():
+    conn = ouvrir(str(chemin_travail()))
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+@contextmanager
+def ecriture():
+    """Une écriture à la fois : tout est enregistré, ou rien."""
+    with lecture() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        with conn:
+            yield conn
+
+
+def maintenant() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds")
+
+
+# --- Lecture d'un dossier ---
+
+
+def lire_dossier(conn, dossier_id: str) -> dict:
+    exiger_dossier(conn, dossier_id)
+    dossier = charger_dossier(conn, dossier_id)
+    ecrit = conn.execute("SELECT * FROM dossier WHERE id = ?", (dossier_id,)).fetchone()
+    devis = lire_devis(conn, dossier_id)
+    dossier |= {
+        "evenements": dossier["evenements"] + lire_evenements(conn, dossier_id),
+        "facture_preparee": lire_facture(conn, dossier_id),
+        "demande_devis": devis,
+        "ticket": lire_ticket(conn, dossier_id),
+    }
+    if ecrit:
+        dossier["maj"] = ecrit["maj"]
+    if ecrit and ecrit["responsable_nom"]:
+        dossier["responsable"] = {"id": None, "nom": ecrit["responsable_nom"], "role": "devis",
+                                  "depuis": ecrit["responsable_depuis"]}
+    if devis and dossier["etat"] == "facture_validee":
+        libelle = "Rédiger le devis" if devis["pris_par"] else "Prendre la demande de devis"
+        dossier["prochaine_action"] = {"libelle": libelle, "role": "devis"}
+    return dossier
+
+
+def exiger_dossier(conn, dossier_id: str) -> None:
+    if not conn.execute("SELECT 1 FROM intervention WHERE id = ?", (dossier_id,)).fetchone():
+        raise Introuvable(f"Dossier inconnu : {dossier_id}")
+
+
+def lire_evenements(conn, dossier_id: str) -> list[dict]:
+    lignes = conn.execute("SELECT type, date, auteur, texte FROM evenement WHERE dossier_id = ? ORDER BY id", (dossier_id,))
+    return [{**ligne, "source": "Relais"} for ligne in lignes]
+
+
+def lire_ticket(conn, dossier_id: str) -> dict | None:
+    ligne = conn.execute("SELECT * FROM ticket WHERE dossier_id = ? ORDER BY id DESC LIMIT 1", (dossier_id,)).fetchone()
+    return ligne and json.loads(ligne["contenu"]) | {"auteur": ligne["auteur"], "date": ligne["date"]}
+
+
+def lire_devis(conn, dossier_id: str) -> dict | None:
+    ligne = conn.execute("SELECT * FROM demande_devis WHERE dossier_id = ?", (dossier_id,)).fetchone()
+    return ligne and {"objet": ligne["objet"], "etat": "prise" if ligne["pris_par"] else "transmise",
+                      **{cle: ligne[cle] for cle in ("transmise_le", "pris_par", "pris_le")}}
+
+
+def lire_facture(conn, dossier_id: str) -> dict:
+    """La facture validée est figée ; avant cela, elle est recalculée avec les corrections connues."""
+    figee = conn.execute("SELECT * FROM facture_preparee WHERE dossier_id = ?", (dossier_id,)).fetchone()
+    if figee:
+        return json.loads(figee["contenu"]) | {
+            "etat": "validee", "validee_par": figee["validee_par"], "validee_le": figee["validee_le"]}
+    return calculer(conn, dossier_id) | {"etat": "a_valider", "validee_par": None, "validee_le": None}
+
+
+def calculer(conn, dossier_id: str, sans_correction: int | None = None) -> dict:
+    ticket = lire_ticket(conn, dossier_id)
+    corrections = [c for c in corrections_applicables(conn, dossier_id, calculer_facture(conn, dossier_id, ticket))
+                   if c["id"] != sans_correction]
+    return calculer_facture(conn, dossier_id, ticket, corrections)
+
+
+# --- Écritures ---
+
+
+def noter(conn, dossier_id: str, type_: str, auteur: str, texte: str) -> str:
+    """Ajoute un événement à la ligne de temps et met à jour la date du dossier."""
+    date = maintenant()
+    conn.execute("INSERT INTO evenement (dossier_id, type, date, auteur, texte) VALUES (?, ?, ?, ?, ?)",
+                 (dossier_id, type_, date, auteur, texte))
+    conn.execute("INSERT INTO dossier (id, maj) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET maj = excluded.maj",
+                 (dossier_id, date))
+    return date
+
+
+def changer_etat(conn, dossier_id: str, etat: str) -> None:
+    conn.execute("UPDATE intervention SET etat = ? WHERE id = ?", (etat, dossier_id))
+
+
+def exiger_facture_ouverte(conn, dossier_id: str) -> None:
+    exiger_dossier(conn, dossier_id)
+    validee = conn.execute("SELECT validee_par FROM facture_preparee WHERE dossier_id = ?", (dossier_id,)).fetchone()
+    if validee:
+        raise Conflit(f"Facture déjà validée par {validee['validee_par']}")
+
+
+def enregistrer_ticket(conn, dossier_id: str, ticket: dict, auteur: str) -> None:
+    exiger_facture_ouverte(conn, dossier_id)
+    exiger_references(conn, ticket["pieces"])
+    date = noter(conn, dossier_id, "compte_rendu", auteur, resumer_ticket(ticket))
+    conn.execute("INSERT INTO ticket (dossier_id, contenu, auteur, date) VALUES (?, ?, ?, ?)",
+                 (dossier_id, json.dumps(ticket, ensure_ascii=False), auteur, date))
+    changer_etat(conn, dossier_id, "facture_a_valider")
+    conn.execute("DELETE FROM demande_devis WHERE dossier_id = ? AND pris_par IS NULL", (dossier_id,))
+    if ticket["demande_devis"]:
+        transmettre_devis(conn, dossier_id, ticket["demande_devis"]["objet"], auteur)
+
+
+def exiger_references(conn, pieces: list[dict]) -> None:
+    connues = {p["reference"] for p in lire_catalogue(conn)}
+    for piece in pieces:
+        if piece["reference"] not in connues:
+            raise Invalide(f"Choisir une référence du catalogue pour « {piece['libelle']} »")
+
+
+def resumer_ticket(ticket: dict) -> str:
+    def lister(pieces):
+        return ", ".join(f"{p['quantite']} × {p['reference'] or p['libelle']}" for p in pieces) or "aucune"
+
+    resultat = {True: "panne résolue", False: "panne non résolue", None: "résultat non précisé"}[ticket["resolu"]]
+    return (f"Pièces posées : {lister(ticket['pieces'])}. À commander : {lister(ticket['pieces_a_commander'])}. "
+            f"{resultat.capitalize()}.")
+
+
+def transmettre_devis(conn, dossier_id: str, objet: str, auteur: str) -> None:
+    date = noter(conn, dossier_id, "devis", auteur, f"Demande transmise au service devis : {objet}")
+    conn.execute(
+        """INSERT INTO demande_devis (dossier_id, objet, transmise_le) VALUES (?, ?, ?)
+           ON CONFLICT(dossier_id) DO UPDATE SET objet = excluded.objet""", (dossier_id, objet, date))
+
+
+def valider_facture(conn, dossier_id: str, auteur: str) -> None:
+    exiger_facture_ouverte(conn, dossier_id)
+    etat = conn.execute("SELECT etat FROM intervention WHERE id = ?", (dossier_id,)).fetchone()["etat"]
+    if etat != "facture_a_valider":
+        raise Conflit("Aucune facture à valider sur ce dossier")
+    facture = calculer(conn, dossier_id)
+    rien_a_facturer = facture["lignes"] and facture["total_ht"] == 0
+    if facture["bloquee"] and not rien_a_facturer:
+        raise Conflit(f"Facture bloquée : {facture['motif']}")
+    texte = "Rien à facturer, confirmé" if rien_a_facturer else f"Facture validée : {facture['total_ht']:.2f} € HT"
+    date = noter(conn, dossier_id, "validation", auteur, texte)
+    conn.execute("INSERT INTO facture_preparee VALUES (?, ?, ?, ?)",
+                 (dossier_id, json.dumps(facture, ensure_ascii=False), auteur, date))
+    changer_etat(conn, dossier_id, "facture_validee")
+
+
+def prendre(conn, dossier_id: str, auteur: str) -> None:
+    """Le premier qui clique devient responsable du dossier et de sa demande de devis."""
+    exiger_dossier(conn, dossier_id)
+    ecrit = conn.execute("SELECT responsable_nom FROM dossier WHERE id = ?", (dossier_id,)).fetchone()
+    deja = ecrit and ecrit["responsable_nom"]
+    devis = lire_devis(conn, dossier_id)
+    if deja and deja != auteur:
+        raise Conflit(f"Déjà pris par {deja}")
+    if deja and not (devis and devis["pris_par"] is None):
+        return
+    date = noter(conn, dossier_id, "prise_en_charge", auteur, f"{auteur} prend le dossier")
+    conn.execute("UPDATE dossier SET responsable_nom = ?, responsable_depuis = coalesce(responsable_depuis, ?) WHERE id = ?",
+                 (auteur, date, dossier_id))
+    conn.execute("UPDATE demande_devis SET pris_par = ?, pris_le = ? WHERE dossier_id = ?", (auteur, date, dossier_id))
+
+
+def noter_dictee(conn, dossier_id: str, mode: str, motif_secours: str | None) -> None:
+    conn.execute("INSERT INTO journal (date, dossier_id, mode, motif_secours) VALUES (?, ?, ?, ?)",
+                 (maintenant(), dossier_id, mode, motif_secours))
+
+
+# --- Corrections ---
+
+
+def corriger(conn, dossier_id: str, ligne_id: int, champ: str, valeur: float, raison: str, auteur: str) -> dict:
+    exiger_facture_ouverte(conn, dossier_id)
+    ligne = next((x for x in calculer(conn, dossier_id)["lignes"] if x["id"] == ligne_id), None)
+    if ligne is None:
+        raise Introuvable(f"Ligne {ligne_id} absente de la facture")
+    date = noter(conn, dossier_id, "correction", auteur,
+                 f"{ligne['libelle']}, {champ.replace('_', ' ')} : {ligne[champ]:g} → {valeur:g}. Raison : {raison}")
+    curseur = conn.execute(
+        """INSERT INTO correction (dossier_id, client_id, ligne_id, regle_code, regle_source, libelle, champ,
+                                   ancienne_valeur, valeur, raison, auteur, date)
+           SELECT id, client_id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM intervention WHERE id = ?""",
+        (ligne_id, ligne["regle"]["code"], ligne["regle"]["source"], ligne["libelle"], champ, ligne[champ], valeur,
+         raison, auteur, date, dossier_id))
+    changer_etat(conn, dossier_id, "facture_a_valider")
+    return lire_correction(conn, curseur.lastrowid)
+
+
+def lire_correction(conn, correction_id: int) -> dict:
+    ligne = conn.execute("SELECT * FROM correction WHERE id = ?", (correction_id,)).fetchone()
+    if ligne is None:
+        raise Introuvable(f"Correction inconnue : {correction_id}")
+    return dict(ligne)
+
+
+def corrections_applicables(conn, dossier_id: str, facture: dict) -> list[dict]:
+    """Une quantité ne vaut que dans son dossier ; un prix de pièce vaut partout ; un autre prix, chez le même client."""
+    lignes = conn.execute(
+        """SELECT * FROM correction
+           WHERE dossier_id = :dossier OR (champ = 'prix_unitaire' AND (
+             regle_code = 'PIECE_CATALOGUE' OR client_id = (SELECT client_id FROM intervention WHERE id = :dossier)))
+           ORDER BY id""", {"dossier": dossier_id})
+    presentes = {(x["regle"]["code"], x["regle"]["source"], x["libelle"]) for x in facture["lignes"]}
+    return [dict(c) for c in lignes if (c["regle_code"], c["regle_source"], c["libelle"]) in presentes]
+
+
+def qui_dautre(conn, correction_id: int) -> dict:
+    """Autres dossiers encore à valider où la correction change le total. Lecture seule."""
+    correction = lire_correction(conn, correction_id)
+    dossiers = [ecart for candidat in dossiers_candidats(conn, correction)
+                if (ecart := mesurer_ecart(conn, candidat, correction_id))["ecart"]]
+    return {"correction": correction, "nombre": len(dossiers), "dossiers": dossiers,
+            "euros_en_jeu": round(sum(abs(d["ecart"]) for d in dossiers), 2)}
+
+
+def dossiers_candidats(conn, correction: dict) -> list:
+    if correction["champ"] != "prix_unitaire":
+        return []
+    if correction["regle_code"] == "PIECE_CATALOGUE":
+        filtre = """(i.id IN (SELECT p.intervention_id FROM piece_posee p
+                              JOIN catalogue_piece k ON k.reference = p.reference WHERE k.libelle = :libelle)
+                     OR i.id IN (SELECT dossier_id FROM ticket))"""
+    else:
+        filtre = "i.client_id = :client_id"
+    return conn.execute(
+        f"""SELECT i.id, i.agence, c.nom AS client, i.date_intervention AS date
+            FROM intervention i JOIN client c ON c.id = i.client_id
+            WHERE i.etat = 'facture_a_valider' AND i.id <> :dossier_id AND {filtre}
+            ORDER BY i.date_intervention DESC""", correction).fetchall()
+
+
+def mesurer_ecart(conn, candidat, correction_id: int) -> dict:
+    actuel = calculer(conn, candidat["id"], sans_correction=correction_id)["total_ht"]
+    corrige = calculer(conn, candidat["id"])["total_ht"]
+    return {**candidat, "total_actuel": actuel, "total_corrige": corrige, "ecart": round(corrige - actuel, 2)}
+
+
+# --- Catalogue et poses passées, pour aider à reconnaître une pièce ---
+
+
+def lire_catalogue(conn) -> list[dict]:
+    return [dict(p) for p in conn.execute("SELECT reference, libelle, famille, marque FROM catalogue_piece ORDER BY reference")]
+
+
+def chercher_pieces(conn, q: str, limite: int = 20) -> list[dict]:
+    mots = sans_accent(q).split()
+    trouvees = [p for p in lire_catalogue(conn)
+                if all(mot in sans_accent(f"{p['reference']} {p['libelle']} {p['marque'] or ''}") for mot in mots)]
+    return trouvees[:limite]
+
+
+def references_frequentes(conn, machine: dict) -> list[str]:
+    """Références déjà posées : d'abord sur ce type et cette marque de machine, puis sur toutes."""
+    lignes = conn.execute(
+        """SELECT p.reference FROM piece_posee p JOIN intervention i ON i.id = p.intervention_id
+           LEFT JOIN machine m ON m.id = i.machine_id
+           GROUP BY p.reference
+           ORDER BY sum(coalesce(m.type = ? AND m.marque = ?, 0)) DESC, count(*) DESC, p.reference""",
+        (machine["type"], machine["marque"]))
+    return [ligne["reference"] for ligne in lignes]

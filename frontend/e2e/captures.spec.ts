@@ -1,0 +1,36 @@
+import { test, type Page } from '@playwright/test'
+
+const BON = 'LY25-0646'
+const DICTEE = 'Compresseur remplacé, référence COMP-KAL-100, une heure sur place, tout refonctionne. Le client veut un devis pour remplacer la vitrine.'
+
+const TAILLES = { telephone: { width: 390, height: 844 }, ecran: { width: 1440, height: 900 } }
+
+for (const [nom, taille] of Object.entries(TAILLES)) {
+  test(`captures ${nom} @captures`, async ({ page, request }) => {
+    const capturer = (p: Page, ecran: string) => p.screenshot({ path: `captures/${nom}-${ecran}.png`, fullPage: true })
+    await request.post('/api/demo/reset')
+    await page.setViewportSize(taille)
+    await page.goto('/')
+    await page.getByRole('link', { name: new RegExp(BON) }).first().waitFor()
+    await capturer(page, '1-accueil')
+    await page.goto('/t?dossier=' + BON)
+    await page.getByLabel('Compte rendu').fill(DICTEE)
+    await capturer(page, '2-dicter')
+    await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
+    await page.getByRole('button', { name: 'Confirmer' }).waitFor()
+    await capturer(page, '3-relire')
+    await page.getByRole('button', { name: 'Confirmer' }).click()
+    await page.getByRole('heading', { name: 'La suite de ton dossier' }).waitFor()
+    await capturer(page, '4-suite')
+    await page.goto('/d/' + BON)
+    await page.getByRole('button', { name: /Compresseur/ }).click()
+    await page.getByRole('button', { name: "Révéler la facture d'origine" }).click()
+    await capturer(page, '5-dossier')
+    await page.goto('/preuve')
+    await page.getByText('Couverture').waitFor()
+    await capturer(page, '6-preuve')
+    await page.goto('/vision')
+    await capturer(page, '7-vision')
+    await request.post('/api/demo/reset')
+  })
+}

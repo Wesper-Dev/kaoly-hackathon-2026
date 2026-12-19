@@ -1,0 +1,182 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api, type Contrat, type Dossier, type LigneFacture } from './api.ts'
+import { useEnvoi } from './donnees.ts'
+import { useAuteur } from './identite.tsx'
+import { enDate, enEuros, enJour, enNombre, libelle } from './libelles.ts'
+import { Alerte, Attention, ModeSecours } from './ui.tsx'
+
+type Props = { dossier: Dossier; surChangement: (dossier: Dossier) => void }
+
+export function Facture({ dossier, surChangement }: Props) {
+  const facture = dossier.facture_preparee
+  return (
+    <section className="feuille" aria-labelledby="facture">
+      <h2 id="facture" className="text-xl font-bold">Facture préparée</h2>
+      {dossier.ticket?.mode === 'secours' && <div className="mt-3"><ModeSecours motif={dossier.ticket.motif_secours} /></div>}
+      {!facture && (
+        <p className="mt-2 text-gris">
+          Pas encore de facture. <Link className="lien" to={'/t?dossier=' + encodeURIComponent(dossier.id)}>Dicter le compte rendu</Link>
+        </p>
+      )}
+      {facture?.bloquee && <div className="mt-3"><Attention><strong>Facture bloquée.</strong> {facture.motif}</Attention></div>}
+      {facture && (
+        <>
+          <p className="mt-1 text-gris">Ouvre une ligne pour voir sa règle.</p>
+          <ul className="mt-3 divide-y divide-filet border-y border-filet">
+            {facture.lignes.map((ligne) => (
+              <Ligne key={ligne.id} ligne={ligne} dossier={dossier} corrigeable={!facture.validee_par} surChangement={surChangement} />
+            ))}
+          </ul>
+          <Totaux total_ht={facture.total_ht} tva={facture.tva} total_ttc={facture.total_ttc} />
+          <Validation dossier={dossier} surChangement={surChangement} />
+        </>
+      )}
+      {dossier.facture_historique && <FactureDOrigine {...dossier.facture_historique} />}
+    </section>
+  )
+}
+
+function Totaux({ total_ht, tva, total_ttc }: { total_ht: number; tva: number; total_ttc: number }) {
+  return (
+    <dl className="ml-auto mt-4 grid w-fit grid-cols-[auto_auto] items-baseline gap-x-8 gap-y-1 text-right tabular-nums">
+      <dt>Total HT</dt><dd className="text-3xl font-bold">{enEuros(total_ht)}</dd>
+      <dt className="text-gris">TVA</dt><dd className="text-gris">{enEuros(tva)}</dd>
+      <dt className="text-gris">Total TTC</dt><dd className="text-gris">{enEuros(total_ttc)}</dd>
+    </dl>
+  )
+}
+
+function Validation({ dossier, surChangement }: Props) {
+  const auteur = useAuteur()
+  const { enCours, erreur, envoyer } = useEnvoi()
+  const facture = dossier.facture_preparee!
+  if (facture.validee_par) {
+    return (
+      <p className="mt-5 rounded-lg bg-relais-clair px-4 py-3 font-semibold text-relais">
+        Facture validée par {facture.validee_par}{facture.validee_le && `, le ${enDate(facture.validee_le)}`}
+      </p>
+    )
+  }
+  if (facture.bloquee) return null
+  return (
+    <div className="mt-5 space-y-3">
+      <button type="button" className="bouton-plein w-full" disabled={enCours} onClick={() => envoyer(async () => surChangement(await api.valider(dossier.id, auteur)))}>
+        Valider la facture
+      </button>
+      <p className="text-sm text-gris">Signé {auteur}. Rien n'est envoyé au client.</p>
+      {erreur && <Alerte>{erreur}</Alerte>}
+    </div>
+  )
+}
+
+function FactureDOrigine({ numero, total_ht }: { numero: string; total_ht: number }) {
+  const [visible, setVisible] = useState(false)
+  if (!visible) {
+    return <button type="button" className="bouton-clair mt-5 w-full" onClick={() => setVisible(true)}>Révéler la facture d'origine</button>
+  }
+  return (
+    <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-6 rounded-lg bg-papier px-4 py-3">
+      <p>Réellement facturé à l'époque <span className="block text-sm text-gris">{numero}</span></p>
+      <p className="text-3xl font-bold tabular-nums">{enEuros(total_ht)} <span className="text-base font-normal">HT</span></p>
+    </div>
+  )
+}
+
+type PropsLigne = Props & { ligne: LigneFacture; corrigeable: boolean }
+
+function Ligne({ ligne, dossier, corrigeable, surChangement }: PropsLigne) {
+  const [ouverte, setOuverte] = useState(false)
+  const [correction, setCorrection] = useState(false)
+  return (
+    <li>
+      <button type="button" aria-expanded={ouverte} onClick={() => setOuverte(!ouverte)} className="flex min-h-14 w-full items-center gap-3 py-3 text-left hover:bg-papier">
+        <svg aria-hidden="true" viewBox="0 0 12 12" className={'size-3 shrink-0 text-relais transition-transform ' + (ouverte ? 'rotate-90' : '')}><path d="M3 1l6 5-6 5z" fill="currentColor" /></svg>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{ligne.libelle}</span>
+          <span className="block text-sm text-gris tabular-nums">{enNombre(ligne.quantite)} × {enEuros(ligne.prix_unitaire)}</span>
+        </span>
+        <span className="shrink-0 text-lg font-semibold tabular-nums">{enEuros(ligne.montant)}</span>
+      </button>
+      {ouverte && (
+        <div className="pb-5 pl-6">
+          <ReglePourquoi ligne={ligne} dossier={dossier} />
+          {corrigeable && !correction && <button type="button" className="bouton-clair mt-4" onClick={() => setCorrection(true)}>Corriger cette ligne</button>}
+          {corrigeable && correction && (
+            <Correction ligne={ligne} dossierId={dossier.id} surAbandon={() => setCorrection(false)} surEnregistrement={(d) => { setCorrection(false); surChangement(d) }} />
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function ReglePourquoi({ ligne, dossier: { machine, contrat } }: { ligne: LigneFacture; dossier: Dossier }) {
+  const raisons = [
+    { nom: 'Règle', texte: ligne.regle.texte, source: `${ligne.regle.source} · ${ligne.regle.code}` },
+    { nom: 'Machine', texte: [machine?.type, machine?.marque].filter(Boolean).join(', ') || 'Non identifiée', source: machine?.source },
+    { nom: 'Contrat', texte: phraseContrat(contrat), source: contrat?.source },
+    { nom: 'Tarif', texte: `${enEuros(ligne.prix_unitaire)} HT l'unité`, source: ligne.regle.source },
+    { nom: 'Compte rendu', texte: ligne.extrait_dictee ? `« ${ligne.extrait_dictee} »` : 'Pas de mention particulière' },
+  ]
+  return (
+    <dl className="grid gap-x-5 gap-y-2 sm:grid-cols-[8rem_1fr]">
+      {raisons.map(({ nom, texte, source }) => (
+        <div key={nom} className="contents">
+          <dt className="text-gris">{nom}</dt>
+          <dd className="mb-1 min-w-0">{texte}{source && <span className="block text-sm break-words text-gris">{source}</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function phraseContrat(contrat: Contrat | null): string {
+  if (!contrat) return "Aucun contrat à la date de l'intervention"
+  return `${libelle(contrat.formule)}, du ${enJour(contrat.debut)} au ${enJour(contrat.fin)}`
+}
+
+const CHAMPS = ['quantite', 'prix_unitaire'] as const
+
+type PropsCorrection = { ligne: LigneFacture; dossierId: string; surAbandon: () => void; surEnregistrement: (dossier: Dossier) => void }
+
+function Correction({ ligne, dossierId, surAbandon, surEnregistrement }: PropsCorrection) {
+  const [champ, setChamp] = useState<(typeof CHAMPS)[number]>('quantite')
+  const [valeur, setValeur] = useState('')
+  const [raison, setRaison] = useState('')
+  const auteur = useAuteur()
+  const { enCours, erreur, envoyer } = useEnvoi()
+  const nombre = Number(valeur.replace(',', '.'))
+  const complete = valeur.trim() !== '' && nombre >= 0 && raison.trim() !== ''
+
+  function enregistrer(e: React.FormEvent) {
+    e.preventDefault()
+    envoyer(async () => surEnregistrement(await api.corriger(dossierId, { ligne_id: ligne.id, champ, valeur: nombre, raison: raison.trim(), auteur })))
+  }
+
+  return (
+    <form onSubmit={enregistrer} className="mt-4 space-y-4 rounded-lg bg-papier p-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="font-semibold">
+          Ce qui change
+          <select className="champ mt-1 font-normal" value={champ} onChange={(e) => setChamp(e.target.value as typeof champ)}>
+            {CHAMPS.map((c) => <option key={c} value={c}>{libelle(c)}</option>)}
+          </select>
+        </label>
+        <label className="font-semibold">
+          Nouvelle valeur
+          <input className="champ mt-1 font-normal" inputMode="decimal" placeholder={enNombre(ligne[champ])} value={valeur} onChange={(e) => setValeur(e.target.value)} />
+        </label>
+      </div>
+      <label className="block font-semibold">
+        Raison
+        <input className="champ mt-1 font-normal" placeholder="Elle servira au prochain dossier" value={raison} onChange={(e) => setRaison(e.target.value)} />
+      </label>
+      {erreur && <Alerte>{erreur}</Alerte>}
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" className="bouton-plein" disabled={enCours || !complete}>Enregistrer la correction</button>
+        <button type="button" className="bouton-clair" onClick={surAbandon}>Annuler</button>
+      </div>
+    </form>
+  )
+}

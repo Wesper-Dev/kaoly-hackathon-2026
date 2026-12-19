@@ -1,149 +1,164 @@
-"""API de Relais. Version d'amorçage : exemples figés de la bonne forme (PRET_B.md)."""
+"""Routes HTTP de Relais : chacune valide l'entrée, appelle le métier et renvoie du JSON."""
 
-from copy import deepcopy
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated, Literal
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, StringConstraints
 
-app = FastAPI(title="Relais", version="0.1.0")
+from relais import ia, memoire
+from relais.modele import charger_dossier, chercher_dossiers
+from relais.preuve import rejouer_mois
 
-TICKET = {
-    "mode": "secours",
-    "pieces": [{"reference": "COMP-KAL-100", "libelle": "Compresseur hermétique Kalda 100", "quantite": 1,
-                "confiance": 0.9, "extrait": "compresseur hermétique remplacé réf COMP-KAL-100"}],
-    "pieces_a_commander": [{"reference": "JOINT-UNI-100", "libelle": "Joint de porte magnétique", "quantite": 1,
-                            "confiance": 0.5, "extrait": "joint de porte à commander"}],
-    "duree_heures": 1.0,
-    "resolu": True,
-    "demande_devis": {"objet": "Remplacement de la vitrine réfrigérée"},
-    "a_confirmer": ["quantité non dite pour Compresseur hermétique Kalda 100"],
-}
-FACTURE = {
-    "total_ht": 1244.52, "tva": 248.9, "total_ttc": 1493.42, "bloquee": False, "motif": None,
-    "etat": "a_valider", "validee_par": None, "validee_le": None,
-    "lignes": [
-        {"id": 1, "libelle": "Main-d'œuvre", "quantite": 1, "prix_unitaire": 86.0, "montant": 86.0,
-         "regle": {"code": "MO_HORS_CONTRAT", "texte": "Main-d'œuvre par demi-heure entamée, une heure minimum.",
-                   "source": "documents/grille_tarifaire_2026.md"},
-         "extrait_dictee": None},
-        {"id": 2, "libelle": "Compresseur hermétique Kalda 100", "quantite": 1, "prix_unitaire": 1158.52,
-         "montant": 1158.52,
-         "regle": {"code": "PIECE_CATALOGUE", "texte": "Pièce au prix de vente du catalogue.",
-                   "source": "stock/catalogue_pieces.csv"},
-         "extrait_dictee": "compresseur hermétique remplacé réf COMP-KAL-100"},
-    ],
-}
-DOSSIER = {
-    "id": "LY25-0646", "agence": "lyon", "etat": "facture_a_valider", "maj": "2026-12-19T12:30:00",
-    "client": {"id": "411LY1880", "nom": "Grand Hôtel Ambre Nord 3", "ville": "Lyon"},
-    "machine": {"id": None, "type": "la vitrine réfrigérée sous-sol", "marque": None,
-                "source": "interventions/interventions_lyon.csv"},
-    "contrat": None,
-    "responsable": {"id": "E152", "nom": "Comptable (agence Lyon)", "role": "comptabilite"},
-    "evenements": [{"type": "intervention", "date": "2025-03-04T00:00:00", "auteur": "RMA",
-                    "texte": "compresseur hermétique remplacé réf COMP-KAL-100, remise en route, contrôle OK",
-                    "source": "interventions/interventions_lyon.csv"}],
-    "prochaine_action": {"libelle": "Valider la facture", "role": "comptabilite"},
-    "facture_historique": {"numero": "LY-F2025-00651", "total_ht": 86.0},
-    "facture_preparee": FACTURE,
-    "demande_devis": {"objet": "Remplacement de la vitrine réfrigérée", "etat": "transmise",
-                      "pris_par": None, "pris_le": None},
-    "ticket": TICKET,
-}
-CORRECTION = {
-    "id": 1, "dossier_id": "LY25-0646", "ligne_id": 2, "regle_code": "PIECE_CATALOGUE",
-    "champ": "quantite", "valeur": 2, "ancienne_valeur": 1, "raison": "Deux compresseurs posés",
-    "auteur": "Comptable Lyon", "date": "2026-12-19T12:31:00",
-}
+INTERFACE = Path(__file__).parents[2] / "frontend" / "dist"
+
+Nom = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Phrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 
 
 class Dictee(BaseModel):
-    texte: str
+    texte: Phrase
     intervention_id: str
 
 
 class Confirmation(BaseModel):
-    ticket: dict
-    auteur: str
+    ticket: ia.Ticket
+    auteur: Nom
 
 
 class Signature(BaseModel):
-    auteur: str
+    auteur: Nom
 
 
-class Corriger(BaseModel):
+class DemandeCorrection(Signature):
     ligne_id: int
-    champ: str
-    valeur: float | str
-    raison: str
-    auteur: str
+    champ: Literal["quantite", "prix_unitaire"]
+    valeur: float = Field(ge=0, allow_inf_nan=False)
+    raison: Phrase
+
+
+@asynccontextmanager
+async def demarrage(_):
+    memoire.preparer_travail()
+    yield
+
+
+app = FastAPI(title="Relais", version="0.1.0", lifespan=demarrage)
+
+
+@app.exception_handler(memoire.Introuvable)
+@app.exception_handler(memoire.Conflit)
+@app.exception_handler(memoire.Invalide)
+def refuser(_: Request, erreur: Exception):
+    codes = {memoire.Introuvable: 404, memoire.Conflit: 409, memoire.Invalide: 422}
+    return JSONResponse({"detail": str(erreur)}, codes[type(erreur)])
+
+
+@app.exception_handler(RequestValidationError)
+def refuser_saisie(_: Request, erreur: RequestValidationError):
+    champs = sorted({".".join(str(etape) for etape in e["loc"][1:]) for e in erreur.errors()})
+    return JSONResponse({"detail": f"Saisie refusée, à vérifier : {', '.join(champs)}"}, 422)
 
 
 @app.get("/api/sante")
 def sante():
-    return {"etat": "ok", "version": app.version, "date_base": "2026-12-01", "mode_ia": "secours"}
+    with memoire.lecture() as conn:
+        base = dict(conn.execute("SELECT cle, valeur FROM meta").fetchall())
+    return {"etat": "ok", "version": app.version, "date_base": base["date_export"], "mode_ia": ia.mode_configure()}
 
 
 @app.get("/api/dossiers")
-def dossiers(q: str = "", agence: str = "", etat: str = ""):
-    return [{k: DOSSIER[k] for k in ("id", "agence", "etat", "maj", "client", "machine", "prochaine_action")}]
+def rechercher(q: str = "", agence: str = "", etat: str = ""):
+    with memoire.lecture() as conn:
+        return chercher_dossiers(conn, q, agence, etat)
 
 
 @app.get("/api/dossiers/{dossier_id}")
-def dossier(dossier_id: str):
-    return {**DOSSIER, "id": dossier_id}
+def ouvrir_dossier(dossier_id: str):
+    with memoire.lecture() as conn:
+        return memoire.lire_dossier(conn, dossier_id)
+
+
+@app.get("/api/catalogue")
+def rechercher_piece(q: str = ""):
+    with memoire.lecture() as conn:
+        return memoire.chercher_pieces(conn, q)
 
 
 @app.post("/api/dictee")
-def dictee(corps: Dictee):
-    return TICKET
+def comprendre_dictee(corps: Dictee) -> ia.Ticket:
+    with memoire.lecture() as conn:
+        memoire.exiger_dossier(conn, corps.intervention_id)
+        dossier = charger_dossier(conn, corps.intervention_id)
+        catalogue = memoire.lire_catalogue(conn)
+        frequentes = memoire.references_frequentes(conn, dossier["machine"])
+    ticket = ia.comprendre(corps.texte, dossier["machine"], catalogue, ia.references_citees(dossier), frequentes)
+    with memoire.ecriture() as conn:
+        memoire.noter_dictee(conn, corps.intervention_id, ticket.mode, ticket.motif_secours)
+    return ticket
 
 
 @app.post("/api/dossiers/{dossier_id}/ticket")
-def confirmer(dossier_id: str, corps: Confirmation):
-    return {**DOSSIER, "id": dossier_id}
+def confirmer_ticket(dossier_id: str, corps: Confirmation):
+    with memoire.ecriture() as conn:
+        memoire.enregistrer_ticket(conn, dossier_id, corps.ticket.model_dump(), corps.auteur)
+        return memoire.lire_dossier(conn, dossier_id)
 
 
 @app.get("/api/dossiers/{dossier_id}/facture")
-def facture(dossier_id: str):
-    return FACTURE
+def lire_facture(dossier_id: str):
+    with memoire.lecture() as conn:
+        memoire.exiger_dossier(conn, dossier_id)
+        return memoire.lire_facture(conn, dossier_id)
 
 
 @app.post("/api/dossiers/{dossier_id}/facture/valider")
-def valider(dossier_id: str, corps: Signature):
-    d = deepcopy(DOSSIER)
-    d.update(id=dossier_id, etat="facture_validee")
-    d["facture_preparee"].update(etat="validee", validee_par=corps.auteur, validee_le=d["maj"])
-    return d
+def valider_facture(dossier_id: str, corps: Signature):
+    with memoire.ecriture() as conn:
+        memoire.valider_facture(conn, dossier_id, corps.auteur)
+        return memoire.lire_dossier(conn, dossier_id)
 
 
 @app.post("/api/dossiers/{dossier_id}/facture/corriger")
-def corriger(dossier_id: str, corps: Corriger):
-    return {"correction": CORRECTION, "dossier": {**DOSSIER, "id": dossier_id}}
+def corriger_facture(dossier_id: str, corps: DemandeCorrection):
+    with memoire.ecriture() as conn:
+        correction = memoire.corriger(conn, dossier_id, **corps.model_dump())
+        return {"correction": correction, "dossier": memoire.lire_dossier(conn, dossier_id)}
 
 
 @app.get("/api/corrections/{correction_id}/qui-dautre")
 def qui_dautre(correction_id: int):
-    return {"correction": CORRECTION, "nombre": 1, "euros_en_jeu": 1158.52,
-            "dossiers": [{"id": "LY25-0646", "client": "Grand Hôtel Ambre Nord 3", "agence": "lyon",
-                          "total_actuel": 1244.52, "total_corrige": 2403.04, "ecart": 1158.52}]}
+    with memoire.lecture() as conn:
+        return memoire.qui_dautre(conn, correction_id)
 
 
 @app.post("/api/dossiers/{dossier_id}/devis/prendre")
-def prendre(dossier_id: str, corps: Signature):
-    d = deepcopy(DOSSIER)
-    d["id"] = dossier_id
-    d["demande_devis"].update(etat="prise", pris_par=corps.auteur, pris_le=d["maj"])
-    return d
+def prendre_devis(dossier_id: str, corps: Signature):
+    with memoire.ecriture() as conn:
+        memoire.prendre(conn, dossier_id, corps.auteur)
+        return memoire.lire_dossier(conn, dossier_id)
 
 
 @app.get("/api/preuve")
-def preuve(agence: str, mois: str):
-    return {"total": 3, "exclus": {"preventive": 1}, "juste": 1, "oublie": 1, "a_tort": 0, "a_revoir": 0,
-            "euros": {"oublie": 1158.52},
-            "exemples": [{"id": "LY25-0646", "classement": "oublie", "ecart": 1158.52}]}
+def prouver(agence: Literal["lyon", "idf"], mois: Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]):
+    with memoire.lecture() as conn:
+        return rejouer_mois(conn, agence, mois)
 
 
 @app.post("/api/demo/reset")
-def reset():
+def restaurer_demo():
+    memoire.restaurer()
     return {"etat": "ok"}
+
+
+@app.get("/{chemin:path}", include_in_schema=False)
+def servir_interface(chemin: str):
+    """Fichiers de l'interface construite ; toute autre adresse ouvre l'application."""
+    racine = INTERFACE.resolve()
+    fichier = (racine / chemin).resolve()
+    if chemin.startswith("api/") or not (racine / "index.html").is_file():
+        raise HTTPException(404, "Adresse inconnue")
+    return FileResponse(fichier if fichier.is_file() and fichier.is_relative_to(racine) else racine / "index.html")

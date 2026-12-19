@@ -99,4 +99,4 @@ docker run -d --name relais --network web --restart unless-stopped --env-file ~/
 | Les saisies ont disparu | Redémarrage ou veille : c'est le fonctionnement prévu de la démo |
 
 Le parcours Render décrit ici suit la documentation du 19/12/2026 ; il n'a pas été exécuté par l'agent qui l'a écrit.
-La partie VPS n'a pas été essayée sur un vrai serveur.
+Pour le VPS, le couple Docker + Caddy a été essayé en local en HTTP ; ni un vrai serveur, ni le certificat HTTPS ne l'ont été.

@@ -1,0 +1,174 @@
+"""Rejeu d'un mois clos : partir des interventions, recalculer, comparer aux factures émises."""
+
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
+
+from relais.passage import Passage, lire_passage
+from relais.regles.contrat import est_en_vigueur
+from relais.regles.facture import MOTIFS_SANS_FACTURE, etablir_facture
+from relais.regles.tarif import arrondir
+
+TOLERANCE_EUROS = 1
+DELAI_DE_CLOTURE = timedelta(weeks=6)
+DOUTES_A_REVOIR = {"DUREE_INVALIDE", "MACHINE_NON_IDENTIFIEE", "ABSENCE_HORS_DEPANNAGE"}
+EXEMPLES_PAR_CLASSE = 5
+CLASSES = ("juste", "oublie", "a_tort", "a_revoir")
+
+
+@dataclass(frozen=True)
+class FactureEmise:
+    numero: str
+    montant: float
+    rapprochement: str
+    ecart_rapprochement: float | None
+
+
+@dataclass(frozen=True)
+class Classement:
+    classement: str
+    motif: str
+    euros: float = 0.0
+
+
+def proches(a: float, b: float) -> bool:
+    return abs(a - b) <= TOLERANCE_EUROS
+
+
+def classer(du: float, du_saisi: float, hors_contrat: float, facture: FactureEmise | None, clos: bool) -> Classement:
+    """du : montant calculé ; du_saisi : sans les pièces seulement écrites ; hors_contrat : contrat ignoré."""
+    if facture is None:
+        return _classer_sans_facture(du, clos)
+    if facture.rapprochement != "reference" and facture.ecart_rapprochement > TOLERANCE_EUROS:
+        return Classement("a_revoir", "facture sans référence, rapprochée avec un écart", facture.montant)
+    if proches(facture.montant, du):
+        return Classement("juste", "facture égale au calcul", facture.montant)
+    if du > du_saisi and proches(facture.montant, du_saisi):
+        return Classement("oublie", "pièce écrite sur le bon, absente de la facture", arrondir(du - facture.montant))
+    if facture.montant > du and proches(facture.montant, hors_contrat):
+        return Classement("a_tort", "facturé comme hors contrat, client sous contrat", arrondir(facture.montant - du))
+    return Classement("a_revoir", "montant émis inexpliqué", facture.montant)
+
+
+def _classer_sans_facture(du: float, clos: bool) -> Classement:
+    if du == 0:
+        return Classement("exclus", "rien_a_facturer")
+    if not clos:
+        return Classement("exclus", "retard_normal")
+    return Classement("oublie", "bon jamais facturé", du)
+
+
+def rejouer_mois(conn, agence: str, mois: str) -> dict:
+    export = date.fromisoformat(conn.execute("SELECT valeur FROM meta WHERE cle = 'date_export'").fetchone()[0])
+    bons = [_rejouer_bon(conn, ligne, export) for ligne in _interventions_faites(conn, agence, mois)]
+    retenus = [bon for bon in bons if bon["classement"] != "exclus"]
+    return {
+        "agence": agence, "mois": mois, "total": len(bons), "exclus": _compter_exclus(bons),
+        **{classe: len(_de_classe(bons, classe)) for classe in CLASSES},
+        "euros": _euros(bons), "couverture": _couverture(bons), "justesse": _justesse(retenus),
+        "faux_positifs_ecartes": _resumer_faux_positifs(bons), "exemples": _exemples(bons), "bons": retenus,
+    }
+
+
+def _interventions_faites(conn, agence: str, mois: str):
+    return conn.execute(
+        """SELECT i.id, i.compte_rendu, c.nom AS client, f.numero, f.montant_ht, f.rapprochement,
+                  f.ecart_rapprochement
+           FROM intervention i JOIN client c ON c.id = i.client_id LEFT JOIN facture f ON f.intervention_id = i.id
+           WHERE i.agence = ? AND i.date_intervention LIKE ? || '-%' AND i.statut IN ('terminee', 'client_absent')
+           ORDER BY i.id""",
+        (agence, mois),
+    ).fetchall()
+
+
+def _rejouer_bon(conn, ligne, export: date) -> dict:
+    passage = lire_passage(conn, ligne["id"])
+    facture = FactureEmise(ligne["numero"], ligne["montant_ht"], ligne["rapprochement"],
+                           ligne["ecart_rapprochement"]) if ligne["numero"] else None
+    calcul = etablir_facture(passage)
+    doutes = [doute["texte"] for doute in calcul["a_verifier"] if doute["code"] in DOUTES_A_REVOIR]
+    du, du_saisi = calcul["total_ht"], etablir_facture(_sans_pieces_ecrites(passage))["total_ht"]
+    if passage.type in MOTIFS_SANS_FACTURE and facture is None:
+        resultat = Classement("exclus", passage.type)
+    elif doutes:
+        resultat = Classement("a_revoir", doutes[0], facture.montant if facture else du)
+    else:
+        resultat = classer(du, du_saisi, _hors_contrat(passage), facture,
+                           clos=export - passage.jour > DELAI_DE_CLOTURE)
+    return {
+        "id": passage.id, "client": ligne["client"], "type": passage.type, "date": passage.jour.isoformat(),
+        "classement": resultat.classement, "motif": resultat.motif, "ecart": resultat.euros, "montant_du": du,
+        "montant_du_saisi": du_saisi, "montant_facture": facture.montant if facture else None,
+        "facture": facture.numero if facture else None,
+        "rapprochement": facture.rapprochement if facture else None, "calculable": not doutes,
+        "sous_contrat": est_en_vigueur(passage.contrat, passage.jour), "compte_rendu": ligne["compte_rendu"],
+    }
+
+
+def _sans_pieces_ecrites(passage: Passage) -> Passage:
+    return replace(passage, pieces=tuple(piece for piece in passage.pieces if not piece.quantite_supposee))
+
+
+def _hors_contrat(passage: Passage) -> float:
+    return etablir_facture(replace(_sans_pieces_ecrites(passage), contrat=None))["total_ht"]
+
+
+def _de_classe(bons: list[dict], classe: str) -> list[dict]:
+    return [bon for bon in bons if bon["classement"] == classe]
+
+
+def _compter_exclus(bons: list[dict]) -> dict[str, int]:
+    motifs = [bon["motif"] for bon in _de_classe(bons, "exclus")]
+    return {motif: motifs.count(motif) for motif in sorted(set(motifs))}
+
+
+def _euros(bons: list[dict]) -> dict[str, float]:
+    oublies = _de_classe(bons, "oublie")
+    sommes = {classe: _somme(_de_classe(bons, classe)) for classe in CLASSES}
+    return sommes | {
+        "oublie_bons": _somme([bon for bon in oublies if bon["facture"] is None]),
+        "oublie_pieces": _somme([bon for bon in oublies if bon["facture"]]),
+    }
+
+
+def _somme(bons: list[dict]) -> float:
+    return arrondir(sum(bon["ecart"] for bon in bons))
+
+
+def _couverture(bons: list[dict]) -> dict:
+    """Part des bons relevant de la grille que le moteur calcule sans demander de revue."""
+    concernes = [bon for bon in bons if bon["type"] not in MOTIFS_SANS_FACTURE]
+    return _taux([bon["calculable"] for bon in concernes])
+
+
+def _justesse(bons: list[dict]) -> dict:
+    """Accord à 1 € sur les pièces saisies. Factures à référence seulement : les autres sont choisies par montant."""
+    compares = [bon for bon in bons if bon["calculable"] and bon["rapprochement"] == "reference"]
+    return {
+        cle: _taux([proches(bon["montant_facture"], bon["montant_du_saisi"]) for bon in compares
+                    if bon["sous_contrat"] in contrats])
+        for cle, contrats in (("ensemble", (True, False)), ("hors_contrat", (False,)), ("sous_contrat", (True,)))
+    }
+
+
+def _taux(verdicts: list[bool]) -> dict:
+    return {"nombre": sum(verdicts), "sur": len(verdicts),
+            "taux": round(sum(verdicts) / len(verdicts), 4) if verdicts else None}
+
+
+def _faux_positifs(bons: list[dict]) -> list[dict]:
+    """Bons que la seule jointure par référence aurait déclarés oubliés, et dont la facture existe."""
+    return [bon for bon in _de_classe(bons, "juste") if bon["rapprochement"] != "reference"]
+
+
+def _resumer_faux_positifs(bons: list[dict]) -> dict:
+    ecartes = _faux_positifs(bons)
+    return {"nombre": len(ecartes), "euros": _somme(ecartes)}
+
+
+def _exemples(bons: list[dict]) -> list[dict]:
+    ecartes = [bon | {"classement": "faux_positif_ecarte",
+                      "motif": "facture sans référence de bon, retrouvée par client, date et montant"}
+               for bon in _faux_positifs(bons)]
+    familles = [_de_classe(bons, classe) for classe in ("oublie", "a_tort", "a_revoir")] + [ecartes]
+    return [bon for famille in familles
+            for bon in sorted(famille, key=lambda bon: (-bon["ecart"], bon["id"]))[:EXEMPLES_PAR_CLASSE]]

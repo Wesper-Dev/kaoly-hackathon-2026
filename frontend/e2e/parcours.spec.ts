@@ -49,7 +49,7 @@ test('de la dictée à la facture validée, avec un second navigateur sur le mê
   await jeSuis(page, 'Comptabilité')
   const ligne = page.getByRole('listitem').filter({ hasText: 'Compresseur' }).filter({ has: page.getByRole('button') }).first()
   await ligne.getByRole('button', { name: /Compresseur/ }).click()
-  await expect(ligne.getByText('Tarif')).toBeVisible()
+  await expect(ligne.getByText('Tarif', { exact: true })).toBeVisible()
 
   await expect(page.getByText('LY-F2025-00651')).toHaveCount(0)
   await page.getByRole('button', { name: "Révéler la facture d'origine" }).click()
@@ -68,6 +68,47 @@ test('de la dictée à la facture validée, avec un second navigateur sur le mê
   await page.getByRole('button', { name: 'Valider la facture' }).click()
   await expect(page.getByText('Facture validée').first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Valider la facture' })).toHaveCount(0)
+})
+
+test('la dictée vocale écrit le texte au fil de la parole, puis rend la main', async ({ page }) => {
+  // Le moteur vocal du navigateur est simulé : ce test couvre notre code, pas la reconnaissance elle-même.
+  await page.addInitScript(() => {
+    class MoteurSimule {
+      lang = ''
+      onresult = (_: unknown) => {}
+      onend = () => {}
+      start() {
+        const dit = (transcript: string, isFinal: boolean) => this.onresult({ results: [{ isFinal, 0: { transcript } }] })
+        setTimeout(() => dit('compresseur', false), 100)
+        setTimeout(() => dit('compresseur remplacé ' + this.lang, true), 300)
+      }
+      stop() { this.onend() }
+      abort() { this.onend() }
+    }
+    Object.assign(window, { SpeechRecognition: MoteurSimule, webkitSpeechRecognition: MoteurSimule })
+  })
+  await page.goto('/t?dossier=' + BON)
+  await page.getByRole('button', { name: 'Parler' }).click()
+  await expect(page.getByLabel('Compte rendu')).toHaveValue('compresseur remplacé fr-FR')
+  await page.getByRole('button', { name: 'Arrêter' }).click()
+  await expect(page.getByRole('button', { name: 'Parler' })).toBeVisible()
+  await expect(page.getByLabel('Compte rendu')).toBeEditable()
+})
+
+test('une référence incertaine se choisit parmi les candidats ou dans le catalogue', async ({ page }) => {
+  await page.goto('/t?dossier=' + BON)
+  await page.getByLabel('Compte rendu').fill('compresseur remplacé, une heure sur place, ça refonctionne')
+  await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
+  const posees = page.getByRole('list', { name: 'Pièces posées' })
+  await expect(posees.getByText('Référence à choisir')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
+  await posees.getByRole('button', { name: /COMP-/ }).first().click()
+  await expect(page.getByRole('button', { name: 'Confirmer' })).toBeEnabled()
+  await posees.getByRole('button', { name: 'Changer la référence' }).click()
+  await posees.getByRole('searchbox').fill('COMP-KAL-100')
+  await posees.getByRole('button', { name: /COMP-KAL-100/ }).last().click()
+  await expect(posees.getByText('COMP-KAL-100')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirmer' })).toBeEnabled()
 })
 
 test('un dossier inconnu et une recherche vide le disent clairement', async ({ page }) => {
