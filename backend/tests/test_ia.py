@@ -159,6 +159,17 @@ def test_negation_futur_ou_commande_jamais_posee(texte):
     assert refs(ticket.pieces_a_commander) == ["COMP-POL-100"] or any("COMP-POL-100" in q for q in ticket.a_confirmer)
 
 
+@pytest.mark.parametrize("texte, inhabituelle", [
+    ("posé 10 JOINT-UNI-100", None), ("posé 11 JOINT-UNI-100", 11), ("posé 1000 JOINT-UNI-100", 1000),
+    ("JOINT-UNI-100 HS, commander 12 JOINT-UNI-100", 12),
+])
+def test_quantite_inhabituelle_acceptee_mais_a_confirmer(texte, inhabituelle):
+    ticket = comprendre(texte)
+    assert len(ticket.pieces + ticket.pieces_a_commander) == 1
+    alertes = [q for q in ticket.a_confirmer if q.startswith("Quantité inhabituelle")]
+    assert alertes == ([f"Quantité inhabituelle : {inhabituelle} (Joint de porte magnétique)"] if inhabituelle else [])
+
+
 def test_quantite_refusee_citee_telle_que_dite():
     assert "Quantité 9999999 impossible" in comprendre("remplacé 9999999 COMP-POL-100").a_confirmer[0]
 

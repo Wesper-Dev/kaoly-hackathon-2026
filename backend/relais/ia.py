@@ -19,6 +19,7 @@ journal = logging.getLogger(__name__)
 DELAI_FOURNISSEUR_S = 20
 CHOIX_PROPOSES = 5
 QUANTITE_MAX = 1000
+QUANTITE_HABITUELLE = 10
 TEXTE_MAX = 4000
 PIECES_MAX = 100
 
@@ -215,6 +216,8 @@ def questions_sur(piece: Piece, lue: PieceLue) -> list[str]:
         questions.append(f"Référence à choisir pour {piece.libelle}{dite}")
     if lue.quantite is None:
         questions.append(f"Quantité non dite pour {piece.libelle}")
+    if piece.quantite > QUANTITE_HABITUELLE:
+        questions.append(f"Quantité inhabituelle : {piece.quantite:g} ({piece.libelle})")
     return questions
 
 
