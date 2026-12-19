@@ -11,7 +11,7 @@
 | **Builders** | Arnaud · Samy |
 | **Live app** | <https://box-node-32ded083df3fbd11-8765.on.boat.dev> |
 | **Demo** | TODO: demo link |
-| **Access** | No login, no account. The interface is in French, because its users are |
+| **Access** | No login, no account. The interface opens in French, because its users are French technicians and office staff. |
 | **Languages** | French by default. The interface switches to English from the header (or `?lang=en`): <https://box-node-32ded083df3fbd11-8765.on.boat.dev/?lang=en>. Job data and rule texts stay in French. |
 | **AI orchestration chart** | [Below](#how-we-worked-with-ai-agents), details in [`docs/orchestration.md`](docs/orchestration.md) |
 
