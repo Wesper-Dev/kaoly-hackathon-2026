@@ -56,19 +56,9 @@
 }
 
 .relais-trame {
+  display: block;
+  width: 100%;
   height: 12px;
   margin-bottom: 16px;
   overflow: hidden;
-  background: radial-gradient(circle, var(--pop-bleu) 1px, transparent 1.15px) 0 0 / 6px 6px;
-}
-
-.relais-trame::before {
-  content: "";
-  display: block;
-  width: 92px;
-  height: 100%;
-  transform: skewX(-26deg) translateX(-6px);
-  border-left: 46px solid var(--pop-bleu);
-  border-right: 14px solid var(--pop-rouge);
-  background: var(--pop-jaune);
 }

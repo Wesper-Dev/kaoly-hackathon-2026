@@ -3,6 +3,7 @@ import { api, type Agence, type Indicateur, type Indicateurs, type Recurrence } 
 import { Courbe } from '../Courbe.tsx'
 import { useLecture } from '../donnees.ts'
 import { enEurosRonds, enMois, enMoisCourt, enNombre, enPourcent, libelle } from '../libelles.ts'
+import { Trame } from '../PopArt.tsx'
 import { Alerte, Chargement, Titre } from '../ui.tsx'
 
 const AGENCES: Agence[] = ['idf', 'lyon']
@@ -24,6 +25,7 @@ export function PageDirigeant() {
   const erreur = idf.erreur ?? lyon.erreur
   return (
     <>
+      <Trame />
       <Titre aide="Six indicateurs, calculés sur les bons et les factures des deux agences.">Où vérifier la facturation en priorité ?</Titre>
       {erreur && <Alerte>{erreur.message}</Alerte>}
       {!erreur && !(idf.donnees && lyon.donnees) && <Chargement quoi="des indicateurs" />}

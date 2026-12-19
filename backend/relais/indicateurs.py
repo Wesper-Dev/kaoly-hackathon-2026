@@ -141,13 +141,13 @@ CALCULS = {"capture": mesurer_capture, "justesse": mesurer_justesse, "capture_pi
            "delai_facture": mesurer_delai_facture, "fuite": mesurer_fuite}
 PRESENTATIONS = {
     "capture": {
-        "libelle": "Taux de capture", "unite": "taux", "cible": CIBLE_TAUX,
+        "libelle": "Interventions avec facture", "unite": "taux", "cible": CIBLE_TAUX,
         "definition": "Part des passages facturables qui ont une facture."},
     "justesse": {
         "libelle": "Justesse des factures", "unite": "taux", "cible": CIBLE_TAUX,
         "definition": "Part des factures égales au calcul des règles, pièces écrites sur le bon comprises."},
     "capture_pieces": {
-        "libelle": "Capture des pièces", "unite": "taux", "cible": CIBLE_TAUX,
+        "libelle": "Pièces posées et facturées", "unite": "taux", "cible": CIBLE_TAUX,
         "definition": "Part des pièces posées et facturables que la facture du passage compte."},
     "delai_facture": {
         "libelle": "Délai de facturation", "unite": "jours", "cible": CIBLE_DELAI,
@@ -156,7 +156,7 @@ PRESENTATIONS = {
         "libelle": "Prise des demandes de devis", "unite": "heures", "cible": CIBLE_DELAI,
         "definition": "Délai médian avant qu'une personne prenne la demande. Compté : les prises du jour même, sur le total."},
     "fuite": {
-        "libelle": "Fuite signalée", "unite": "euros", "cible": {"valeur": None, "texte": "suivie chaque mois, à réduire"},
+        "libelle": "Écarts potentiels à vérifier (HT)", "unite": "euros", "cible": {"valeur": None, "texte": "suivie chaque mois, à réduire"},
         "definition": "Somme HT des écarts potentiels : passages sans facture et pièces absentes du total. Compté : les "
                       "bons en écart, sur les bons classés."},
 }

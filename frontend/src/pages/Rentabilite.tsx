@@ -95,7 +95,7 @@ function Calcul({ preuves }: { preuves: PreuveAgence[] }) {
         </label>
         <label className="flex min-h-cible items-start gap-3 border-y border-filet py-4 font-semibold">
           <input type="checkbox" className="size-6 shrink-0 accent-relais" checked={supposees} onChange={(e) => setSupposees(e.target.checked)} />
-          <span>Compter les pièces à quantité supposée <span className="note mt-1 block font-normal">{enEuros(somme(preuves, (p) => p.euros.oublie_quantite_supposee))} : le bon cite la pièce sans dire combien, une seule est comptée</span></span>
+          <span>Inclure les pièces à quantité supposée <span className="note mt-1 block font-normal">{enEuros(somme(preuves, (p) => p.euros.oublie_quantite_supposee))} en comptant une unité quand la quantité manque</span></span>
         </label>
         <fieldset>
           <legend className="font-semibold">Formule, prix à tester</legend>
@@ -111,7 +111,7 @@ function Calcul({ preuves }: { preuves: PreuveAgence[] }) {
         </fieldset>
       </section>
       <section aria-labelledby="gain" className="feuille @container">
-        <h2 id="gain" className="titre-section">Gain net du mois</h2>
+        <h2 id="gain" className="titre-section">Résultat mensuel estimé après abonnement</h2>
         <p role="status" aria-labelledby="gain" className={'total solde mt-2 pb-4 text-[length:min(var(--text-total),14cqi)] whitespace-nowrap ' + (net < 0 ? 'text-refus' : 'text-relais')}>{enEuros(net)}</p>
         <p className="mt-2 text-gris">{net < 0 ? "Résultat négatif : avec ces hypothèses, Relais ne se paie pas ce mois-là." : "Potentiel, à vérifier : aucune de ces sommes n'est encaissée."}</p>
         {preuves.length > 1 && (

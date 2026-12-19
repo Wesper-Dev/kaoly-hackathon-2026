@@ -78,7 +78,7 @@ function SansFacture({ agence }: { agence: string }) {
           Montants hors taxes, calculés par les règles. Délais comptés au {enJour(file.aujourdhui)}, date des données. Limite : {file.delai_jours} jours après l'intervention.
         </p>
       </div>
-      <Bons titre="À facturer en premier" bons={urgents} vide={`Aucun bon à ${file.urgence_jours} jours ou moins de la limite.`} urgent />
+      <Bons titre="Bons à vérifier en priorité" bons={urgents} vide={`Aucun bon à ${file.urgence_jours} jours ou moins de la limite.`} urgent />
       <Bons titre="Ensuite" bons={suivants} vide="Aucun autre bon en attente." />
     </>
   )
@@ -143,8 +143,8 @@ function LigneBon({ bon, urgent }: { bon: Bon; urgent: boolean }) {
 function TropFactures({ agence }: { agence: string }) {
   const { donnees, erreur } = useLecture<{ total: Total; dossiers: TropFacture[] }>('/a-facturer/trop-factures?' + new URLSearchParams({ agence }))
   return (
-    <section aria-label="À corriger avant de relancer">
-      <h2 className="titre-section">À corriger avant de relancer</h2>
+    <section aria-label="Factures à vérifier avant relance">
+      <h2 className="titre-section">Factures à vérifier avant relance</h2>
       <p className="mt-2 mb-4 max-w-prose text-gris">
         Factures non réglées, possiblement trop élevées : le client est sous contrat, le montant est celui d'un client sans contrat.
         {donnees && donnees.total.nombre > 0 && ` ${enNombre(donnees.total.nombre)} à vérifier, ${enEuros(donnees.total.montant)} HT en trop au calcul.`}

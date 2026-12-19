@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test('les garanties à réclamer, et une demande prête à copier', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/garanties')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Garanties constructeur à réclamer')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Quels avoirs demander aux fabricants ?')
   await expect(page.getByText('Formule Premium')).toBeVisible()
   await expect(page.getByText(/37 demandes acceptées sur 51 tranchées/)).toBeVisible()
 

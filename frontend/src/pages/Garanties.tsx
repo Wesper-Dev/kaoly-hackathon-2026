@@ -43,7 +43,7 @@ export function PageGaranties() {
     <>
       <Formule nom="Premium">Suivi des garanties fabricants</Formule>
       <Titre aide="Aucune demande enregistrée pour ces pièces. Le service achats vérifie et envoie le texte préparé par Relais.">
-        Garanties constructeur à réclamer
+        Quels avoirs demander aux fabricants ?
       </Titre>
       {erreur && <Alerte>{erreur.message}</Alerte>}
       {!donnees && !erreur && <Chargement quoi="des garanties" />}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, type DevisEnAttente, type ResumeDossier } from '../api.ts'
 import { useLecture } from '../donnees.ts'
 import { enDate, libelle } from '../libelles.ts'
+import { BandeDessinee } from '../PopArt.tsx'
 import { Recherche } from '../Recherche.tsx'
 import { Alerte, Chargement, EtatVide, Titre } from '../ui.tsx'
 
@@ -18,12 +19,13 @@ export function Accueil() {
       <Titre aide="Relais signale les pièces qui semblent manquer sur la facture et les frais que le contrat couvre déjà.">
         Un responsable par intervention, jusqu'à la facture validée.
       </Titre>
+      <BandeDessinee />
       <section aria-labelledby="demo" className="mb-8 md:mb-10">
         <h2 id="demo" className="titre-section">Voir la démonstration</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-12 md:gap-6">
           <DepannageADicter />
           <div className="feuille md:col-span-5">
-            <Link to={'/d/' + CAS_REEL} className="lien w-full justify-between gap-4 pr-1 text-xl font-bold decoration-relais/40 after:size-2.5 after:shrink-0 after:rotate-45 after:border-t-2 after:border-r-2">Voir un cas réel</Link>
+            <Link to={'/d/' + CAS_REEL} className="lien w-full justify-between gap-4 pr-1 text-xl font-bold decoration-relais/40 after:size-2.5 after:shrink-0 after:rotate-45 after:border-t-2 after:border-r-2">Comparer le bon et la facture de Lyon</Link>
             <p className="mt-1 max-w-prose text-gris">À Lyon, le bon {CAS_REEL} mentionne un compresseur remplacé. La facture en tient-elle compte ?</p>
           </div>
         </div>

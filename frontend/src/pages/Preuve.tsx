@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api, type BonRejoue, type Classe, type Preuve, type Sante, type Taux } from '../api.ts'
 import { useLecture } from '../donnees.ts'
 import { enEuros, enJour, enMois, enNombre, enPourcent, libelle } from '../libelles.ts'
+import { Trame } from '../PopArt.tsx'
 import { Alerte, Chargement, EtatVide, Formule, Titre } from '../ui.tsx'
 
 /** Au-delà de six semaines, un bon n'est en principe plus facturé (conditions de Brévane) : le mois est clos. */
@@ -28,6 +29,7 @@ export function PagePreuve() {
   return (
     <>
       <Formule nom="Premium">Audit de l'historique</Formule>
+      <Trame />
       <Titre aide="Toutes les interventions terminées du mois sont recalculées, puis comparées aux factures réellement émises.">
         Quels écarts entre les bons et les factures du mois ?
       </Titre>
@@ -106,7 +108,7 @@ function AControler({ preuve: { euros, oublie, a_tort, a_revoir, hors_contrat, a
       <dl className="indicateurs mt-4">
         <Alertes nom="Écarts potentiels" bons={oublie}>
           <Montant euros={euros.oublie_quantite_ecrite}>sans quantité supposée</Montant>
-          <Montant euros={euros.oublie_quantite_supposee}>à quantité supposée : le bon cite la pièce sans dire combien, une seule est comptée</Montant>
+          <Montant euros={euros.oublie_quantite_supposee}>à quantité supposée. Quand la quantité manque, Relais compte une unité.</Montant>
           <dd className="text-gris">Ces mêmes écarts concernent des bons sans facture retrouvée ({enEuros(euros.oublie_bons)}) ou des pièces absentes du total facturé ({enEuros(euros.oublie_pieces)}).</dd>
           {hors_contrat.nombre > 0 && (
             <dd className="text-gris">

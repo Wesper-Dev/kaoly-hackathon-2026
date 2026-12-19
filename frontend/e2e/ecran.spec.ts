@@ -55,7 +55,7 @@ for (const agence of ['lyon', 'idf']) {
       enEuros(part * (euros.oublie_quantite_ecrite + (supposees ? euros.oublie_quantite_supposee : 0)) - euros.a_tort - prix)
     await page.goto('/rentabilite?mois=2026-04&agence=' + agence)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("À vérifier pendant l'essai")
-    const gain = page.getByRole('status', { name: 'Gain net du mois' })
+    const gain = page.getByRole('status', { name: 'Résultat mensuel estimé après abonnement' })
     const part = page.getByRole('slider')
     const supposees = page.getByRole('checkbox', { name: /quantité supposée/ })
 
@@ -82,7 +82,7 @@ test("rentabilité : à l'ouverture, les deux agences, Essential, 70 %, sans qua
   const [lyon, idf] = [net(await lire('lyon')), net(await lire('idf'))]
   await page.goto('/rentabilite')
   await expect(page.getByRole('combobox', { name: 'Agence' })).toHaveValue('ensemble')
-  await expect(page.getByRole('status', { name: 'Gain net du mois' })).toHaveText(enEuros(lyon + idf))
+  await expect(page.getByRole('status', { name: 'Résultat mensuel estimé après abonnement' })).toHaveText(enEuros(lyon + idf))
   await expect(page.getByRole('radio', { name: /Essential/ })).toBeChecked()
   await expect(page.getByRole('slider')).toHaveValue('70')
   await expect(page.getByRole('checkbox', { name: /quantité supposée/ })).not.toBeChecked()
@@ -95,6 +95,6 @@ test("rentabilité : à l'ouverture, les deux agences, Essential, 70 %, sans qua
 test('rentabilité : rien ne déborde sur un téléphone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/rentabilite')
-  await expect(page.getByRole('status', { name: 'Gain net du mois' })).toBeVisible()
+  await expect(page.getByRole('status', { name: 'Résultat mensuel estimé après abonnement' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })

@@ -5,7 +5,7 @@ test('le dirigeant compare les deux agences, puis descend jusqu’à la preuve',
   await remettreAZero(request)
   await page.goto('/')
   await page.getByRole('navigation').getByRole('link', { name: 'Dirigeant' }).click()
-  const capture = page.getByRole('region', { name: 'Taux de capture' })
+  const capture = page.getByRole('region', { name: 'Interventions avec facture' })
   await expect(capture.getByRole('term')).toHaveText(['Île-de-France', 'Lyon'])
   await expect(capture.getByText('98,4 %')).toBeVisible()
   await expect(capture.getByText('91,3 %')).toBeVisible()
@@ -13,7 +13,7 @@ test('le dirigeant compare les deux agences, puis descend jusqu’à la preuve',
   await expect(page.getByRole('region', { name: 'Prise des demandes de devis' }).getByText("non mesurable sur l'historique")).toHaveCount(2)
   await expect(page.getByRole('figure')).toHaveCount(2)
   await expect(page.getByText(/Mois incomplets.*octobre 2026, novembre 2026/)).toBeVisible()
-  await page.getByRole('link', { name: 'Fuite signalée' }).click()
+  await page.getByRole('link', { name: 'Écarts potentiels à vérifier (HT)' }).click()
   await expect(page).toHaveURL(/\/preuve/)
 })
 
@@ -43,7 +43,7 @@ test('les six tuiles affichent, agence par agence, ce que répond l’API', asyn
 
 test('la courbe se lit mois par mois, et son tableau garde les douze mois', async ({ page }) => {
   await page.goto('/dirigeant')
-  const fuite = page.getByRole('region', { name: 'Fuite signalée' })
+  const fuite = page.getByRole('region', { name: 'Écarts potentiels à vérifier (HT)' })
   await fuite.getByRole('img').hover({ position: { x: 2, y: 20 } })
   await expect(fuite.getByRole('figure').locator('figcaption')).toContainText('décembre 2025')
   await fuite.getByText('Voir les 12 mois').click()

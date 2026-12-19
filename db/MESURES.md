@@ -74,19 +74,19 @@ Mêmes bons et mêmes verdicts que la page de preuve, recomptés par `uv run db/
 
 | Indicateur | Paris | Lyon | Les deux | Cible proposée |
 |---|---|---|---|---|
-| Taux de capture | 98,4 % (13018 sur 13226) | 91,3 % (3612 sur 3957) | 96,8 % (16630 sur 17183) | 98 % ou plus |
+| Interventions avec facture | 98,4 % (13018 sur 13226) | 91,3 % (3612 sur 3957) | 96,8 % (16630 sur 17183) | 98 % ou plus |
 | Justesse des factures | 99,5 % (14326 sur 14397) | 85,2 % (2737 sur 3211) | 96,9 % (17063 sur 17608) | 98 % ou plus |
-| Capture des pièces | 99,0 % (3270 sur 3303) | 51,6 % (488 sur 945) | 88,5 % (3758 sur 4248) | 98 % ou plus |
+| Pièces posées et facturées | 99,0 % (3270 sur 3303) | 51,6 % (488 sur 945) | 88,5 % (3758 sur 4248) | 98 % ou plus |
 | Délai de facturation | 2 jours (2754 le jour même sur 13324) | 15 jours (0 le jour même sur 3262) | 3 jours (2754 le jour même sur 16586) | le jour même |
 | Prise des demandes de devis | non mesurable | non mesurable | non mesurable | le jour même |
-| Fuite signalée | 43 526 € dont 0 € à quantité supposée, 208 bons | 145 796 € dont 81 273 € à quantité supposée, 719 bons | 189 322 € dont 81 273 € à quantité supposée, 927 bons | suivie chaque mois, à réduire |
+| Écarts potentiels à vérifier (HT) | 43 526 € dont 0 € à quantité supposée, 208 bons | 145 796 € dont 81 273 € à quantité supposée, 719 bons | 189 322 € dont 81 273 € à quantité supposée, 927 bons | suivie chaque mois, à réduire |
 
-- Taux de capture : part des passages facturables qui ont une facture.
+- Interventions avec facture : part des passages facturables qui ont une facture.
 - Justesse des factures : part des factures égales au calcul des règles, pièces écrites sur le bon comprises.
-- Capture des pièces : part des pièces posées et facturables que la facture du passage compte.
+- Pièces posées et facturées : part des pièces posées et facturables que la facture du passage compte.
 - Délai de facturation : délai médian entre le passage et sa facture. Compté : les factures du jour même, sur le total.
 - Prise des demandes de devis : délai médian avant qu'une personne prenne la demande. Compté : les prises du jour même, sur le total.
-- Fuite signalée : somme HT des écarts potentiels : passages sans facture et pièces absentes du total. Compté : les bons en écart, sur les bons classés.
+- Écarts potentiels à vérifier (HT) : somme HT des écarts potentiels : passages sans facture et pièces absentes du total. Compté : les bons en écart, sur les bons classés.
 - Les passages de moins de six semaines ne comptent ni dans les captures ni dans le délai. Octobre est donc
   incomplet et novembre n'est pas mesurable pour ces trois indicateurs.
 - Prise des devis : aucun export ne la date. Elle ne se mesure que sur les demandes passées par Relais.

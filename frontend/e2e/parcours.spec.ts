@@ -226,7 +226,7 @@ test('deux visiteurs qui se suivent, sans remise à zéro, vont chacun au bout d
     const page = await contexte.newPage()
     await page.goto('/')
     await expect(page.getByText(/à zéro/)).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Voir un cas réel' })).toHaveAttribute('href', '/d/' + BON)
+    await expect(page.getByRole('link', { name: 'Comparer le bon et la facture de Lyon' })).toHaveAttribute('href', '/d/' + BON)
     await expect(page.getByRole('button', { name: 'Un autre dépannage' })).toBeVisible()
     await page.getByRole('main').getByRole('link', { name: 'Dicter un compte rendu' }).click()
     await expect(page).toHaveURL(/dossier=/)
