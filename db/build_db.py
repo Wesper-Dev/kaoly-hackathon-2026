@@ -16,12 +16,12 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RACINE / "backend"))
 
-from relais.connecteurs import idf, lyon  # noqa: E402
-from relais.connecteurs.commun import Lot, lire_csv, nombre  # noqa: E402
-from relais.connecteurs.rapprochement import Bon, FactureSansReference, rapprocher  # noqa: E402
-from relais.modele import ouvrir  # noqa: E402
-from relais.passage import lire_passage  # noqa: E402
-from relais.regles.facture import STATUTS_A_VENIR, etablir_facture  # noqa: E402
+from relais.connecteurs import idf, lyon
+from relais.connecteurs.commun import Lot, lire_csv, nombre
+from relais.connecteurs.rapprochement import Bon, FactureSansReference, rapprocher
+from relais.modele import ouvrir
+from relais.passage import lire_passage
+from relais.regles.facture import STATUTS_A_VENIR, etablir_facture
 
 DATA = RACINE / "data"
 BASE = RACINE / "db" / "relais.sqlite"

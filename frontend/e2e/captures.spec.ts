@@ -11,7 +11,7 @@ for (const [nom, taille] of Object.entries(TAILLES)) {
     await request.post('/api/demo/reset')
     await page.setViewportSize(taille)
     await page.goto('/')
-    await page.getByRole('link', { name: new RegExp(BON) }).first().waitFor()
+    await page.getByRole('region', { name: 'Recherche de dossier' }).getByRole('link').first().waitFor()
     await capturer(page, '1-accueil')
     await page.goto('/t?dossier=' + BON)
     await page.getByLabel('Compte rendu').fill(DICTEE)

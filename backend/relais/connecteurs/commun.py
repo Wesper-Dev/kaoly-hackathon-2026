@@ -7,7 +7,16 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
 
-from relais.modele import Client, Contrat, Facture, Intervention, Machine, Piece, Planning, Salarie
+from relais.modele import (
+    Client,
+    Contrat,
+    Facture,
+    Intervention,
+    Machine,
+    Piece,
+    Planning,
+    Salarie,
+)
 
 SITES = {"Gennevilliers": "idf", "Vénissieux": "lyon"}
 REFERENCE_PIECE = re.compile(r"[A-Z]{4,5}-[A-Z]{3}-\d{3}")

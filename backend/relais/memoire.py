@@ -348,7 +348,7 @@ def chercher_pieces(conn, q: str, limite: int = 20) -> list[dict]:
     mots = sans_accent(q).split()
     trouvees = [p for p in lire_catalogue(conn)
                 if all(mot in sans_accent(f"{p['reference']} {p['libelle']} {p['marque'] or ''}") for mot in mots)]
-    return trouvees[:limite]
+    return [{"reference": p["reference"], "libelle": p["libelle"]} for p in trouvees[:limite]]
 
 
 def references_frequentes(conn, machine: dict) -> list[str]:

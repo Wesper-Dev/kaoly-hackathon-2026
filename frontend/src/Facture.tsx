@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, type Contrat, type Dossier, type LigneFacture } from './api.ts'
+import { api, type Contrat, type Dossier, type Doute, type LigneFacture } from './api.ts'
 import { useEnvoi } from './donnees.ts'
 import { useAuteur } from './identite.tsx'
 import { enDate, enEuros, enJour, enNombre, libelle } from './libelles.ts'
@@ -20,12 +20,13 @@ export function Facture({ dossier, surChangement }: Props) {
         </p>
       )}
       {facture?.bloquee && <div className="mt-3"><Attention><strong>Facture bloquée.</strong> {facture.motif}</Attention></div>}
+      {facture && facture.a_verifier.length > 0 && <Doutes doutes={facture.a_verifier} />}
       {facture && (
         <>
           <p className="mt-1 text-gris">Ouvre une ligne pour voir sa règle.</p>
           <ul className="mt-3 divide-y divide-filet border-y border-filet">
             {facture.lignes.map((ligne) => (
-              <Ligne key={ligne.id} ligne={ligne} dossier={dossier} corrigeable={!facture.validee_par} surChangement={surChangement} />
+              <Ligne key={ligne.id} ligne={ligne} dossier={dossier} corrigeable={dossier.etat === 'facture_a_valider'} surChangement={surChangement} />
             ))}
           </ul>
           <Totaux total_ht={facture.total_ht} tva={facture.tva} total_ttc={facture.total_ttc} />
@@ -34,6 +35,17 @@ export function Facture({ dossier, surChangement }: Props) {
       )}
       {dossier.facture_historique && <FactureDOrigine {...dossier.facture_historique} />}
     </section>
+  )
+}
+
+function Doutes({ doutes }: { doutes: Doute[] }) {
+  return (
+    <div className="mt-3">
+      <Attention>
+        <strong>À vérifier avant de valider</strong>
+        <ul>{doutes.map(({ code, texte }) => <li key={code}>{texte}</li>)}</ul>
+      </Attention>
+    </div>
   )
 }
 
@@ -58,11 +70,12 @@ function Validation({ dossier, surChangement }: Props) {
       </p>
     )
   }
-  if (facture.bloquee) return null
+  const rienAFacturer = facture.lignes.length > 0 && facture.total_ht === 0
+  if (dossier.etat !== 'facture_a_valider' || (facture.bloquee && !rienAFacturer)) return null
   return (
     <div className="mt-5 space-y-3">
       <button type="button" className="bouton-plein w-full" disabled={enCours} onClick={() => envoyer(async () => surChangement(await api.valider(dossier.id, auteur)))}>
-        Valider la facture
+        {rienAFacturer ? 'Confirmer : rien à facturer' : 'Valider la facture'}
       </button>
       <p className="text-sm text-gris">Signé {auteur}. Rien n'est envoyé au client.</p>
       {erreur && <Alerte>{erreur}</Alerte>}
@@ -70,14 +83,14 @@ function Validation({ dossier, surChangement }: Props) {
   )
 }
 
-function FactureDOrigine({ numero, total_ht }: { numero: string; total_ht: number }) {
+function FactureDOrigine({ numero, total_ht, date }: NonNullable<Dossier['facture_historique']>) {
   const [visible, setVisible] = useState(false)
   if (!visible) {
     return <button type="button" className="bouton-clair mt-5 w-full" onClick={() => setVisible(true)}>Révéler la facture d'origine</button>
   }
   return (
     <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-6 rounded-lg bg-papier px-4 py-3">
-      <p>Réellement facturé à l'époque <span className="block text-sm text-gris">{numero}</span></p>
+      <p>Réellement facturé à l'époque <span className="block text-sm text-gris">{numero}, le {enJour(date)}</span></p>
       <p className="text-3xl font-bold tabular-nums">{enEuros(total_ht)} <span className="text-base font-normal">HT</span></p>
     </div>
   )

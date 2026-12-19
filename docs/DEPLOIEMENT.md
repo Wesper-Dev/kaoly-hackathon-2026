@@ -62,7 +62,7 @@ docker build -t relais .
 
 # Clé hors du dépôt, lisible par vous seul
 install -m 600 /dev/null ~/relais.env
-nano ~/relais.env          # LLM_PROVIDER=…  LLM_API_KEY=…  LLM_MODEL=…   une variable par ligne
+nano ~/relais.env          # RELAIS_DEMO=1  LLM_PROVIDER=…  LLM_API_KEY=…  LLM_MODEL=…   une variable par ligne
 
 docker network create web
 docker run -d --name relais --network web --restart unless-stopped --env-file ~/relais.env relais

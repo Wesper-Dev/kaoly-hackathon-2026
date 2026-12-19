@@ -1,19 +1,33 @@
 const LIBELLES: Record<string, string> = {
-  // agences
-  idf: 'Paris', lyon: 'Lyon',
-  // rôles
-  comptabilite: 'Comptabilité', devis: 'Service devis', service_devis: 'Service devis', service_client: 'Service client',
-  // états
-  a_dicter: 'Compte rendu à dicter', facture_a_valider: 'Facture à valider', facture_validee: 'Facture validée',
-  facture_bloquee: 'Facture bloquée', facturee: 'Facturé', terminee: 'Intervention terminée', en_attente_piece: 'En attente de pièce',
-  // ligne de temps
-  ticket: 'Compte rendu', validation: 'Validation', correction: 'Correction', devis_pris: 'Devis pris en charge',
-  // champs corrigeables
-  quantite: 'Quantité', prix_unitaire: 'Prix unitaire HT',
-  // preuve
-  juste: 'Juste', oublie: 'Oublié', a_tort: 'Facturé à tort', a_revoir: 'À revoir', faux_positif: 'Faux positif écarté',
-  ecarte: 'Faux positif écarté', faux_positif_ecarte: 'Faux positif écarté', forfait: 'Forfait', preventive: 'Visite préventive', retard_normal: 'Délai de facturation normal',
+  idf: 'Paris',
+  comptabilite: 'Comptabilité',
+  devis: 'Service devis',
+  planifie: 'Planifié',
+  en_attente_piece: 'En attente de pièce',
+  facture_a_valider: 'Facture à valider',
+  facture_validee: 'Facture validée',
+  facture: 'Facturé',
+  quantite: 'Quantité',
+  prix_unitaire: 'Prix unitaire HT',
+  oublie: 'Oublié',
+  a_tort: 'Facturé à tort',
+  a_revoir: 'À revoir',
+  faux_positif_ecarte: 'Faux positif écarté',
+  preventive: 'Visite préventive',
+  rien_a_facturer: 'Rien à facturer (compris dans le contrat)',
+  retard_normal: 'Délai de facturation normal',
 }
+
+const EVENEMENTS: Record<string, string> = {
+  demande: 'Demande du client',
+  facture: "Facture d'origine",
+  saisie: 'Saisie au bureau',
+  compte_rendu: 'Compte rendu',
+  devis: 'Demande de devis',
+  prise_en_charge: 'Prise en charge',
+}
+
+export const libelleEvenement = (type: string) => EVENEMENTS[type] ?? libelle(type)
 
 export function libelle(code: string): string {
   return LIBELLES[code] ?? code.charAt(0).toUpperCase() + code.slice(1).replaceAll('_', ' ')

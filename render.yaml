@@ -7,7 +7,10 @@ services:
     plan: free # voir docs/DEPLOIEMENT.md : se met en veille, à passer en payant avant le jury
     healthCheckPath: /api/sante
     autoDeployTrigger: commit
-    envVars: # valeurs demandées par Render à la création, jamais dans le dépôt
+    envVars:
+      - key: RELAIS_DEMO
+        value: "1"
+      # Valeurs demandées par Render à la création, jamais dans le dépôt
       - key: LLM_PROVIDER
         sync: false
       - key: LLM_API_KEY

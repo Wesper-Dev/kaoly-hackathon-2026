@@ -98,7 +98,8 @@ A dashboard would show the loss a month later. Relais acts when the technician c
 2. **The technician talks for 30 seconds.** Relais turns the French dictation into parts fitted, parts to order and
    duration. Anything uncertain is sent back as a question. The technician confirms.
 3. **Relais prepares the invoice.** Every line shows its rule and its source: the machine, the dated contract, the rate card.
-4. **Accounting approves or corrects.** A correction is signed, dated and offered on the next similar job.
+4. **Accounting approves or corrects.** A correction is signed and dated. A corrected price is
+   reused on the next jobs; a corrected quantity stays in its own job.
 5. **A quote request in the dictation reaches the quotes desk the same day.**
 
 **The AI understands and writes. It never computes an amount.** Amounts come from Python rules. Nothing goes to a customer
@@ -118,19 +119,42 @@ If the AI provider is unreachable, Relais falls back to a rule-based parser and 
 
 ## Proof
 
-TODO: results of the closed-month replay, copied from `GET /api/preuve` once lot A has delivered: total jobs, excluded,
-correct, missed, wrongly billed, to review, and one false positive we ruled out.
+**One closed month, replayed from the jobs and not from the invoices.** Lyon, April 2026, 518 completed jobs. These figures
+come from `GET /api/preuve?agence=lyon&mois=2026-04`; the `/preuve` page computes them live.
+
+| Verdict | Jobs | € excl. VAT |
+|---|---:|---:|
+| Invoiced correctly | 260 | 55,300 |
+| Missed: job never invoiced (27) or part left off the invoice (27) | 54 | 9,259 |
+| Billed by mistake, to give back | 16 | 2,660 |
+| Left for a person to review | 73 | 7,248 |
+| Excluded: preventive visits, installations, nothing to bill | 115 | |
+
+- **False alarms ruled out: 52 jobs, €11,115.** Their invoice exists but carries no work-order reference. A plain join would
+  have called them missed. Example: `LY26-5876`, found on invoice `LY-F2026-01086`.
+- **Coverage.** Over ten closed months, the rules settle 96.8% of Paris jobs and 85.6% of Lyon jobs without asking for a
+  review.
+- **Agreement with the invoice issued, within €1.** Without a contract: 99.4% in Paris, 99.7% in Lyon. Under contract: 100%
+  in Paris, but **46.7% in Lyon**. In 95% of those Lyon disagreements, the invoice is exactly what a customer with no contract
+  would pay.
+
+All measurements, and how the matching was tested by hiding known references: [`db/MESURES.md`](db/MESURES.md).
 
 | Claim | File | Test | Route or command that proves it |
 |---|---|---|---|
-| The prepared invoice matches invoices Brévane really issued, within €1 | `backend/relais/regles/` | TODO | `GET /api/dossiers/{id}/facture` |
-| The compressor on `LY25-0646` was fitted and never billed | `backend/relais/regles/` | TODO | `GET /api/dossiers/LY25-0646` |
-| A closed month is replayed from all completed jobs, not from invoices | `backend/relais/preuve.py` | TODO | `GET /api/preuve?agence=lyon&mois=YYYY-MM` |
-| Parts to order are never billed | `backend/relais/ia.py` | TODO | `POST /api/dictee` |
-| The app still works without an AI key, and says so | `backend/relais/ia.py` | TODO | `GET /api/sante`, then `POST /api/dictee` |
-| Paris and Lyon feed one model through two connectors | `backend/relais/connecteurs/` | TODO | `make db` |
-| The database can be rebuilt from the raw exports | `db/build_db.py` | TODO | `make db` |
+| The prepared invoice matches invoices Brévane really issued, within €1 | `backend/relais/regles/` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY26-0646/facture` |
+| The compressor on `LY25-0646` was fitted and never billed | `backend/relais/regles/facture.py` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY25-0646` |
+| Every line carries its rule and its source | `backend/relais/regles/registre.py` | `test_regles.py` | `GET /api/dossiers/LY25-0646/facture` |
+| A closed month is replayed from all completed jobs | `backend/relais/preuve.py` | `test_preuve.py` | `GET /api/preuve?agence=lyon&mois=2026-04` |
+| Parts to order are never billed | `backend/relais/ia.py` | `test_ia.py` | `POST /api/dictee` |
+| The AI cannot put an amount on a ticket | `backend/relais/ia.py` | `test_ia.py`, `test_api.py` | `POST /api/dossiers/{id}/ticket` |
+| Without an AI key the app still works, and says so | `backend/relais/ia.py` | `test_ia.py` | `GET /api/sante`, field `mode_ia` |
+| A correction is signed and dated, and a corrected price is reused on other jobs | `backend/relais/memoire.py` | `test_memoire.py` | `POST /api/dossiers/{id}/facture/corriger` |
+| If two people click « Je prends » together, only one gets the job | `backend/relais/memoire.py` | `test_api.py` | `POST /api/dossiers/{id}/devis/prendre` |
+| Paris and Lyon feed one model through two connectors | `backend/relais/connecteurs/` | `test_modele.py` | `make db` |
 | One image serves the screens and the API | `Dockerfile` | `docker/test_image.sh` | `make image` |
+
+Python tests live in `backend/tests/`.
 
 ## Business case
 
@@ -178,7 +202,7 @@ One container serves the screens and the API on one port. Patterns, where they a
 |---|---|---|
 | Adapter | `backend/relais/connecteurs/` | One file per source system, one common model |
 | Strategy | `backend/relais/ia.py` | Swap the AI provider, or fall back to rules, without touching the rest |
-| Repository | `backend/relais/modele.py` | SQL stays in one place |
+| Repository | `backend/relais/modele.py`, `memoire.py` | Routes never write SQL for jobs, tickets or corrections; the business functions do |
 | Composable rules | `backend/relais/regles/` | Each billing rule is a pure function with a code, a text and a source |
 
 ## Database
@@ -207,11 +231,14 @@ Hosting steps, in French: [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 - **Relais prepares, it does not send.** Nothing is written to Sellsy, Sage or EBP.
 - **The data is a synthetic export.** A rule that holds here still has to be checked against a real company's books.
 - **20% of Lyon's job invoices carry no work-order reference** (1,721). We match them by customer, date and amount before
-  calling a job unbilled. A wrong match remains possible.
+  calling a job unbilled. Tested on hidden known references, this finds the exact job about 98% of the time, not always.
 - **Matching a past invoice does not make it right.** Agreement with history can reproduce a historical mistake, which is
   why the replay starts from jobs and lists the cases to review separately.
-- **The demo is shared and forgetful.** There are no user accounts: the name on an approval is declared, not verified.
-  Entries disappear when the server restarts.
+- **Quantities are often missing from Lyon work orders.** Relais then counts one part and flags it for review.
+- **The live demo has no accounts, on purpose.** The event rules forbid any login wall, so anyone can write. Entries are
+  signed with a role picked on screen, not a verified identity. `POST /api/demo/reset` restores the original data, and so
+  does every server restart. In production, identity would come from the company's own session and roles would be enforced
+  on the server.
 - **Dictated text is sent to the configured AI provider** when a key is set.
 - **Not built:** reminders, projects and deposits, leak inspections, photos of paper work orders.
 

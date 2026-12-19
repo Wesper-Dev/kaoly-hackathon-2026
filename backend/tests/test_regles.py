@@ -4,7 +4,6 @@ from dataclasses import replace
 from datetime import date
 
 import pytest
-
 from relais.passage import ContratApplicable, Passage, PiecePosee, Tarif
 from relais.regles.contrat import est_en_vigueur
 from relais.regles.facture import appliquer_corrections, etablir_facture

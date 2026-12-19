@@ -158,7 +158,7 @@ function Devis({ objet, changer }: { objet: string | null; changer: (objet: stri
 function PointsAVerifier({ points, verifies, changer }: { points: string[]; verifies: string[]; changer: (v: string[]) => void }) {
   return (
     <fieldset className="rounded-lg bg-alerte-clair p-4 text-alerte">
-      <legend className="float-left mb-1 font-semibold">À vérifier (coche ce qui est bon)</legend>
+      <legend className="float-left mb-1 font-semibold">À vérifier (coche ce qui est réglé)</legend>
       {points.map((point) => (
         <label key={point} className="clear-both flex min-h-11 items-center gap-3">
           <input

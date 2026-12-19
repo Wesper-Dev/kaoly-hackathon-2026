@@ -1,7 +1,6 @@
 """Base construite et lecture des dossiers."""
 
 import pytest
-
 from relais.connecteurs.rapprochement import Bon, FactureSansReference, rapprocher
 from relais.modele import charger_dossier, chercher_dossiers, ouvrir
 

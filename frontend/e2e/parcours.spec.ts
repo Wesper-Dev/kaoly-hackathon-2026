@@ -13,7 +13,7 @@ test.beforeEach(async ({ request }) => {
 test('de la dictée à la facture validée, avec un second navigateur sur le même dossier', async ({ page, browser }) => {
   await page.goto('/')
   await page.getByRole('searchbox').fill(BON)
-  await page.getByRole('link', { name: new RegExp(BON) }).first().click()
+  await page.getByRole('region', { name: 'Recherche de dossier' }).getByRole('link', { name: new RegExp(BON) }).click()
   await expect(page).toHaveURL(new RegExp('/d/' + BON))
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Grand Hôtel Ambre')
 
@@ -23,7 +23,7 @@ test('de la dictée à la facture validée, avec un second navigateur sur le mê
   await page.getByLabel('Compte rendu').fill('Compresseur remplacé, référence COMP-KAL-100, une heure sur place, tout refonctionne. Le client veut un devis pour remplacer la vitrine.')
   await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
   await expect(page.getByRole('heading', { name: 'Ce que Relais a compris' })).toBeVisible()
-  await expect(page.getByText('COMP-KAL-100').first()).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Pièces posées' }).getByText('COMP-KAL-100')).toBeVisible()
   await page.getByRole('button', { name: 'Confirmer' }).click()
   await expect(page.getByRole('heading', { name: 'La suite de ton dossier' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'La suite de ton dossier' }).getByRole('listitem')).toHaveCount(3)
@@ -51,9 +51,10 @@ test('de la dictée à la facture validée, avec un second navigateur sur le mê
   await ligne.getByRole('button', { name: /Compresseur/ }).click()
   await expect(ligne.getByText('Tarif', { exact: true })).toBeVisible()
 
-  await expect(page.getByText('LY-F2025-00651')).toHaveCount(0)
+  const origine = page.getByText("Réellement facturé à l'époque")
+  await expect(origine).toHaveCount(0)
   await page.getByRole('button', { name: "Révéler la facture d'origine" }).click()
-  await expect(page.getByText('LY-F2025-00651')).toBeVisible()
+  await expect(origine).toContainText('LY-F2025-00651')
 
   await ligne.getByRole('button', { name: 'Corriger cette ligne' }).click()
   await ligne.getByLabel('Nouvelle valeur').fill('2')
@@ -97,18 +98,31 @@ test('la dictée vocale écrit le texte au fil de la parole, puis rend la main',
 
 test('une référence incertaine se choisit parmi les candidats ou dans le catalogue', async ({ page }) => {
   await page.goto('/t?dossier=' + BON)
-  await page.getByLabel('Compte rendu').fill('compresseur remplacé, une heure sur place, ça refonctionne')
+  await page.getByLabel('Compte rendu').fill('joint de porte remplacé, une heure sur place, ça refonctionne')
   await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
   const posees = page.getByRole('list', { name: 'Pièces posées' })
   await expect(posees.getByText('Référence à choisir')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
-  await posees.getByRole('button', { name: /COMP-/ }).first().click()
+  const candidats = posees.getByRole('button', { name: /JOINT-/ })
+  expect(await candidats.count()).toBeLessThanOrEqual(5)
+  await candidats.first().click()
   await expect(page.getByRole('button', { name: 'Confirmer' })).toBeEnabled()
   await posees.getByRole('button', { name: 'Changer la référence' }).click()
   await posees.getByRole('searchbox').fill('COMP-KAL-100')
   await posees.getByRole('button', { name: /COMP-KAL-100/ }).last().click()
   await expect(posees.getByText('COMP-KAL-100')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Confirmer' })).toBeEnabled()
+})
+
+test('la preuve sépare couverture, justesse et oublis, et montre un faux positif écarté', async ({ page }) => {
+  await page.goto('/preuve')
+  for (const mesure of ['Couverture', 'Justesse', 'Oublis']) {
+    await expect(page.getByRole('term').filter({ hasText: mesure })).toBeVisible()
+  }
+  const ecartes = page.getByRole('heading', { name: 'Faux positif écarté' })
+  await expect(ecartes).toBeVisible()
+  await page.getByRole('link', { name: /^LY26-/ }).first().click()
+  await expect(page.getByRole('heading', { name: 'Facture préparée' })).toBeVisible()
 })
 
 test('un dossier inconnu et une recherche vide le disent clairement', async ({ page }) => {

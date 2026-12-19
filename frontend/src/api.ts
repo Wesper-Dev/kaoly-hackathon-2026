@@ -10,13 +10,15 @@ export type LigneFacture = {
   extrait_dictee: string | null
 }
 
+export type Doute = { code: string; texte: string }
+
 export type FacturePreparee = {
   total_ht: number
   tva: number
   total_ttc: number
   bloquee: boolean
   motif: string | null
-  etat: string
+  a_verifier: Doute[]
   validee_par: string | null
   validee_le: string | null
   lignes: LigneFacture[]
@@ -58,19 +60,20 @@ export type ResumeDossier = {
   id: string
   agence: string
   etat: string
+  date: string
   maj: string
   client: { id: string; nom: string; ville: string | null }
-  machine: { id: string | null; type: string | null; marque: string | null; source: string } | null
+  machine: { id: string | null; type: string | null; marque: string | null; modele: string | null; source: string } | null
   prochaine_action: { libelle: string; role: string } | null
 }
 
 export type Dossier = ResumeDossier & {
   contrat: Contrat | null
-  responsable: { id: string; nom: string; role: string } | null
+  responsable: { nom: string; role: string; depuis?: string } | null
   evenements: Evenement[]
-  facture_historique: { numero: string; total_ht: number } | null
+  facture_historique: { numero: string; total_ht: number; date: string } | null
   facture_preparee: FacturePreparee | null
-  demande_devis: { objet: string; etat: string; pris_par: string | null; pris_le: string | null } | null
+  demande_devis: { objet: string; transmise_le: string; pris_par: string | null; pris_le: string | null } | null
   ticket: Ticket | null
 }
 
@@ -78,18 +81,30 @@ export type Correction = { ligne_id: number; champ: string; valeur: number | str
 
 export type Sante = { etat: string; version: string; date_base: string; mode_ia: string }
 
-export type Preuve = {
+export type Taux = { nombre: number; sur: number; taux: number | null }
+export type Classe = 'juste' | 'oublie' | 'a_tort' | 'a_revoir'
+
+export type Preuve = Record<Classe, number> & {
   total: number
   exclus: Record<string, number>
-  juste: number
-  oublie: number
-  a_tort: number
-  a_revoir: number
-  euros: Record<string, number>
-  exemples: ExemplePreuve[]
+  euros: Record<Classe | 'oublie_bons' | 'oublie_pieces', number>
+  couverture: Taux
+  justesse: { ensemble: Taux; hors_contrat: Taux; sous_contrat: Taux }
+  faux_positifs_ecartes: { nombre: number; euros: number }
+  exemples: BonRejoue[]
 }
 
-export type ExemplePreuve = { id: string; classement: string; ecart?: number | null; motif?: string | null }
+export type BonRejoue = {
+  id: string
+  client: string
+  date: string
+  classement: string
+  motif: string
+  montant_du: number
+  montant_facture: number | null
+  facture: string | null
+  compte_rendu: string | null
+}
 
 export class ErreurApi extends Error {
   statut: number

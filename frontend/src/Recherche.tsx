@@ -49,7 +49,7 @@ function Resultats({ dossiers, lien }: { dossiers: ResumeDossier[]; lien: (id: s
             </span>
             <span className="text-sm sm:text-right">
               <span className="block font-semibold text-relais">{libelle(d.etat)}</span>
-              <span className="block text-gris">mis à jour le {enJour(d.maj)}</span>
+              <span className="block text-gris">intervention du {enJour(d.date)}</span>
             </span>
           </Link>
         </li>

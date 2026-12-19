@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { type ExemplePreuve, type Preuve, type Sante } from '../api.ts'
+import type { BonRejoue, Classe, Preuve, Sante, Taux } from '../api.ts'
 import { useLecture } from '../donnees.ts'
-import { enEuros, enMois, enNombre, enPourcent, libelle } from '../libelles.ts'
+import { enEuros, enJour, enMois, enNombre, enPourcent, libelle } from '../libelles.ts'
 import { Alerte, Chargement, Titre } from '../ui.tsx'
 
 /** Au-delà de six semaines, un bon n'est en principe plus facturé (conditions de Brévane) : le mois est clos. */
@@ -50,84 +51,125 @@ function MoisRejoue({ mois }: { mois: string }) {
   return <Resultat preuve={preuve} />
 }
 
-const somme = (valeurs: Record<string, number>) => Object.values(valeurs).reduce((a, b) => a + b, 0)
+const CLASSES: Classe[] = ['juste', 'oublie', 'a_tort', 'a_revoir']
 
 function Resultat({ preuve }: { preuve: Preuve }) {
-  const { juste, oublie, a_tort, a_revoir } = preuve
-  const tranches = juste + oublie + a_tort
+  const { couverture, justesse, euros, oublie } = preuve
   return (
-    <div className="space-y-10">
-      <dl className="grid gap-6 md:grid-cols-3">
-        <Mesure nom="Couverture" part={tranches} sur={tranches + a_revoir} aide="bons calculés sans revue humaine, sur les bons à facturer" />
-        <Mesure nom="Justesse" part={juste} sur={juste + a_tort} aide="factures émises retrouvées à 1 € près, sur celles recalculées" />
+    <div className="space-y-12">
+      <dl className="grid gap-8 md:grid-cols-3">
+        <Mesure nom="Couverture" {...couverture}>bons relevant de la grille, calculés sans revue humaine</Mesure>
+        <Mesure nom="Justesse" {...justesse.ensemble}>factures émises retrouvées à 1 € près, avec les seules pièces saisies à l'époque</Mesure>
         <div className="border-t-4 border-alerte pt-3">
           <dt className="font-semibold">Oublis</dt>
-          <dd className="text-5xl font-bold tabular-nums">{enNombre(oublie)}</dd>
-          {preuve.euros.oublie !== undefined && <dd className="mt-2 text-gris">{enEuros(preuve.euros.oublie)} HT observés sur le mois</dd>}
+          <dd className="text-5xl font-bold tabular-nums">{enEuros(euros.oublie)}</dd>
+          <dd className="mt-2 text-gris">
+            {enNombre(oublie)} bons : {enEuros(euros.oublie_bons)} jamais facturés, {enEuros(euros.oublie_pieces)} de pièces écrites mais absentes de la facture
+          </dd>
         </div>
       </dl>
+      <JustesseParContrat justesse={justesse} />
       <Classement preuve={preuve} />
+      <FauxPositifs {...preuve.faux_positifs_ecartes} />
       <Exemples exemples={preuve.exemples} />
     </div>
   )
 }
 
-function Mesure({ nom, part, sur, aide }: { nom: string; part: number; sur: number; aide: string }) {
+function Mesure({ nom, nombre, sur, taux, children }: Taux & { nom: string; children: ReactNode }) {
   return (
     <div className="border-t-4 border-relais pt-3">
       <dt className="font-semibold">{nom}</dt>
-      <dd className="text-5xl font-bold tabular-nums">{sur > 0 ? enPourcent(part / sur) : 'Sans objet'}</dd>
-      <dd className="mt-2 text-gris">{enNombre(part)} sur {enNombre(sur)} {aide}</dd>
+      <dd className="text-5xl font-bold tabular-nums">{taux === null ? 'Sans objet' : enPourcent(taux)}</dd>
+      <dd className="mt-2 text-gris">{enNombre(nombre)} sur {enNombre(sur)} {children}</dd>
     </div>
   )
 }
 
+function JustesseParContrat({ justesse: { hors_contrat, sous_contrat } }: { justesse: Preuve['justesse'] }) {
+  return (
+    <section>
+      <h2 className="text-xl font-bold">Où le calcul et la facture se séparent</h2>
+      <p className="mt-2 max-w-2xl">
+        Sans contrat, {enNombre(hors_contrat.nombre)} factures sur {enNombre(hors_contrat.sur)} concordent.
+        Sous contrat, {enNombre(sous_contrat.nombre)} sur {enNombre(sous_contrat.sur)} : c'est là que des clients couverts ont été facturés.
+      </p>
+    </section>
+  )
+}
+
 function Classement({ preuve }: { preuve: Preuve }) {
-  const lignes = (['juste', 'oublie', 'a_tort', 'a_revoir'] as const).map((code) => ({ code, bons: preuve[code], euros: preuve.euros[code] }))
   return (
     <section>
       <h2 className="text-xl font-bold">Où sont passés les {enNombre(preuve.total)} bons</h2>
       <table className="mt-3 w-full max-w-2xl tabular-nums">
         <thead className="text-left text-sm text-gris">
-          <tr><th className="py-2 font-normal">Classement</th><th className="text-right font-normal">Bons</th><th className="text-right font-normal">Montant HT</th></tr>
+          <tr><th className="py-2 font-normal">Classement</th><th className="text-right font-normal">Bons</th><th className="pl-5 text-right font-normal">Montant HT</th></tr>
         </thead>
         <tbody className="divide-y divide-filet border-y border-filet">
-          {lignes.map(({ code, bons, euros }) => (
-            <tr key={code}>
-              <th scope="row" className="py-3 text-left font-semibold">{libelle(code)}</th>
-              <td className="text-right">{enNombre(bons)}</td>
-              <td className="text-right">{euros === undefined ? '' : enEuros(euros)}</td>
+          {CLASSES.map((classe) => (
+            <tr key={classe}>
+              <th scope="row" className="py-3 text-left font-semibold">{libelle(classe)}</th>
+              <td className="pl-5 text-right whitespace-nowrap">{enNombre(preuve[classe])}</td>
+              <td className="pl-5 text-right whitespace-nowrap">{enEuros(preuve.euros[classe])}</td>
             </tr>
           ))}
-          {Object.entries(preuve.exclus).map(([code, bons]) => (
-            <tr key={code} className="text-gris">
-              <th scope="row" className="py-3 text-left font-normal">Exclu : {libelle(code).toLowerCase()}</th>
-              <td className="text-right">{enNombre(bons)}</td>
+          {Object.entries(preuve.exclus).map(([motif, bons]) => (
+            <tr key={motif} className="text-gris">
+              <th scope="row" className="py-3 pr-3 text-left font-normal">Exclu : {libelle(motif)}</th>
+              <td className="pl-5 text-right whitespace-nowrap">{enNombre(bons)}</td>
               <td />
             </tr>
           ))}
         </tbody>
-        <tfoot><tr><th scope="row" className="py-3 text-left">Total classé</th><td className="text-right font-bold">{enNombre(preuve.juste + preuve.oublie + preuve.a_tort + preuve.a_revoir + somme(preuve.exclus))}</td><td /></tr></tfoot>
       </table>
     </section>
   )
 }
 
-function Exemples({ exemples }: { exemples: ExemplePreuve[] }) {
+function FauxPositifs({ nombre, euros }: Preuve['faux_positifs_ecartes']) {
+  if (nombre === 0) return null
+  return (
+    <section className="max-w-2xl">
+      <h2 className="text-xl font-bold">{enNombre(nombre)} faux oublis écartés</h2>
+      <p className="mt-2">
+        Ces bons semblaient jamais facturés, car leur facture ne cite aucun numéro de bon. Relais l'a retrouvée par client, date et montant.
+        Sans ce contrôle, on annoncerait {enEuros(euros)} d'oublis qui n'existent pas.
+      </p>
+    </section>
+  )
+}
+
+function Exemples({ exemples }: { exemples: BonRejoue[] }) {
+  const classes = [...new Set(exemples.map((e) => e.classement))]
   return (
     <section>
       <h2 className="text-xl font-bold">Des bons à vérifier soi-même</h2>
       {exemples.length === 0 && <p className="mt-2 text-gris">Aucun exemple pour ce mois.</p>}
-      <ul className="mt-3 divide-y divide-filet border-y border-filet">
-        {exemples.map((e) => (
-          <li key={e.id} className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[9rem_12rem_1fr_auto]">
-            <Link className="lien" to={'/d/' + encodeURIComponent(e.id)}>{e.id}</Link>
-            <span className="font-semibold">{libelle(e.classement)}</span>
-            <span className="text-gris">{e.motif}</span>
-            {typeof e.ecart === 'number' && <span className="tabular-nums">écart {enEuros(e.ecart)}</span>}
-          </li>
-        ))}
-      </ul>
+      {classes.map((classe) => (
+        <div key={classe} className="mt-6">
+          <h3 className="font-semibold text-relais">{libelle(classe)}</h3>
+          <ul className="mt-2 divide-y divide-filet border-y border-filet">
+            {exemples.filter((e) => e.classement === classe).map((bon) => <Bon key={bon.id} bon={bon} />)}
+          </ul>
+        </div>
+      ))}
     </section>
+  )
+}
+
+function Bon({ bon }: { bon: BonRejoue }) {
+  return (
+    <li className="grid gap-x-8 gap-y-2 py-4 md:grid-cols-[1fr_auto]">
+      <div className="min-w-0">
+        <p><Link className="lien" to={'/d/' + encodeURIComponent(bon.id)}>{bon.id}</Link> · {bon.client} · {enJour(bon.date)}</p>
+        {bon.compte_rendu && <p className="mt-1">« {bon.compte_rendu} »</p>}
+        <p className="mt-1 text-sm text-gris">{bon.motif}</p>
+      </div>
+      <dl className="grid grid-cols-[auto_auto] content-start gap-x-4 tabular-nums md:text-right">
+        <dt className="text-gris">Calculé</dt><dd className="font-semibold">{enEuros(bon.montant_du)}</dd>
+        <dt className="text-gris">Facturé</dt><dd className="font-semibold">{bon.montant_facture === null ? 'jamais' : enEuros(bon.montant_facture)}</dd>
+      </dl>
+    </li>
   )
 }

@@ -4,7 +4,6 @@ import csv
 from pathlib import Path
 
 import pytest
-
 from relais.modele import ouvrir
 from relais.regles import calculer_facture
 from relais.regles.registre import REGLES
@@ -40,6 +39,15 @@ def emis_dans_l_export(bon):
 def test_montant_du_et_montant_emis(conn, bon, du, emis):
     assert emis_dans_l_export(bon) == pytest.approx(emis, abs=0.005)
     assert calculer_facture(conn, bon)["total_ht"] == pytest.approx(du, abs=0.005)
+
+
+def test_ly25_0646_ligne_par_ligne(conn):
+    lignes = calculer_facture(conn, "LY25-0646")["lignes"]
+    assert [(ligne["regle"]["code"], ligne["quantite"], ligne["prix_unitaire"], ligne["montant"]) for ligne in lignes] == [
+        ("DEPLACEMENT_RETOUR", 1, 0, 0),
+        ("MO_HORS_CONTRAT", 1, 86, 86),
+        ("PIECE_CATALOGUE", 1, 1158.52, 1158.52),
+    ]
 
 
 def test_la_piece_oubliee_vient_du_compte_rendu(conn):

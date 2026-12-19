@@ -13,15 +13,15 @@ const PAGES = [
   { vers: '/', nom: 'Dossiers' },
   { vers: '/t', nom: 'Dicter' },
   { vers: '/preuve', nom: 'Preuve' },
-  { vers: '/vision', nom: 'La suite' },
+  { vers: '/vision', nom: 'Vision' },
 ]
 
 function Entete() {
   return (
     <header className="border-b border-filet bg-white">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-1 px-4 py-2 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-1 px-4 py-2 sm:gap-x-8 sm:px-6">
         <Link to="/" className="flex min-h-11 items-center text-xl font-extrabold text-relais">Relais</Link>
-        <nav aria-label="Pages" className="flex gap-4 sm:gap-6">
+        <nav aria-label="Pages" className="flex gap-3 text-sm sm:gap-6 sm:text-base">
           {PAGES.map(({ vers, nom }) => (
             <NavLink key={vers} to={vers} end className="flex min-h-11 items-center border-b-2 border-transparent text-gris aria-[current=page]:border-relais aria-[current=page]:font-semibold aria-[current=page]:text-encre">
               {nom}

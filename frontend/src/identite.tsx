@@ -1,4 +1,5 @@
 import { createContext, use, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router-dom'
 
 /** Personnes fictives tirées de data/rh/salaries.csv. Le nom reste modifiable à l'écran. */
 const PROFILS = {
@@ -14,16 +15,18 @@ const CLE = 'relais.identite'
 const Contexte = createContext<{ identite: Identite; changer: (i: Identite) => void } | null>(null)
 
 /** sessionStorage : deux onglets peuvent jouer deux rôles différents pendant la démo. */
-function identiteEnregistree(): Identite {
-  const brut = sessionStorage.getItem(CLE)
-  return brut ? JSON.parse(brut) : { profil: 'service_client', nom: PROFILS.service_client.nom }
+function identiteEnregistree(): Identite | null {
+  return JSON.parse(sessionStorage.getItem(CLE) ?? 'null')
 }
 
 export function FournisseurIdentite({ children }: { children: ReactNode }) {
-  const [identite, setIdentite] = useState(identiteEnregistree)
+  const [choisie, setChoisie] = useState(identiteEnregistree)
+  const parDefaut: CleProfil = useLocation().pathname === '/t' ? 'technicien' : 'service_client'
+  const identite = choisie ?? { profil: parDefaut, nom: PROFILS[parDefaut].nom }
+
   function changer(suivante: Identite) {
     sessionStorage.setItem(CLE, JSON.stringify(suivante))
-    setIdentite(suivante)
+    setChoisie(suivante)
   }
   return <Contexte value={{ identite, changer }}>{children}</Contexte>
 }
@@ -47,7 +50,7 @@ export function ChoixIdentite() {
       <label htmlFor="profil" className="shrink-0 text-gris">Je suis</label>
       <select
         id="profil"
-        className="min-h-11 min-w-0 rounded-lg border border-filet bg-white px-2 text-base font-semibold"
+        className="min-h-11 shrink-0 rounded-lg border border-filet bg-white px-2 text-base font-semibold"
         value={identite.profil}
         onChange={(e) => {
           const profil = e.target.value as CleProfil

@@ -144,8 +144,11 @@ def prendre_devis(dossier_id: str, corps: Signature):
 
 @app.get("/api/preuve")
 def prouver(agence: Literal["lyon", "idf"], mois: Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]):
+    """Sans la liste complète des bons, trop lourde pour un téléphone : les exemples suffisent à l'écran."""
     with memoire.lecture() as conn:
-        return rejouer_mois(conn, agence, mois)
+        rejeu = rejouer_mois(conn, agence, mois)
+    del rejeu["bons"]
+    return rejeu
 
 
 @app.post("/api/demo/reset")

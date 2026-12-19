@@ -12,7 +12,7 @@ Construire la base : `uv run db/build_db.py` (environ 3 s, résultat identique �
 
 ## À savoir
 
-- **États** : `planifie`, `en_cours`, `en_attente_piece`, `facture_a_valider`, `facture`, `clos`.
+- **États** : `planifie`, `en_cours`, `en_attente_piece`, `facture_a_valider`, `facture_validee` (posé par l'API, jamais par la base), `facture`, `clos`.
 - **Tables d'écriture** : créées par le lot B, absentes de la base versionnée. `charger_dossier` ne les lit pas ;
   `demande_devis` vaut toujours `None`.
 - **Corrections** : les clés proposées par le lot B sont acceptées telles quelles. Une correction s'applique aux
@@ -27,6 +27,9 @@ Construire la base : `uv run db/build_db.py` (environ 3 s, résultat identique �
 - **`planning`** (créneau, pièce attendue, note) est rempli pour les dossiers `PLAN-…`.
 
 ## Forme de `rejouer_mois`
+
+Ne montrer comme preuve qu'un mois ancien : une facture de Lyon peut partir jusqu'à 85 jours après le passage, donc
+les oublis des mois d'octobre et novembre 2026 ne sont pas définitifs.
 
 `total`, `exclus` {motif: nombre}, `juste`, `oublie`, `a_tort`, `a_revoir`,
 `euros` {juste, oublie, a_tort, a_revoir, oublie_bons, oublie_pieces},

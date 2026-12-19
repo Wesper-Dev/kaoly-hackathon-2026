@@ -1,13 +1,13 @@
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
-// Sans RELAIS_API : le parcours tourne contre e2e/api-exemple.mjs (formes du § 6 de SPEC.md).
-// Avec RELAIS_API=<adresse> : il tourne contre cette API réelle, et modifie sa base de travail.
-const apiReelle = process.env.RELAIS_API
-const portEcrans = 5184
-const portExemple = 8799
+// Les parcours tournent contre la vraie API, sur une copie de travail de la vraie base, en mode secours (sans clé d'IA).
 const hote = '127.0.0.1'
+const portEcrans = 5184
+const portApi = 8799
 const ecrans = `http://${hote}:${portEcrans}`
-const api = apiReelle ?? `http://${hote}:${portExemple}`
+const api = `http://${hote}:${portApi}`
 
 export default defineConfig({
   testDir: 'e2e',
@@ -17,7 +17,12 @@ export default defineConfig({
   use: { baseURL: ecrans, locale: 'fr-FR', timezoneId: 'Europe/Paris', trace: 'retain-on-failure' },
   projects: [{ name: 'ordinateur', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
   webServer: [
-    ...(apiReelle ? [] : [{ command: 'node e2e/api-exemple.mjs', url: `${api}/api/sante`, env: { PORT: String(portExemple) } }]),
+    {
+      command: `uv run --project backend uvicorn relais.api:app --host ${hote} --port ${portApi}`,
+      cwd: '..',
+      url: `${api}/api/sante`,
+      env: { RELAIS_DB: join(tmpdir(), 'relais-e2e.sqlite'), LLM_API_KEY: '' },
+    },
     { command: `npx vite --host ${hote}`, url: ecrans, env: { RELAIS_API: api, PORT_ECRANS: String(portEcrans) } },
   ],
 })

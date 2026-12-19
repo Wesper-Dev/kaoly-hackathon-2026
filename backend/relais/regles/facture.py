@@ -3,7 +3,13 @@
 from relais.passage import Passage, PiecePosee
 from relais.regles.contrat import decrire, est_en_vigueur, inclut
 from relais.regles.registre import REGLES
-from relais.regles.tarif import HEURES_MINIMUM, TAUX_TVA, arrondir, duree_plausible, heures_facturees
+from relais.regles.tarif import (
+    HEURES_MINIMUM,
+    TAUX_TVA,
+    arrondir,
+    duree_plausible,
+    heures_facturees,
+)
 
 CHAMPS_CORRIGEABLES = ("quantite", "prix_unitaire")
 STATUTS_A_VENIR = ("planifiee", "en_cours", "en_attente_piece")

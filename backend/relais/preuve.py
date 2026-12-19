@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 
+from relais.connecteurs.rapprochement import DELAI_MAXIMUM_JOURS
 from relais.passage import Passage, lire_passage
 from relais.regles.contrat import est_en_vigueur
 from relais.regles.facture import MOTIFS_SANS_FACTURE, etablir_facture
@@ -94,6 +95,8 @@ def _rejouer_bon(conn, ligne, export: date) -> dict:
     else:
         resultat = classer(du, du_saisi, _hors_contrat(passage), facture,
                            clos=export - passage.jour > DELAI_DE_CLOTURE)
+    if resultat.classement == "oublie" and facture is None and _facture_concurrente(conn, passage, du):
+        resultat = Classement("a_revoir", "une facture sans référence du même montant, attribuée à un autre bon", du)
     return {
         "id": passage.id, "client": ligne["client"], "type": passage.type, "date": passage.jour.isoformat(),
         "classement": resultat.classement, "motif": resultat.motif, "ecart": resultat.euros, "montant_du": du,
@@ -102,6 +105,18 @@ def _rejouer_bon(conn, ligne, export: date) -> dict:
         "rapprochement": facture.rapprochement if facture else None, "calculable": not doutes,
         "sous_contrat": est_en_vigueur(passage.contrat, passage.jour), "compte_rendu": ligne["compte_rendu"],
     }
+
+
+def _facture_concurrente(conn, passage: Passage, du: float) -> bool:
+    """Une facture sans référence, même client et même montant, aurait pu être celle de ce bon."""
+    limite = passage.jour + timedelta(days=DELAI_MAXIMUM_JOURS)
+    return conn.execute(
+        """SELECT 1 FROM intervention voisin JOIN facture f ON f.intervention_id = voisin.id
+           WHERE voisin.client_id = (SELECT client_id FROM intervention WHERE id = ?)
+             AND f.rapprochement = 'client_date_montant' AND abs(f.montant_ht - ?) <= ?
+             AND f.date_facture BETWEEN ? AND ?""",
+        (passage.id, du, TOLERANCE_EUROS, passage.jour.isoformat(), limite.isoformat()),
+    ).fetchone() is not None
 
 
 def _sans_pieces_ecrites(passage: Passage) -> Passage:

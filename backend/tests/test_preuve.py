@@ -1,7 +1,6 @@
 """Rejeu d'un mois clos : le classement, puis les totaux sur les vraies données."""
 
 import pytest
-
 from relais.modele import ouvrir
 from relais.preuve import FactureEmise, classer, rejouer_mois
 
@@ -34,6 +33,19 @@ def test_classement(du, du_saisi, hors_contrat, facture, attendu):
 
 def test_un_bon_recent_sans_facture_est_un_retard_normal():
     assert classer(155, 155, 155, None, clos=False).classement == "exclus"
+
+
+def test_aucun_oubli_explicable_par_une_facture_sans_reference(preuve):
+    conn = ouvrir()
+    oublies = [bon for bon in preuve["bons"] if bon["classement"] == "oublie" and bon["facture"] is None]
+    assert oublies
+    for bon in oublies:
+        concurrentes = conn.execute(
+            """SELECT f.numero FROM intervention oublie JOIN facture f ON f.client_id = oublie.client_id
+               WHERE oublie.id = ? AND f.rapprochement = 'client_date_montant' AND abs(f.montant_ht - ?) <= 1
+                 AND julianday(f.date_facture) - julianday(oublie.date_intervention) BETWEEN 0 AND 75""",
+            (bon["id"], bon["montant_du"])).fetchall()
+        assert concurrentes == [], bon["id"]
 
 
 def test_chaque_bon_est_classe_une_seule_fois(preuve):

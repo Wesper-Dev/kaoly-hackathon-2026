@@ -3,7 +3,15 @@
 from pathlib import Path
 
 from relais.connecteurs.commun import (
-    Lot, jour, lire_contrats, lire_csv, lire_machines, lire_pieces_saisies, lire_planning, lire_salaries, nombre,
+    Lot,
+    jour,
+    lire_contrats,
+    lire_csv,
+    lire_machines,
+    lire_pieces_saisies,
+    lire_planning,
+    lire_salaries,
+    nombre,
     pieces_ecrites_non_saisies,
 )
 from relais.modele import Client, Facture, Intervention

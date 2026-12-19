@@ -151,10 +151,52 @@ def test_un_seul_preneur_quand_deux_cliquent_ensemble(client):
     assert sorted(codes) == [200] + [409] * 7
 
 
+def test_prendre_avant_la_dictee(client):
+    """Ordre de la démo : le service devis prend le dossier, puis le technicien dicte."""
+    pris = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Lucie"}).json()
+    assert (pris["responsable"]["nom"], pris["demande_devis"]) == ("Lucie", None)
+    assert pris["responsable"]["depuis"]
+    dossier = confirmer(client)
+    assert (dossier["responsable"]["nom"], dossier["demande_devis"]["etat"]) == ("Lucie", "transmise")
+
+
+def test_recherche_suit_l_etat_du_dossier(client):
+    confirmer(client)
+    client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Claire"})
+    assert [d["id"] for d in client.get("/api/dossiers", params={"etat": "facture_validee"}).json()] == [BON]
+
+
+def test_devis_suit_la_facture_validee(client):
+    confirmer(client)
+    dossier = client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Claire"}).json()
+    assert dossier["prochaine_action"] == {"libelle": "Prendre la demande de devis", "role": "devis"}
+
+
+def test_facture_bloquee_non_validable(client):
+    bon = client.get("/api/dossiers", params={"etat": "planifie"}).json()[0]["id"]
+    refus = client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": "Claire"})
+    assert refus.status_code == 409
+
+
+def test_recherche_au_catalogue(client):
+    trouvees = client.get("/api/catalogue", params={"q": "compresseur kalda"}).json()
+    assert "COMP-KAL-100" in [p["reference"] for p in trouvees]
+    assert all(p.keys() == {"reference", "libelle"} for p in trouvees)
+    assert len(client.get("/api/catalogue").json()) == 20
+    assert client.get("/api/catalogue", params={"q": "zzz"}).json() == []
+
+
+def test_choix_classes_par_poses_passees(client):
+    piece = dicter(client, "résistance remplacée")["pieces"][0]
+    assert piece["reference"] is None
+    assert len(piece["choix"]) == 5
+
+
 def test_preuve(client):
     preuve = client.get("/api/preuve", params={"agence": "lyon", "mois": "2026-09"})
     assert preuve.status_code == 200
     assert {"total", "exclus", "juste", "oublie", "a_tort", "a_revoir", "euros", "exemples"} <= preuve.json().keys()
+    assert "bons" not in preuve.json()
     assert client.get("/api/preuve", params={"agence": "lyon", "mois": "septembre"}).status_code == 422
     assert client.get("/api/preuve", params={"agence": "lille", "mois": "2026-09"}).status_code == 422
 

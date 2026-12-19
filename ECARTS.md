@@ -4,7 +4,49 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 
 ## Lot A — Moteur
 
+- **Lyon sur 24 mois, Paris sur 12** (§ 5 dit 12 pour les deux) : `LY25-0646` date de mars 2025, et les 1 721 factures
+  sans référence se rapprochent sur tout l'historique. La base reste sous 25 Mo.
+- **Pas de colonne `id_source`** : elle répétait `id`, qui est déjà l'identifiant du système source. `ligne_source` ajoutée.
+- **Pas de table `facture_ligne`** : aucun export ne donne le détail des factures émises.
+- **Tables d'écriture créées par l'API** (lot B), pas par `build_db.py`. `schema.sql` ne décrit que la lecture : il est
+  écrit à la main et exécuté par `build_db.py`, pour n'avoir qu'une définition.
+- **Tables `tarif`, `formule_contrat` et `meta` ajoutées** : tarifs et inclusions sont lus dans les documents de
+  `data/documents/`, jamais recopiés dans le code.
+- **`planning`** contient les passages planifiés. Les présences des techniciens ne sont pas chargées : rien ne les utilise.
+- **Fichiers ajoutés** : `backend/relais/passage.py` (données d'un passage et leur lecture, pour garder `regles/` sans accès
+  à la base hors du point d'entrée du § 13), `connecteurs/commun.py`, `connecteurs/rapprochement.py`, `db/mesurer.py`.
+- **Facture préparée** : champ `a_verifier` en plus, et lignes à 0 € pour montrer ce que le contrat inclut.
+- **Rejeu** : « toutes les interventions terminées » inclut les clients absents, qui peuvent être facturés. Les
+  passages annulés sont exclus.
+- **Client absent lors d'un retour ou d'un contrôle** : les conditions prévoient le seul déplacement, les factures
+  passées comptent davantage. Le moteur suit les conditions et classe ces bons « à revoir ».
+- **Majoration de 50 % (samedi, astreinte)** non appliquée : la grille dit qu'elle n'est pas suivie dans les exports.
+- **Rapprochement limité à 75 jours** après le passage : 3 factures de Lyon à référence connue, sur 24 mois, sont parties
+  plus tard.
+- **Index et recherche** : seuls les index utilisés par une requête sont gardés, pour tenir sous 25 Mo. La recherche par
+  texte parcourt la base (environ 60 ms mesurées).
+- **Python 3.12 ou plus** est nécessaire pour `db/build_db.py` ; `uv run` s'en charge.
+- **Contrats** : le registre ne garde que leur état actuel. Une formule changée en cours de route serait invisible.
+
 ## Lot B — IA et API
+
+- **`facture_preparee_ligne` n'existe pas** (§ 5) : la facture validée est figée en un seul document JSON dans
+  `facture_preparee`. Avant validation, rien n'est stocké : la facture est recalculée à chaque lecture, donc toujours à
+  jour des corrections.
+- **`intervention.etat` est mis à jour dans la copie de travail** (`facture_a_valider`, puis `facture_validee`) : la
+  recherche, le responsable et la prochaine action restent justes sans règle en double.
+- **`dossier.responsable_nom` remplace `responsable_id`** : sans compte utilisateur, « Je prends » signe d'un nom libre.
+- **« Je prends » fonctionne sans demande de devis** : la démo (§ 2) commence par ce geste, avant la dictée. Une demande
+  transmise ensuite reste à prendre.
+- **Portée d'une correction** : une quantité ne vaut que dans son dossier ; un prix de pièce vaut pour la même ligne du
+  catalogue, partout ; un autre prix vaut chez le même client. `qui-dautre` ne compte que les dossiers encore à valider.
+- **Route ajoutée : `GET /api/catalogue?q=`**, demandée par la session pilote. Le ticket porte aussi `mode`,
+  `motif_secours` et `pieces[].choix` (5 références au plus quand la dictée ne tranche pas).
+- **`journal` ne garde que le mode de lecture de chaque dictée** (IA ou secours, et pourquoi), sans le texte dicté. Le
+  reste est dans `evenement`.
+- **Limites** : les deux fournisseurs d'IA sont testés avec des réponses HTTP simulées, pas avec une vraie clé. Deux
+  joints de références différentes ont le même libellé au catalogue : sur une même facture, corriger le prix de l'un
+  corrige l'autre.
 
 ## Lot C — Écrans
 

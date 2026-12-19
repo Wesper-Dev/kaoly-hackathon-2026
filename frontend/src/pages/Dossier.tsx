@@ -3,7 +3,7 @@ import { api, type Contrat, type Dossier, type Evenement, type Sante } from '../
 import { useEnvoi, useLecture } from '../donnees.ts'
 import { Facture } from '../Facture.tsx'
 import { useAuteur } from '../identite.tsx'
-import { enDate, enJour, libelle } from '../libelles.ts'
+import { enDate, enJour, libelle, libelleEvenement } from '../libelles.ts'
 import { Alerte, Chargement, ConnexionPerdue } from '../ui.tsx'
 
 const PERIODE_MS = 1000
@@ -29,14 +29,12 @@ function DossierOuvert({ id }: { id: string }) {
       </header>
       <Temoin dossier={dossier} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
-          <Facture dossier={dossier} surChangement={remplacer} />
-          <LigneDeTemps evenements={dossier.evenements} />
-        </div>
-        <aside className="space-y-6">
+        <Facture dossier={dossier} surChangement={remplacer} />
+        <aside className="space-y-6 lg:row-span-2">
           <DemandeDevis dossier={dossier} surChangement={remplacer} />
           <Connu dossier={dossier} dateExport={sante?.date_base ?? null} />
         </aside>
+        <LigneDeTemps evenements={dossier.evenements} />
       </div>
     </div>
   )
@@ -48,7 +46,7 @@ function Temoin({ dossier: { responsable, prochaine_action, maj } }: { dossier: 
       <div>
         <dt className="text-sm text-white/80">Responsable du dossier</dt>
         <dd className="text-2xl font-bold">{responsable?.nom ?? 'Personne pour le moment'}</dd>
-        {responsable && <dd className="text-white/80">{libelle(responsable.role)}</dd>}
+        {responsable && <dd className="text-white/80">{libelle(responsable.role)}{responsable.depuis && `, depuis le ${enDate(responsable.depuis)}`}</dd>}
       </div>
       <div>
         <dt className="text-sm text-white/80">Prochaine action</dt>
@@ -69,26 +67,27 @@ function DemandeDevis({ dossier, surChangement }: PropsAction) {
   const auteur = useAuteur()
   const { enCours, erreur, envoyer } = useEnvoi()
   const demande = dossier.demande_devis
+  const prise = demande
+    ? { par: demande.pris_par, le: demande.pris_le }
+    : { par: dossier.responsable?.depuis && dossier.responsable.nom, le: dossier.responsable?.depuis }
   return (
     <section className="feuille" aria-labelledby="devis">
       <h2 id="devis" className="text-xl font-bold">Demande de devis</h2>
-      {!demande && <p className="mt-2 text-gris">Aucune demande sur ce dossier.</p>}
-      {demande && <p className="mt-2 text-lg">{demande.objet}</p>}
-      {demande && !demande.pris_par && (
-        <>
-          <p className="mt-1 text-alerte">Transmise au service devis. Personne ne l'a encore prise.</p>
-          <button type="button" className="bouton-plein mt-4 w-full" disabled={enCours} onClick={() => envoyer(async () => surChangement(await api.prendreDevis(dossier.id, auteur)))}>
-            Je prends
-          </button>
-        </>
-      )}
+      {demande
+        ? <><p className="mt-2 text-lg">{demande.objet}</p><p className="text-gris">Transmise au service devis le {enDate(demande.transmise_le)}</p></>
+        : <p className="mt-2 text-gris">Aucune demande pour l'instant. Le service devis peut déjà prendre le dossier.</p>}
       <div aria-live="polite">
-        {demande?.pris_par && (
+        {prise.par && (
           <p className="mt-3 rounded-lg bg-relais-clair px-4 py-3 font-semibold text-relais">
-            Pris par {demande.pris_par}{demande.pris_le && `, le ${enDate(demande.pris_le)}`}
+            Pris par {prise.par}{prise.le && `, le ${enDate(prise.le)}`}
           </p>
         )}
       </div>
+      {!prise.par && (
+        <button type="button" className="bouton-plein mt-4 w-full" disabled={enCours} onClick={() => envoyer(async () => surChangement(await api.prendreDevis(dossier.id, auteur)))}>
+          Je prends
+        </button>
+      )}
       {erreur && <div className="mt-3"><Alerte>{erreur}</Alerte></div>}
     </section>
   )
@@ -102,7 +101,7 @@ function Connu({ dossier: { machine, contrat }, dateExport }: { dossier: Dossier
       <div className="mt-3 divide-y divide-filet">
         <div className="pb-4">
           <h3 className="text-sm text-gris">Machine</h3>
-          <p className="font-semibold">{[machine?.type, machine?.marque].filter(Boolean).join(', ') || 'Non identifiée'}</p>
+          <p className="font-semibold">{[machine?.type, machine?.marque, machine?.modele].filter(Boolean).join(', ') || 'Non identifiée'}</p>
           {machine?.id && <p className="text-sm">{machine.id}</p>}
           {machine && <p className="mt-1 text-sm break-words text-gris">{provenance(machine.source)}</p>}
         </div>
@@ -144,7 +143,7 @@ function LigneDeTemps({ evenements }: { evenements: Evenement[] }) {
           <li key={e.date + e.type + e.texte} className="grid gap-x-5 sm:grid-cols-[11rem_1fr]">
             <time className="text-sm tabular-nums text-gris" dateTime={e.date}>{enDate(e.date)}</time>
             <div className="min-w-0">
-              <p className="font-semibold">{[libelle(e.type), e.auteur].filter(Boolean).join(' · ')}</p>
+              <p className="font-semibold">{[libelleEvenement(e.type), e.auteur].filter(Boolean).join(' · ')}</p>
               <p>{e.texte}</p>
               <p className="text-sm break-words text-gris">{e.source}</p>
             </div>

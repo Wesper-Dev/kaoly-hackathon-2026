@@ -13,8 +13,7 @@ export function Accueil() {
       <Titre aide="Relais nomme un responsable, prépare la facture et garde la trace de chaque décision.">
         Chaque dossier a quelqu'un qui le tient.
       </Titre>
-      <Recherche lien={(id) => '/d/' + encodeURIComponent(id)} />
-      <section aria-labelledby="demo" className="mt-12">
+      <section aria-labelledby="demo" className="mb-12">
         <h2 id="demo" className="text-xl font-bold">Voir la démonstration</h2>
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <Moment vers={'/t?dossier=' + BON_DEMO} titre="Dicter un compte rendu">
@@ -24,8 +23,10 @@ export function Accueil() {
             Le bon {BON_DEMO}, à Lyon : la facture préparée, règle par règle, face à celle d'origine.
           </Moment>
         </div>
-        <RemiseAZero />
       </section>
+      <h2 className="mb-4 text-xl font-bold">Chercher un dossier</h2>
+      <Recherche lien={(id) => '/d/' + encodeURIComponent(id)} />
+      <RemiseAZero />
     </>
   )
 }
