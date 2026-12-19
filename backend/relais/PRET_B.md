@@ -11,7 +11,9 @@ Lancer depuis la racine de `relais/` : `uv run --project backend uvicorn relais.
 - `ticket.pieces[].choix` : au plus 5 références, les plus posées sur ce genre de machine d'abord, quand `reference` vaut `null`. Pour le reste : `GET /api/catalogue?q=`.
 - `responsable.depuis` : heure du « Je prends ». `ligne.correction` : qui a corrigé, quand, pourquoi, même si la correction vient d'un autre dossier.
 - `facture_preparee.a_verifier` : doutes du moteur à afficher, non bloquants.
-- Erreurs : 404, 409 ou 422 avec `{"detail": "texte français"}`. Dates écrites par Relais en ISO avec fuseau (UTC).
+- `auteur` : salarié en poste (nom exact de l'export RH) ou rôle « Technicien », « Comptabilité », « Service devis », « Service client » ; sinon 422.
+- 60 écritures par minute et par adresse, dictées comprises ; au-delà, 429. `POST /demo/reset` : 403 si `RELAIS_DEMO` ne vaut pas 1.
+- Erreurs : 403, 404, 409, 422 ou 429 avec `{"detail": "texte français"}`. Dates écrites par Relais en ISO avec fuseau (UTC).
 - `RELAIS_DB` : copie de travail (par défaut dans le dossier temporaire du système). La base de départ n'est jamais modifiée.
 - Réponses ci-dessous obtenues sur le serveur lancé, dans cet ordre, après `POST /demo/reset` ; les plus longues sont coupées.
 
@@ -462,7 +464,9 @@ Réponse 200 :
  "demande_devis": {
   "objet": "Une vitrine neuve"
  },
- "a_confirmer": []
+ "a_confirmer": [
+  "Référence COMP-KAL-100 reprise du dossier, non dictée"
+ ]
 }
 ```
 
@@ -512,7 +516,7 @@ Réponse 200 :
 
 ## POST /api/dossiers/LY25-0646/ticket
 
-Corps : `{"ticket":{"mode":"secours","motif_secours":"Aucune clé d'IA configurée","pieces":[{"reference":"COMP-KAL-100","libelle":"Compresseur hermétique Kalda 100","quantite":1,"confiance":1,"extrait":"J'ai remplacé le compresseur","choix":[]}],"pieces_a_commander":[],"duree_heures":1,"resolu":true,"demande_devis":{"objet":"Une vitrine neuve"},"a_confirmer":[]},"auteur":"Technicien RMA"}`
+Corps : `{"ticket":{"mode":"secours","motif_secours":"Aucune clé d'IA configurée","pieces":[{"reference":"COMP-KAL-100","libelle":"Compresseur hermétique Kalda 100","quantite":1,"confiance":1,"extrait":"J'ai remplacé le compresseur","choix":[]}],"pieces_a_commander":[],"duree_heures":1,"resolu":true,"demande_devis":{"objet":"Une vitrine neuve"},"a_confirmer":[]},"auteur":"Romain Maillard"}`
 
 Réponse 200 :
 ```json
@@ -522,7 +526,7 @@ Réponse 200 :
  "etat": "facture_a_valider",
  "type": "revisite",
  "date": "2025-03-04",
- "maj": "2026-12-19T12:07:29.201+00:00",
+ "maj": "2026-12-19T12:12:36.837+00:00",
  "client": {
   "id": "411LY1880",
   "nom": "Grand Hôtel Ambre Nord 3",
@@ -576,15 +580,15 @@ Réponse 200 :
   },
   {
    "type": "compte_rendu",
-   "date": "2026-12-19T12:07:29.201+00:00",
-   "auteur": "Technicien RMA",
+   "date": "2026-12-19T12:12:36.837+00:00",
+   "auteur": "Romain Maillard",
    "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
    "source": "Relais"
   },
   {
    "type": "devis",
-   "date": "2026-12-19T12:07:29.201+00:00",
-   "auteur": "Technicien RMA",
+   "date": "2026-12-19T12:12:36.837+00:00",
+   "auteur": "Romain Maillard",
    "texte": "Demande transmise au service devis : Une vitrine neuve",
    "source": "Relais"
   }
@@ -651,7 +655,7 @@ Réponse 200 :
  "demande_devis": {
   "objet": "Une vitrine neuve",
   "etat": "transmise",
-  "transmise_le": "2026-12-19T12:07:29.201+00:00",
+  "transmise_le": "2026-12-19T12:12:36.837+00:00",
   "pris_par": null,
   "pris_le": null
  },
@@ -675,8 +679,8 @@ Réponse 200 :
    "objet": "Une vitrine neuve"
   },
   "a_confirmer": [],
-  "auteur": "Technicien RMA",
-  "date": "2026-12-19T12:07:29.201+00:00"
+  "auteur": "Romain Maillard",
+  "date": "2026-12-19T12:12:36.837+00:00"
  }
 }
 ```
@@ -741,7 +745,7 @@ Réponse 200 :
 
 ## POST /api/dossiers/LY25-0646/facture/corriger
 
-Corps : `{"ligne_id":3,"champ":"quantite","valeur":2,"raison":"Deux compresseurs posés","auteur":"Comptable Lyon"}`
+Corps : `{"ligne_id":3,"champ":"quantite","valeur":2,"raison":"Deux compresseurs posés","auteur":"Maxime Rodriguez"}`
 
 Réponse 200 :
 ```json
@@ -758,8 +762,8 @@ Réponse 200 :
   "ancienne_valeur": 1,
   "valeur": 2,
   "raison": "Deux compresseurs posés",
-  "auteur": "Comptable Lyon",
-  "date": "2026-12-19T12:07:29.285+00:00"
+  "auteur": "Maxime Rodriguez",
+  "date": "2026-12-19T12:12:36.920+00:00"
  },
  "dossier": {
   "id": "LY25-0646",
@@ -767,7 +771,7 @@ Réponse 200 :
   "etat": "facture_a_valider",
   "type": "revisite",
   "date": "2025-03-04",
-  "maj": "2026-12-19T12:07:29.285+00:00",
+  "maj": "2026-12-19T12:12:36.920+00:00",
   "client": {
    "id": "411LY1880",
    "nom": "Grand Hôtel Ambre Nord 3",
@@ -821,22 +825,22 @@ Réponse 200 :
    },
    {
     "type": "compte_rendu",
-    "date": "2026-12-19T12:07:29.201+00:00",
-    "auteur": "Technicien RMA",
+    "date": "2026-12-19T12:12:36.837+00:00",
+    "auteur": "Romain Maillard",
     "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
     "source": "Relais"
    },
    {
     "type": "devis",
-    "date": "2026-12-19T12:07:29.201+00:00",
-    "auteur": "Technicien RMA",
+    "date": "2026-12-19T12:12:36.837+00:00",
+    "auteur": "Romain Maillard",
     "texte": "Demande transmise au service devis : Une vitrine neuve",
     "source": "Relais"
    },
    {
     "type": "correction",
-    "date": "2026-12-19T12:07:29.285+00:00",
-    "auteur": "Comptable Lyon",
+    "date": "2026-12-19T12:12:36.920+00:00",
+    "auteur": "Maxime Rodriguez",
     "texte": "Compresseur hermétique Kalda 100, quantite : 1 → 2. Raison : Deux compresseurs posés",
     "source": "Relais"
    }
@@ -898,8 +902,8 @@ Réponse 200 :
       "champ": "quantite",
       "ancienne_valeur": 1,
       "raison": "Deux compresseurs posés",
-      "auteur": "Comptable Lyon",
-      "date": "2026-12-19T12:07:29.285+00:00"
+      "auteur": "Maxime Rodriguez",
+      "date": "2026-12-19T12:12:36.920+00:00"
      }
     }
    ],
@@ -910,7 +914,7 @@ Réponse 200 :
   "demande_devis": {
    "objet": "Une vitrine neuve",
    "etat": "transmise",
-   "transmise_le": "2026-12-19T12:07:29.201+00:00",
+   "transmise_le": "2026-12-19T12:12:36.837+00:00",
    "pris_par": null,
    "pris_le": null
   },
@@ -934,8 +938,8 @@ Réponse 200 :
     "objet": "Une vitrine neuve"
    },
    "a_confirmer": [],
-   "auteur": "Technicien RMA",
-   "date": "2026-12-19T12:07:29.201+00:00"
+   "auteur": "Romain Maillard",
+   "date": "2026-12-19T12:12:36.837+00:00"
   }
  }
 }
@@ -958,8 +962,8 @@ Réponse 200 :
   "ancienne_valeur": 1,
   "valeur": 2,
   "raison": "Deux compresseurs posés",
-  "auteur": "Comptable Lyon",
-  "date": "2026-12-19T12:07:29.285+00:00"
+  "auteur": "Maxime Rodriguez",
+  "date": "2026-12-19T12:12:36.920+00:00"
  },
  "nombre": 0,
  "dossiers": [],
@@ -969,7 +973,7 @@ Réponse 200 :
 
 ## POST /api/dossiers/LY25-0646/devis/prendre
 
-Corps : `{"auteur":"Service devis"}`
+Corps : `{"auteur":"Loïc Riviere"}`
 
 Réponse 200 :
 ```json
@@ -979,7 +983,7 @@ Réponse 200 :
  "etat": "facture_a_valider",
  "type": "revisite",
  "date": "2025-03-04",
- "maj": "2026-12-19T12:07:29.378+00:00",
+ "maj": "2026-12-19T12:12:37.005+00:00",
  "client": {
   "id": "411LY1880",
   "nom": "Grand Hôtel Ambre Nord 3",
@@ -999,9 +1003,9 @@ Réponse 200 :
  "contrat": null,
  "responsable": {
   "id": null,
-  "nom": "Service devis",
+  "nom": "Loïc Riviere",
   "role": "devis",
-  "depuis": "2026-12-19T12:07:29.378+00:00"
+  "depuis": "2026-12-19T12:12:37.005+00:00"
  },
  "evenements": [
   {
@@ -1034,30 +1038,30 @@ Réponse 200 :
   },
   {
    "type": "compte_rendu",
-   "date": "2026-12-19T12:07:29.201+00:00",
-   "auteur": "Technicien RMA",
+   "date": "2026-12-19T12:12:36.837+00:00",
+   "auteur": "Romain Maillard",
    "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
    "source": "Relais"
   },
   {
    "type": "devis",
-   "date": "2026-12-19T12:07:29.201+00:00",
-   "auteur": "Technicien RMA",
+   "date": "2026-12-19T12:12:36.837+00:00",
+   "auteur": "Romain Maillard",
    "texte": "Demande transmise au service devis : Une vitrine neuve",
    "source": "Relais"
   },
   {
    "type": "correction",
-   "date": "2026-12-19T12:07:29.285+00:00",
-   "auteur": "Comptable Lyon",
+   "date": "2026-12-19T12:12:36.920+00:00",
+   "auteur": "Maxime Rodriguez",
    "texte": "Compresseur hermétique Kalda 100, quantite : 1 → 2. Raison : Deux compresseurs posés",
    "source": "Relais"
   },
   {
    "type": "prise_en_charge",
-   "date": "2026-12-19T12:07:29.378+00:00",
-   "auteur": "Service devis",
-   "texte": "Service devis prend le dossier",
+   "date": "2026-12-19T12:12:37.005+00:00",
+   "auteur": "Loïc Riviere",
+   "texte": "Loïc Riviere prend le dossier",
    "source": "Relais"
   }
  ],
@@ -1118,8 +1122,8 @@ Réponse 200 :
      "champ": "quantite",
      "ancienne_valeur": 1,
      "raison": "Deux compresseurs posés",
-     "auteur": "Comptable Lyon",
-     "date": "2026-12-19T12:07:29.285+00:00"
+     "auteur": "Maxime Rodriguez",
+     "date": "2026-12-19T12:12:36.920+00:00"
     }
    }
   ],
@@ -1130,9 +1134,9 @@ Réponse 200 :
  "demande_devis": {
   "objet": "Une vitrine neuve",
   "etat": "prise",
-  "transmise_le": "2026-12-19T12:07:29.201+00:00",
-  "pris_par": "Service devis",
-  "pris_le": "2026-12-19T12:07:29.378+00:00"
+  "transmise_le": "2026-12-19T12:12:36.837+00:00",
+  "pris_par": "Loïc Riviere",
+  "pris_le": "2026-12-19T12:12:37.005+00:00"
  },
  "ticket": {
   "mode": "secours",
@@ -1154,15 +1158,15 @@ Réponse 200 :
    "objet": "Une vitrine neuve"
   },
   "a_confirmer": [],
-  "auteur": "Technicien RMA",
-  "date": "2026-12-19T12:07:29.201+00:00"
+  "auteur": "Romain Maillard",
+  "date": "2026-12-19T12:12:36.837+00:00"
  }
 }
 ```
 
 ## POST /api/dossiers/LY25-0646/facture/valider
 
-Corps : `{"auteur":"Comptable Lyon"}`
+Corps : `{"auteur":"Maxime Rodriguez"}`
 
 Réponse 200 :
 ```json
@@ -1172,7 +1176,7 @@ Réponse 200 :
  "etat": "facture_validee",
  "type": "revisite",
  "date": "2025-03-04",
- "maj": "2026-12-19T12:07:29.426+00:00",
+ "maj": "2026-12-19T12:12:37.047+00:00",
  "client": {
   "id": "411LY1880",
   "nom": "Grand Hôtel Ambre Nord 3",
@@ -1192,9 +1196,9 @@ Réponse 200 :
  "contrat": null,
  "responsable": {
   "id": null,
-  "nom": "Service devis",
+  "nom": "Loïc Riviere",
   "role": "devis",
-  "depuis": "2026-12-19T12:07:29.378+00:00"
+  "depuis": "2026-12-19T12:12:37.005+00:00"
  },
  "evenements": [
   {
@@ -1227,36 +1231,36 @@ Réponse 200 :
   },
   {
    "type": "compte_rendu",
-   "date": "2026-12-19T12:07:29.201+00:00",
-   "auteur": "Technicien RMA",
+   "date": "2026-12-19T12:12:36.837+00:00",
+   "auteur": "Romain Maillard",
    "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
    "source": "Relais"
   },
   {
    "type": "devis",
-   "date": "2026-12-19T12:07:29.201+00:00",
-   "auteur": "Technicien RMA",
+   "date": "2026-12-19T12:12:36.837+00:00",
+   "auteur": "Romain Maillard",
    "texte": "Demande transmise au service devis : Une vitrine neuve",
    "source": "Relais"
   },
   {
    "type": "correction",
-   "date": "2026-12-19T12:07:29.285+00:00",
-   "auteur": "Comptable Lyon",
+   "date": "2026-12-19T12:12:36.920+00:00",
+   "auteur": "Maxime Rodriguez",
    "texte": "Compresseur hermétique Kalda 100, quantite : 1 → 2. Raison : Deux compresseurs posés",
    "source": "Relais"
   },
   {
    "type": "prise_en_charge",
-   "date": "2026-12-19T12:07:29.378+00:00",
-   "auteur": "Service devis",
-   "texte": "Service devis prend le dossier",
+   "date": "2026-12-19T12:12:37.005+00:00",
+   "auteur": "Loïc Riviere",
+   "texte": "Loïc Riviere prend le dossier",
    "source": "Relais"
   },
   {
    "type": "validation",
-   "date": "2026-12-19T12:07:29.426+00:00",
-   "auteur": "Comptable Lyon",
+   "date": "2026-12-19T12:12:37.047+00:00",
+   "auteur": "Maxime Rodriguez",
    "texte": "Facture validée : 2403.04 € HT",
    "source": "Relais"
   }
@@ -1318,21 +1322,21 @@ Réponse 200 :
      "champ": "quantite",
      "ancienne_valeur": 1,
      "raison": "Deux compresseurs posés",
-     "auteur": "Comptable Lyon",
-     "date": "2026-12-19T12:07:29.285+00:00"
+     "auteur": "Maxime Rodriguez",
+     "date": "2026-12-19T12:12:36.920+00:00"
     }
    }
   ],
   "etat": "validee",
-  "validee_par": "Comptable Lyon",
-  "validee_le": "2026-12-19T12:07:29.426+00:00"
+  "validee_par": "Maxime Rodriguez",
+  "validee_le": "2026-12-19T12:12:37.047+00:00"
  },
  "demande_devis": {
   "objet": "Une vitrine neuve",
   "etat": "prise",
-  "transmise_le": "2026-12-19T12:07:29.201+00:00",
-  "pris_par": "Service devis",
-  "pris_le": "2026-12-19T12:07:29.378+00:00"
+  "transmise_le": "2026-12-19T12:12:36.837+00:00",
+  "pris_par": "Loïc Riviere",
+  "pris_le": "2026-12-19T12:12:37.005+00:00"
  },
  "ticket": {
   "mode": "secours",
@@ -1354,8 +1358,8 @@ Réponse 200 :
    "objet": "Une vitrine neuve"
   },
   "a_confirmer": [],
-  "auteur": "Technicien RMA",
-  "date": "2026-12-19T12:07:29.201+00:00"
+  "auteur": "Romain Maillard",
+  "date": "2026-12-19T12:12:36.837+00:00"
  }
 }
 ```

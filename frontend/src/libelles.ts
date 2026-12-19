@@ -64,6 +64,10 @@ export function enDate(iso: string): string {
   return heure === '00:00' ? jour : `${jour} à ${heure}`
 }
 
+export function enPeriode(debut: string, fin: string | null): string {
+  return fin ? `du ${enJour(debut)} au ${enJour(fin)}` : `depuis le ${enJour(debut)}`
+}
+
 export function enMois(mois: string): string {
   return new Date(mois + '-01T00:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 }

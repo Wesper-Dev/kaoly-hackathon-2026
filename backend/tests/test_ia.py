@@ -113,8 +113,9 @@ def test_cinq_choix_au_plus_les_plus_poses_d_abord():
 
 
 def test_reference_deja_ecrite_sur_le_bon():
-    piece = comprendre("compresseur remplacé, ok", {"marque": None}, ["COMP-KAL-100"]).pieces[0]
-    assert (piece.reference, piece.confiance) == ("COMP-KAL-100", 1)
+    ticket = comprendre("compresseur remplacé, ok", {"marque": None}, ["COMP-KAL-100"])
+    assert ticket.pieces[0].reference == "COMP-KAL-100"
+    assert "Référence COMP-KAL-100 reprise du dossier, non dictée" in ticket.a_confirmer
 
 
 def test_reference_dictee_absente_du_catalogue():
@@ -125,6 +126,12 @@ def test_reference_dictee_absente_du_catalogue():
 
 def test_quantite_non_dite():
     ticket = comprendre("compresseur COMP-KAL-100 remplacé")
+    assert ticket.pieces[0].quantite == 1
+    assert any("uantité" in question for question in ticket.a_confirmer)
+
+
+def test_quantite_absurde_a_confirmer():
+    ticket = comprendre("J'ai posé 5000 joints JOINT-UNI-100")
     assert ticket.pieces[0].quantite == 1
     assert any("uantité" in question for question in ticket.a_confirmer)
 
@@ -233,6 +240,13 @@ def test_echec_du_fournisseur_bascule_en_secours(monkeypatch, traiter):
     assert ticket.motif_secours
     assert "cle-de-test" not in ticket.motif_secours
     assert refs(ticket.pieces) == ["COMP-KAL-100"]
+
+
+def test_echec_journalise_sans_la_cle(monkeypatch, caplog):
+    brancher(monkeypatch, "openrouter", lambda r: httpx.Response(402, text="crédit épuisé pour cle-de-test"))
+    comprendre("rien")
+    assert "402" in caplog.text and "crédit épuisé" in caplog.text
+    assert "cle-de-test" not in caplog.text
 
 
 def test_fournisseur_inconnu(monkeypatch):

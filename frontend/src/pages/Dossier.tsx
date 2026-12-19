@@ -3,7 +3,7 @@ import { api, type Contrat, type Dossier, type Evenement, type Sante } from '../
 import { useEnvoi, useLecture } from '../donnees.ts'
 import { Facture } from '../Facture.tsx'
 import { useAuteur } from '../identite.tsx'
-import { enDate, enJour, libelle, libelleEvenement } from '../libelles.ts'
+import { enDate, enJour, enPeriode, libelle, libelleEvenement } from '../libelles.ts'
 import { Alerte, Chargement, ConnexionPerdue } from '../ui.tsx'
 
 const PERIODE_MS = 1000
@@ -28,7 +28,7 @@ function DossierOuvert({ id }: { id: string }) {
         {dossier.client.ville && <p className="text-gris">{dossier.client.ville}</p>}
       </header>
       <Temoin dossier={dossier} />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Facture dossier={dossier} surChangement={remplacer} />
         <aside className="space-y-6 lg:row-span-2">
           <DemandeDevis dossier={dossier} surChangement={remplacer} />
@@ -122,8 +122,9 @@ function ResumeContrat({ contrat, provenance }: { contrat: Contrat; provenance: 
   ]
   return (
     <>
-      <p className="font-semibold">{libelle(contrat.formule)}</p>
-      <p>du {enJour(contrat.debut)} au {enJour(contrat.fin)}</p>
+      <p className="font-semibold">{contrat.formule}</p>
+      <p>{enPeriode(contrat.debut, contrat.fin)}</p>
+      {!contrat.actif && <p className="text-alerte">Pas en vigueur le jour de l'intervention</p>}
       <ul className="mt-1">
         {postes.map(({ nom, couvert }) => <li key={nom}>{nom} : {couvert ? 'compris' : 'à facturer'}</li>)}
       </ul>

@@ -1,27 +1,28 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, type Contrat, type Dossier, type Doute, type LigneFacture } from './api.ts'
+import { api, type Contrat, type Dossier, type Doute, type FacturePreparee, type LigneFacture } from './api.ts'
 import { useEnvoi } from './donnees.ts'
 import { useAuteur } from './identite.tsx'
-import { enDate, enEuros, enJour, enNombre, libelle } from './libelles.ts'
+import { enDate, enEuros, enJour, enNombre, enPeriode, libelle } from './libelles.ts'
 import { Alerte, Attention, ModeSecours } from './ui.tsx'
 
 type Props = { dossier: Dossier; surChangement: (dossier: Dossier) => void }
 
 export function Facture({ dossier, surChangement }: Props) {
   const facture = dossier.facture_preparee
+  const preparee = facture !== null && facture.lignes.length > 0
   return (
     <section className="feuille" aria-labelledby="facture">
       <h2 id="facture" className="text-xl font-bold">Facture préparée</h2>
       {dossier.ticket?.mode === 'secours' && <div className="mt-3"><ModeSecours motif={dossier.ticket.motif_secours} /></div>}
-      {!facture && (
+      {facture?.bloquee && <div className="mt-3"><Attention>{!rienAFacturer(facture) && <strong>Facture bloquée. </strong>}{facture.motif}</Attention></div>}
+      {facture && facture.a_verifier.length > 0 && <Doutes doutes={facture.a_verifier} />}
+      {!preparee && (
         <p className="mt-2 text-gris">
-          Pas encore de facture. <Link className="lien" to={'/t?dossier=' + encodeURIComponent(dossier.id)}>Dicter le compte rendu</Link>
+          Pas encore de facture. {dossier.prochaine_action?.role === 'technicien' && <Link className="lien" to={'/t?dossier=' + encodeURIComponent(dossier.id)}>Dicter le compte rendu</Link>}
         </p>
       )}
-      {facture?.bloquee && <div className="mt-3"><Attention><strong>Facture bloquée.</strong> {facture.motif}</Attention></div>}
-      {facture && facture.a_verifier.length > 0 && <Doutes doutes={facture.a_verifier} />}
-      {facture && (
+      {facture && preparee && (
         <>
           <p className="mt-1 text-gris">Ouvre une ligne pour voir sa règle.</p>
           <ul className="mt-3 divide-y divide-filet border-y border-filet">
@@ -59,6 +60,9 @@ function Totaux({ total_ht, tva, total_ttc }: { total_ht: number; tva: number; t
   )
 }
 
+/** Tout est compris dans le contrat : il reste à une personne de le confirmer. */
+export const rienAFacturer = (facture: FacturePreparee) => facture.lignes.length > 0 && facture.total_ht === 0
+
 function Validation({ dossier, surChangement }: Props) {
   const auteur = useAuteur()
   const { enCours, erreur, envoyer } = useEnvoi()
@@ -70,12 +74,12 @@ function Validation({ dossier, surChangement }: Props) {
       </p>
     )
   }
-  const rienAFacturer = facture.lignes.length > 0 && facture.total_ht === 0
-  if (dossier.etat !== 'facture_a_valider' || (facture.bloquee && !rienAFacturer)) return null
+  const sansMontant = rienAFacturer(facture)
+  if (dossier.etat !== 'facture_a_valider' || (facture.bloquee && !sansMontant)) return null
   return (
     <div className="mt-5 space-y-3">
       <button type="button" className="bouton-plein w-full" disabled={enCours} onClick={() => envoyer(async () => surChangement(await api.valider(dossier.id, auteur)))}>
-        {rienAFacturer ? 'Confirmer : rien à facturer' : 'Valider la facture'}
+        {sansMontant ? 'Confirmer : rien à facturer' : 'Valider la facture'}
       </button>
       <p className="text-sm text-gris">Signé {auteur}. Rien n'est envoyé au client.</p>
       {erreur && <Alerte>{erreur}</Alerte>}
@@ -146,7 +150,8 @@ function ReglePourquoi({ ligne, dossier: { machine, contrat } }: { ligne: LigneF
 
 function phraseContrat(contrat: Contrat | null): string {
   if (!contrat) return "Aucun contrat à la date de l'intervention"
-  return `${libelle(contrat.formule)}, du ${enJour(contrat.debut)} au ${enJour(contrat.fin)}`
+  const contratDate = `${contrat.formule}, ${enPeriode(contrat.debut, contrat.fin)}`
+  return contrat.actif ? contratDate : `${contratDate} : pas en vigueur le jour de l'intervention`
 }
 
 const CHAMPS = ['quantite', 'prix_unitaire'] as const

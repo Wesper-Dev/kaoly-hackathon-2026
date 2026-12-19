@@ -4,6 +4,7 @@ Tout est écrit dans une copie de travail ; la base de départ n'est jamais modi
 """
 
 import json
+import math
 import os
 import shutil
 import tempfile
@@ -13,6 +14,8 @@ from pathlib import Path
 
 from relais.modele import BASE_DE_DEPART, charger_dossier, ouvrir, sans_accent
 from relais.regles import calculer_facture
+
+ROLES = ("Technicien", "Comptabilité", "Service devis", "Service client")
 
 TABLES = """
 CREATE TABLE IF NOT EXISTS dossier (
@@ -104,6 +107,16 @@ def ecriture():
         conn.execute("BEGIN IMMEDIATE")
         with conn:
             yield conn
+
+
+@contextmanager
+def ecriture_signee(auteur: str):
+    """Sans compte utilisateur, la signature est déclarée : un salarié en poste ou un rôle de démonstration."""
+    with ecriture() as conn:
+        en_poste = conn.execute("SELECT 1 FROM salarie WHERE nom = ? AND date_sortie IS NULL", (auteur,)).fetchone()
+        if auteur not in ROLES and not en_poste:
+            raise Invalide(f"Signature inconnue : choisir un salarié en poste ou un rôle ({', '.join(ROLES)})")
+        yield conn
 
 
 def maintenant() -> str:
@@ -206,6 +219,12 @@ def enregistrer_ticket(conn, dossier_id: str, ticket: dict, auteur: str) -> None
     conn.execute("DELETE FROM demande_devis WHERE dossier_id = ? AND pris_par IS NULL", (dossier_id,))
     if ticket["demande_devis"]:
         transmettre_devis(conn, dossier_id, ticket["demande_devis"]["objet"], auteur)
+    exiger_totaux_finis(calculer(conn, dossier_id))
+
+
+def exiger_totaux_finis(facture: dict) -> None:
+    if not all(math.isfinite(facture[total]) for total in ("total_ht", "tva", "total_ttc")):
+        raise Invalide("Le total calculé n'est pas un nombre valable : vérifier les quantités et les prix")
 
 
 def exiger_references(conn, pieces: list[dict]) -> None:
@@ -285,6 +304,7 @@ def corriger(conn, dossier_id: str, ligne_id: int, champ: str, valeur: float, ra
         (ligne_id, ligne["regle"]["code"], ligne["regle"]["source"], ligne["libelle"], champ, ligne[champ], valeur,
          raison, auteur, date, dossier_id))
     changer_etat(conn, dossier_id, "facture_a_valider")
+    exiger_totaux_finis(calculer(conn, dossier_id))
     return lire_correction(conn, curseur.lastrowid)
 
 

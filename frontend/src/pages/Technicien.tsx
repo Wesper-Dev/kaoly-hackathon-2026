@@ -4,6 +4,7 @@ import { api, type Dossier, type Ticket } from '../api.ts'
 import { dicteeDisponible, useDictee } from '../dictee.ts'
 import { useEnvoi, useLecture } from '../donnees.ts'
 import { useAuteur } from '../identite.tsx'
+import { rienAFacturer } from '../Facture.tsx'
 import { enEuros } from '../libelles.ts'
 import { Recherche } from '../Recherche.tsx'
 import { RelectureTicket } from '../RelectureTicket.tsx'
@@ -133,7 +134,7 @@ function Suite({ dossier }: { dossier: Dossier }) {
 
 function phraseFacture({ facture_preparee: facture }: Dossier): string {
   if (!facture) return "Aucune facture n'a été préparée."
-  if (facture.bloquee) return `Facture bloquée : ${facture.motif ?? 'à vérifier par la comptabilité'}`
+  if (facture.bloquee) return rienAFacturer(facture) ? `${facture.motif}` : `Facture bloquée : ${facture.motif}`
   return `Facture préparée : ${enEuros(facture.total_ht)} HT. Rien ne part sans validation.`
 }
 

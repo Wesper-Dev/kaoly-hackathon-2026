@@ -49,7 +49,8 @@ export type Ticket = {
 export type Contrat = {
   formule: string
   debut: string
-  fin: string
+  fin: string | null
+  actif: boolean
   couvre: { deplacement: boolean; main_oeuvre: boolean; pieces: boolean }
   source: string
 }

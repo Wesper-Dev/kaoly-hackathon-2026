@@ -44,11 +44,33 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   `motif_secours` et `pieces[].choix` (5 références au plus quand la dictée ne tranche pas).
 - **`journal` ne garde que le mode de lecture de chaque dictée** (IA ou secours, et pourquoi), sans le texte dicté. Le
   reste est dans `evenement`.
+- **`/preuve` renvoie les exemples, pas la liste `bons`** de `rejouer_mois` (jusqu'à 490 Ko).
+- **`qui-dautre` soustrait deux totaux dans `memoire.py`** (avec et sans la correction) et additionne les écarts ; les
+  totaux eux-mêmes viennent de `regles/`.
+- **Aucune authentification, c'est voulu** (règlement : pas de mur de connexion). En contrepartie : `auteur` doit être un
+  salarié en poste dans l'export RH ou un des quatre rôles de démonstration ; quantités et prix bornés ; totaux
+  vérifiés avant enregistrement ; 60 écritures par minute et par adresse. La signature reste déclarée, pas prouvée, et
+  l'adresse vient de `X-Forwarded-For`, qu'un client peut falsifier.
+- **`RELAIS_DEMO`** (1 par défaut) : à toute autre valeur, `POST /api/demo/reset` répond 403.
+- **Référence non dictée** : si le dossier cite déjà une seule pièce de cette famille, elle est proposée, et
+  `a_confirmer` dit qu'elle vient du dossier et non de la dictée (cas de `LY25-0646`).
 - **Limites** : les deux fournisseurs d'IA sont testés avec des réponses HTTP simulées, pas avec une vraie clé. Deux
   joints de références différentes ont le même libellé au catalogue : sur une même facture, corriger le prix de l'un
   corrige l'autre.
 
 ## Lot C — Écrans
+
+- **« Je suis »** : la spec demande un nom et interdit les comptes. Quatre personnes fictives de `data/rh/salaries.csv`
+  sont proposées, une par métier, et le nom reste modifiable. Le rôle ne limite aucune action : n'importe qui peut valider.
+- **Mois de `/preuve`** : par défaut le dernier mois clos, calculé depuis `date_base` moins six semaines. Le lot A conseille
+  `2026-04`, qui reste accessible dans la liste ou par `/preuve?mois=2026-04`.
+- **« Je prends » sans demande de devis** : le bouton reste visible, car l'étape 1 de la démo (§ 2) précède la dictée.
+- **Facture d'origine** : son montant est masqué jusqu'au clic, mais la ligne de temps cite déjà son numéro et sa date.
+- **Bon de démonstration** : `LY25-0646` est le seul identifiant écrit dans l'interface (deux liens de l'accueil). Aucun montant n'y est écrit.
+- **Machine et contrat** : l'API ne donne pas de date par information. L'écran affiche la source et la date de l'export.
+- **« Qui d'autre ? »** : la route existe, pas l'écran. Décision prévue à 15h00 (§ 11).
+- **Micro** : reconnaissance vocale du navigateur, donc absente de Firefox et soumise à HTTPS. Selon le navigateur, la voix
+  peut être traitée par les serveurs de son éditeur. Le champ de texte est toujours là.
 
 ## Lot D — Mise en ligne
 

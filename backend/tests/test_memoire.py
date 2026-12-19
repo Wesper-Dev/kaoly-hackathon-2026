@@ -5,7 +5,7 @@ from test_api import BON, client, confirmer, ligne_piece  # noqa: F401
 
 
 def corriger(client, bon, ligne, champ, valeur, raison="Accord commercial"):
-    corps = {"ligne_id": ligne["id"], "champ": champ, "valeur": valeur, "raison": raison, "auteur": "Claire"}
+    corps = {"ligne_id": ligne["id"], "champ": champ, "valeur": valeur, "raison": raison, "auteur": "Comptabilité"}
     return client.post(f"/api/dossiers/{bon}/facture/corriger", json=corps)
 
 
@@ -14,7 +14,7 @@ def test_correction_signee_datee_et_appliquee(client):
     piece = ligne_piece(facture)
     reponse = corriger(client, BON, piece, "quantite", 2, "Deux compresseurs posés").json()
     correction, dossier = reponse["correction"], reponse["dossier"]
-    assert (correction["auteur"], correction["valeur"], correction["ancienne_valeur"]) == ("Claire", 2, piece["quantite"])
+    assert (correction["auteur"], correction["valeur"], correction["ancienne_valeur"]) == ("Comptabilité", 2, piece["quantite"])
     assert correction["date"]
     corrigee = ligne_piece(dossier["facture_preparee"])
     assert corrigee["quantite"] == 2
@@ -51,6 +51,9 @@ def test_correction_refusee(client):
     assert corriger(client, BON, {"id": 999}, "quantite", 2).status_code == 404
     assert corriger(client, BON, piece, "montant", 2).status_code == 422
     assert corriger(client, BON, piece, "quantite", -1).status_code == 422
+    assert corriger(client, BON, piece, "prix_unitaire", 100_001).status_code == 422
+    assert corriger(client, BON, piece, "quantite", 1001).status_code == 422
+    assert corriger(client, BON, piece, "quantite", "Infinity").status_code == 422
     assert corriger(client, BON, piece, "quantite", "deux").status_code == 422
     assert corriger(client, BON, piece, "quantite", 2, raison=" ").status_code == 422
     assert client.get("/api/corrections/999/qui-dautre").status_code == 404

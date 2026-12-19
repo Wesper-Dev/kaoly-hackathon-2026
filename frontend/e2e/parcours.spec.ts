@@ -125,6 +125,14 @@ test('la preuve sépare couverture, justesse et oublis, et montre un faux positi
   await expect(page.getByRole('heading', { name: 'Facture préparée' })).toBeVisible()
 })
 
+test('un client sous contrat ne paie rien, et la comptabilité le confirme', async ({ page }) => {
+  await page.goto('/d/LY26-4328')
+  await expect(page.getByText('depuis le 01/07/2015').first()).toBeVisible()
+  await jeSuis(page, 'Comptabilité')
+  await page.getByRole('button', { name: 'Confirmer : rien à facturer' }).click()
+  await expect(page.getByText(/Facture validée par Maxime Rodriguez/)).toBeVisible()
+})
+
 test('un dossier inconnu et une recherche vide le disent clairement', async ({ page }) => {
   await page.goto('/d/INCONNU-0000')
   await expect(page.getByRole('alert')).toContainText('introuvable')

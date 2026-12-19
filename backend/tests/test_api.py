@@ -1,5 +1,6 @@
 """Contrat des routes du § 6, sur une copie temporaire de la vraie base de départ."""
 
+import json
 import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -7,7 +8,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from relais import api
+from relais import api, memoire
+from relais.memoire import ROLES
 
 DEPART = Path(__file__).parents[2] / "db" / "relais.sqlite"
 BON = "LY25-0646"
@@ -29,7 +31,7 @@ def dicter(client, texte=DICTEE, bon=BON):
 
 
 def confirmer(client, texte=DICTEE, bon=BON):
-    reponse = client.post(f"/api/dossiers/{bon}/ticket", json={"ticket": dicter(client, texte, bon), "auteur": "Rémi"})
+    reponse = client.post(f"/api/dossiers/{bon}/ticket", json={"ticket": dicter(client, texte, bon), "auteur": "Technicien"})
     assert reponse.status_code == 200, reponse.text
     return reponse.json()
 
@@ -61,8 +63,8 @@ def test_dossier_complet(client):
 
 def test_dossier_inconnu(client):
     for methode, route, corps in [
-        ("GET", "", None), ("GET", "/facture", None), ("POST", "/facture/valider", {"auteur": "A"}),
-        ("POST", "/devis/prendre", {"auteur": "A"}), ("POST", "/ticket", {"auteur": "A", "ticket": {"mode": "ia"}}),
+        ("GET", "", None), ("GET", "/facture", None), ("POST", "/facture/valider", {"auteur": "Technicien"}),
+        ("POST", "/devis/prendre", {"auteur": "Technicien"}), ("POST", "/ticket", {"auteur": "Technicien", "ticket": {"mode": "ia"}}),
     ]:
         assert client.request(methode, f"/api/dossiers/INCONNU{route}", json=corps).status_code == 404
     assert client.post("/api/dictee", json={"texte": "rien", "intervention_id": "INCONNU"}).status_code == 404
@@ -88,7 +90,7 @@ def test_ticket_enregistre_et_calcule(client):
     assert dossier["etat"] == "facture_a_valider"
     assert dossier["prochaine_action"] == {"libelle": "Valider la facture", "role": "comptabilite"}
     assert dossier["demande_devis"]["etat"] == "transmise"
-    assert "Rémi" in [e["auteur"] for e in dossier["evenements"]]
+    assert "Technicien" in [e["auteur"] for e in dossier["evenements"]]
     facture = dossier["facture_preparee"]
     assert ligne_piece(facture)["extrait_dictee"]
     assert facture["total_ht"] == pytest.approx(sum(ligne["montant"] for ligne in facture["lignes"]))
@@ -101,14 +103,14 @@ def test_ticket_refuse_reference_absente_ou_inconnue(client):
     for reference in (None, "COMP-KAL-999"):
         ticket = dicter(client)
         ticket["pieces"][0]["reference"] = reference
-        reponse = client.post(f"/api/dossiers/{BON}/ticket", json={"ticket": ticket, "auteur": "Rémi"})
+        reponse = client.post(f"/api/dossiers/{BON}/ticket", json={"ticket": ticket, "auteur": "Technicien"})
         assert reponse.status_code == 422
         assert "catalogue" in reponse.json()["detail"]
 
 
 def test_ticket_refuse_un_montant(client):
     ticket = {**dicter(client), "total_ht": 12}
-    assert client.post(f"/api/dossiers/{BON}/ticket", json={"ticket": ticket, "auteur": "Rémi"}).status_code == 422
+    assert client.post(f"/api/dossiers/{BON}/ticket", json={"ticket": ticket, "auteur": "Technicien"}).status_code == 422
 
 
 def test_signature_obligatoire(client):
@@ -116,65 +118,110 @@ def test_signature_obligatoire(client):
         assert client.post(f"/api/dossiers/{BON}/{route}", json={"auteur": " "}).status_code == 422
 
 
+def test_signature_connue(client):
+    def prendre(auteur):
+        return client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": auteur})
+
+    refus = prendre("Un inconnu")
+    assert refus.status_code == 422
+    assert "salarié" in refus.json()["detail"]
+    assert prendre("x" * 81).status_code == 422
+    assert prendre("Loïc Riviere").json()["responsable"]["nom"] == "Loïc Riviere"
+
+
+@pytest.mark.parametrize("quantite", ["0", "-1", "1001", "NaN", "Infinity", "1e400"])
+def test_quantite_hors_bornes_refusee(client, quantite):
+    corps = json.dumps({"ticket": dicter(client), "auteur": "Technicien"}).replace('"quantite": 1', f'"quantite": {quantite}')
+    reponse = client.post(f"/api/dossiers/{BON}/ticket", content=corps, headers={"content-type": "application/json"})
+    assert reponse.status_code == 422
+    assert client.get(f"/api/dossiers/{BON}").json()["ticket"] is None
+
+
+def test_total_non_fini_rien_n_est_enregistre(client, monkeypatch):
+    avant = client.get(f"/api/dossiers/{BON}").json()
+    ticket, vrai_calcul = dicter(client), memoire.calculer_facture
+    with monkeypatch.context() as patch:
+        patch.setattr(memoire, "calculer_facture", lambda *a: vrai_calcul(*a) | {"total_ttc": float("inf")})
+        reponse = client.post(f"/api/dossiers/{BON}/ticket", json={"ticket": ticket, "auteur": "Technicien"})
+    assert reponse.status_code == 422
+    assert client.get(f"/api/dossiers/{BON}").json() == avant
+
+
+def test_limite_d_ecritures_par_adresse(client, monkeypatch):
+    monkeypatch.setattr(api, "ECRITURES_PAR_MINUTE", 3)
+
+    def ecrire(adresse):
+        return client.post("/api/demo/reset", headers={"x-forwarded-for": adresse}).status_code
+
+    assert [ecrire("1.1.1.1") for _ in range(4)] == [200, 200, 200, 429]
+    assert ecrire("2.2.2.2") == 200
+    assert client.get("/api/sante", headers={"x-forwarded-for": "1.1.1.1"}).status_code == 200
+
+
+def test_reset_reserve_a_la_demonstration(client, monkeypatch):
+    monkeypatch.setenv("RELAIS_DEMO", "0")
+    assert client.post("/api/demo/reset").status_code == 403
+
+
 def test_validation_fige_la_facture(client):
     attendue = confirmer(client)["facture_preparee"]
-    dossier = client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Claire"}).json()
+    dossier = client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).json()
     facture = dossier["facture_preparee"]
     assert dossier["etat"] == "facture_validee"
-    assert (facture["etat"], facture["validee_par"]) == ("validee", "Claire")
+    assert (facture["etat"], facture["validee_par"]) == ("validee", "Comptabilité")
     assert facture["validee_le"]
     assert (facture["total_ht"], facture["lignes"]) == (attendue["total_ht"], attendue["lignes"])
-    assert client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Paul"}).status_code == 409
-    correction = {"ligne_id": facture["lignes"][0]["id"], "champ": "quantite", "valeur": 2, "raison": "x", "auteur": "Paul"}
+    assert client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Service client"}).status_code == 409
+    correction = {"ligne_id": facture["lignes"][0]["id"], "champ": "quantite", "valeur": 2, "raison": "x", "auteur": "Service client"}
     assert client.post(f"/api/dossiers/{BON}/facture/corriger", json=correction).status_code == 409
-    nouveau = {"ticket": {"mode": "secours"}, "auteur": "Rémi"}
+    nouveau = {"ticket": {"mode": "secours"}, "auteur": "Technicien"}
     assert client.post(f"/api/dossiers/{BON}/ticket", json=nouveau).status_code == 409
 
 
 def test_je_prends(client):
     confirmer(client)
-    dossier = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Lucie"}).json()
-    assert (dossier["demande_devis"]["etat"], dossier["demande_devis"]["pris_par"]) == ("prise", "Lucie")
+    dossier = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service devis"}).json()
+    assert (dossier["demande_devis"]["etat"], dossier["demande_devis"]["pris_par"]) == ("prise", "Service devis")
     assert dossier["demande_devis"]["pris_le"]
-    assert dossier["responsable"]["nom"] == "Lucie"
-    assert dossier["evenements"][-1]["auteur"] == "Lucie"
-    deuxieme = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Marc"})
+    assert dossier["responsable"]["nom"] == "Service devis"
+    assert dossier["evenements"][-1]["auteur"] == "Service devis"
+    deuxieme = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service client"})
     assert deuxieme.status_code == 409
-    assert "Lucie" in deuxieme.json()["detail"]
+    assert "Service devis" in deuxieme.json()["detail"]
 
 
 def test_un_seul_preneur_quand_deux_cliquent_ensemble(client):
     confirmer(client)
-    with ThreadPoolExecutor(8) as ensemble:
+    with ThreadPoolExecutor(4) as ensemble:
         codes = list(ensemble.map(
-            lambda n: client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": f"Agent {n}"}).status_code, range(8)))
-    assert sorted(codes) == [200] + [409] * 7
+            lambda role: client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": role}).status_code, ROLES))
+    assert sorted(codes) == [200, 409, 409, 409]
 
 
 def test_prendre_avant_la_dictee(client):
     """Ordre de la démo : le service devis prend le dossier, puis le technicien dicte."""
-    pris = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Lucie"}).json()
-    assert (pris["responsable"]["nom"], pris["demande_devis"]) == ("Lucie", None)
+    pris = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service devis"}).json()
+    assert (pris["responsable"]["nom"], pris["demande_devis"]) == ("Service devis", None)
     assert pris["responsable"]["depuis"]
     dossier = confirmer(client)
-    assert (dossier["responsable"]["nom"], dossier["demande_devis"]["etat"]) == ("Lucie", "transmise")
+    assert (dossier["responsable"]["nom"], dossier["demande_devis"]["etat"]) == ("Service devis", "transmise")
 
 
 def test_recherche_suit_l_etat_du_dossier(client):
     confirmer(client)
-    client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Claire"})
+    client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"})
     assert [d["id"] for d in client.get("/api/dossiers", params={"etat": "facture_validee"}).json()] == [BON]
 
 
 def test_devis_suit_la_facture_validee(client):
     confirmer(client)
-    dossier = client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Claire"}).json()
+    dossier = client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).json()
     assert dossier["prochaine_action"] == {"libelle": "Prendre la demande de devis", "role": "devis"}
 
 
 def test_facture_bloquee_non_validable(client):
     bon = client.get("/api/dossiers", params={"etat": "planifie"}).json()[0]["id"]
-    refus = client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": "Claire"})
+    refus = client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": "Comptabilité"})
     assert refus.status_code == 409
 
 
@@ -197,6 +244,7 @@ def test_preuve(client):
     assert preuve.status_code == 200
     assert {"total", "exclus", "juste", "oublie", "a_tort", "a_revoir", "euros", "exemples"} <= preuve.json().keys()
     assert "bons" not in preuve.json()
+    assert client.get("/api/preuve", params={"agence": "lyon", "mois": "2026-09"}).json() == preuve.json()
     assert client.get("/api/preuve", params={"agence": "lyon", "mois": "septembre"}).status_code == 422
     assert client.get("/api/preuve", params={"agence": "lille", "mois": "2026-09"}).status_code == 422
 
@@ -213,9 +261,9 @@ def test_reset_restaure_sans_toucher_la_base_de_depart(client):
 def test_travail_conserve_au_redemarrage(tmp_path, monkeypatch):
     monkeypatch.setenv("RELAIS_DB", str(tmp_path / "travail.sqlite"))
     with TestClient(api.app) as client:
-        client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Lucie"})
+        client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service devis"})
     with TestClient(api.app) as client:
-        assert client.get(f"/api/dossiers/{BON}").json()["responsable"]["nom"] == "Lucie"
+        assert client.get(f"/api/dossiers/{BON}").json()["responsable"]["nom"] == "Service devis"
 
 
 def test_interface_servie_par_l_api(client, tmp_path, monkeypatch):

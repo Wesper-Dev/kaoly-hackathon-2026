@@ -1,22 +1,33 @@
-"""Routes HTTP de Relais : chacune valide l'entrée, appelle le métier et renvoie du JSON."""
+"""Routes HTTP de Relais : chacune valide l'entrée, appelle le métier et renvoie du JSON.
 
+Aucune authentification : le règlement du hackathon interdit tout mur de connexion. Les écritures ne touchent
+qu'une copie de travail ; elles sont signées, bornées et limitées en nombre par adresse.
+"""
+
+import os
+import time
+from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from relais import ia, memoire
 from relais.modele import charger_dossier, chercher_dossiers
 from relais.preuve import rejouer_mois
 
 INTERFACE = Path(__file__).parents[2] / "frontend" / "dist"
+ECRITURES_PAR_MINUTE = 60
+MONTANT_MAX = 100_000
+
+ecritures_recentes: deque[tuple[float, str]] = deque()
 
 Nom = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
-Phrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+Phrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=ia.TEXTE_MAX)]
 
 
 class Dictee(BaseModel):
@@ -36,13 +47,20 @@ class Signature(BaseModel):
 class DemandeCorrection(Signature):
     ligne_id: int
     champ: Literal["quantite", "prix_unitaire"]
-    valeur: float = Field(ge=0, allow_inf_nan=False)
+    valeur: float = Field(ge=0, le=MONTANT_MAX, allow_inf_nan=False)
     raison: Phrase
+
+    @model_validator(mode="after")
+    def borner_quantite(self):
+        if self.champ == "quantite" and self.valeur > ia.QUANTITE_MAX:
+            raise ValueError("quantité trop grande")
+        return self
 
 
 @asynccontextmanager
 async def demarrage(_):
     memoire.preparer_travail()
+    ecritures_recentes.clear()
     yield
 
 
@@ -59,8 +77,22 @@ def refuser(_: Request, erreur: Exception):
 
 @app.exception_handler(RequestValidationError)
 def refuser_saisie(_: Request, erreur: RequestValidationError):
-    champs = sorted({".".join(str(etape) for etape in e["loc"][1:]) for e in erreur.errors()})
+    champs = sorted({".".join(str(etape) for etape in e["loc"][1:]) or "valeurs" for e in erreur.errors()})
     return JSONResponse({"detail": f"Saisie refusée, à vérifier : {', '.join(champs)}"}, 422)
+
+
+def limiter_ecritures(requete: Request) -> None:
+    """L'adresse vient de X-Forwarded-For derrière l'hébergeur : un frein aux abus, pas une protection."""
+    adresse = requete.headers.get("x-forwarded-for", requete.client.host).split(",")[0].strip()
+    instant = time.monotonic()
+    while ecritures_recentes and ecritures_recentes[0][0] < instant - 60:
+        ecritures_recentes.popleft()
+    if sum(a == adresse for _, a in ecritures_recentes) >= ECRITURES_PAR_MINUTE:
+        raise HTTPException(429, "Trop d'écritures en une minute : patienter un peu")
+    ecritures_recentes.append((instant, adresse))
+
+
+ECRITURE = [Depends(limiter_ecritures)]
 
 
 @app.get("/api/sante")
@@ -88,7 +120,7 @@ def rechercher_piece(q: str = ""):
         return memoire.chercher_pieces(conn, q)
 
 
-@app.post("/api/dictee")
+@app.post("/api/dictee", dependencies=ECRITURE)
 def comprendre_dictee(corps: Dictee) -> ia.Ticket:
     with memoire.lecture() as conn:
         memoire.exiger_dossier(conn, corps.intervention_id)
@@ -101,9 +133,9 @@ def comprendre_dictee(corps: Dictee) -> ia.Ticket:
     return ticket
 
 
-@app.post("/api/dossiers/{dossier_id}/ticket")
+@app.post("/api/dossiers/{dossier_id}/ticket", dependencies=ECRITURE)
 def confirmer_ticket(dossier_id: str, corps: Confirmation):
-    with memoire.ecriture() as conn:
+    with memoire.ecriture_signee(corps.auteur) as conn:
         memoire.enregistrer_ticket(conn, dossier_id, corps.ticket.model_dump(), corps.auteur)
         return memoire.lire_dossier(conn, dossier_id)
 
@@ -115,16 +147,16 @@ def lire_facture(dossier_id: str):
         return memoire.lire_facture(conn, dossier_id)
 
 
-@app.post("/api/dossiers/{dossier_id}/facture/valider")
+@app.post("/api/dossiers/{dossier_id}/facture/valider", dependencies=ECRITURE)
 def valider_facture(dossier_id: str, corps: Signature):
-    with memoire.ecriture() as conn:
+    with memoire.ecriture_signee(corps.auteur) as conn:
         memoire.valider_facture(conn, dossier_id, corps.auteur)
         return memoire.lire_dossier(conn, dossier_id)
 
 
-@app.post("/api/dossiers/{dossier_id}/facture/corriger")
+@app.post("/api/dossiers/{dossier_id}/facture/corriger", dependencies=ECRITURE)
 def corriger_facture(dossier_id: str, corps: DemandeCorrection):
-    with memoire.ecriture() as conn:
+    with memoire.ecriture_signee(corps.auteur) as conn:
         correction = memoire.corriger(conn, dossier_id, **corps.model_dump())
         return {"correction": correction, "dossier": memoire.lire_dossier(conn, dossier_id)}
 
@@ -135,9 +167,9 @@ def qui_dautre(correction_id: int):
         return memoire.qui_dautre(conn, correction_id)
 
 
-@app.post("/api/dossiers/{dossier_id}/devis/prendre")
+@app.post("/api/dossiers/{dossier_id}/devis/prendre", dependencies=ECRITURE)
 def prendre_devis(dossier_id: str, corps: Signature):
-    with memoire.ecriture() as conn:
+    with memoire.ecriture_signee(corps.auteur) as conn:
         memoire.prendre(conn, dossier_id, corps.auteur)
         return memoire.lire_dossier(conn, dossier_id)
 
@@ -146,13 +178,13 @@ def prendre_devis(dossier_id: str, corps: Signature):
 def prouver(agence: Literal["lyon", "idf"], mois: Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]):
     """Sans la liste complète des bons, trop lourde pour un téléphone : les exemples suffisent à l'écran."""
     with memoire.lecture() as conn:
-        rejeu = rejouer_mois(conn, agence, mois)
-    del rejeu["bons"]
-    return rejeu
+        return {cle: valeur for cle, valeur in rejouer_mois(conn, agence, mois).items() if cle != "bons"}
 
 
-@app.post("/api/demo/reset")
+@app.post("/api/demo/reset", dependencies=ECRITURE)
 def restaurer_demo():
+    if os.environ.get("RELAIS_DEMO", "1") != "1":
+        raise HTTPException(403, "Remise à zéro réservée à la démonstration")
     memoire.restaurer()
     return {"etat": "ok"}
 

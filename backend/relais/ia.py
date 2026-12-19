@@ -18,6 +18,9 @@ journal = logging.getLogger(__name__)
 
 DELAI_FOURNISSEUR_S = 20
 CHOIX_PROPOSES = 5
+QUANTITE_MAX = 1000
+TEXTE_MAX = 4000
+PIECES_MAX = 100
 
 # Ordre utile : les expressions les plus précises passent avant les plus courtes.
 FAMILLES = {
@@ -64,6 +67,9 @@ class PieceLue(Strict):
     quantite: float | None
     etat: Etat
 
+    def quantite_credible(self) -> float | None:
+        return self.quantite if 0 < (self.quantite or 0) <= QUANTITE_MAX else None
+
 
 class Lecture(Strict):
     """Ce que la dictée dit, avant tout rapprochement avec le catalogue."""
@@ -81,23 +87,23 @@ class Choix(Strict):
 
 class Piece(Strict):
     reference: str | None = None
-    libelle: str
-    quantite: int | float = Field(gt=0)
-    confiance: float = Field(ge=0, le=1)
-    extrait: str
+    libelle: str = Field(max_length=TEXTE_MAX)
+    quantite: int | float = Field(gt=0, le=QUANTITE_MAX, allow_inf_nan=False)
+    confiance: float = Field(ge=0, le=1, allow_inf_nan=False)
+    extrait: str = Field(max_length=TEXTE_MAX)
     choix: list[Choix] = []
 
 
 class DemandeDevis(Strict):
-    objet: str = Field(min_length=1)
+    objet: str = Field(min_length=1, max_length=TEXTE_MAX)
 
 
 class Ticket(Strict):
     mode: Literal["ia", "secours"]
     motif_secours: str | None = None
-    pieces: list[Piece] = []
-    pieces_a_commander: list[Piece] = []
-    duree_heures: float | None = Field(default=None, gt=0, le=24)
+    pieces: list[Piece] = Field(default=[], max_length=PIECES_MAX)
+    pieces_a_commander: list[Piece] = Field(default=[], max_length=PIECES_MAX)
+    duree_heures: float | None = Field(default=None, gt=0, le=24, allow_inf_nan=False)
     resolu: bool | None = None
     demande_devis: DemandeDevis | None = None
     a_confirmer: list[str] = []
@@ -162,6 +168,8 @@ def ranger_piece(ticket, texte, lue, machine, catalogue, references_connues):
     destination = ticket.pieces if lue.etat == "posee" else ticket.pieces_a_commander
     destination.append(piece)
     ticket.a_confirmer.extend(questions_sur(piece, lue))
+    if piece.reference in references_connues and piece.reference not in sans_accents(texte).upper():
+        ticket.a_confirmer.append(f"Référence {piece.reference} reprise du dossier, non dictée")
 
 
 def questions_sur(piece: Piece, lue: PieceLue) -> list[str]:
@@ -169,14 +177,14 @@ def questions_sur(piece: Piece, lue: PieceLue) -> list[str]:
     if piece.reference is None:
         dite = f" (« {lue.reference_dite} » introuvable au catalogue)" if lue.reference_dite else ""
         questions.append(f"Référence à choisir pour {piece.libelle}{dite}")
-    if not lue.quantite:
+    if not lue.quantite_credible():
         questions.append(f"Quantité non dite pour {piece.libelle}")
     return questions
 
 
 def composer_piece(lue: PieceLue, candidats: list[dict]) -> Piece:
     seul = candidats[0] if len(candidats) == 1 else None
-    quantite = lue.quantite if lue.quantite and lue.quantite > 0 else 1
+    quantite = lue.quantite_credible() or 1
     return Piece(
         reference=seul and seul["reference"],
         libelle=seul["libelle"].strip() if seul else lue.extrait,
@@ -238,8 +246,14 @@ def lire_avec_ia(texte: str, machine: dict, catalogue: list[dict]) -> Lecture:
     try:
         return Lecture.model_validate_json(FOURNISSEURS[nom](cle, modele, rediger_demande(texte, machine, catalogue)))
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as erreur:
-        journal.warning("Lecture par %s impossible : %s", nom, type(erreur).__name__)
+        journal.warning("Lecture par %s impossible : %s", nom, decrire_echec(erreur).replace(cle, "***"))
         raise FournisseurIndisponible(f"L'IA ({nom}) n'a pas donné de réponse exploitable") from erreur
+
+
+def decrire_echec(erreur: Exception) -> str:
+    if isinstance(erreur, httpx.HTTPStatusError):
+        return f"HTTP {erreur.response.status_code}, {erreur.response.text[:300]}"
+    return f"{type(erreur).__name__}, {str(erreur)[:300]}"
 
 
 def rediger_demande(texte: str, machine: dict, catalogue: list[dict]) -> str:
@@ -254,7 +268,7 @@ def rediger_demande(texte: str, machine: dict, catalogue: list[dict]) -> str:
 def demander_anthropic(cle: str, modele: str, demande: str) -> str:
     reponse = poster("https://api.anthropic.com/v1/messages", {"x-api-key": cle, "anthropic-version": "2023-06-01"}, {
         "model": modele,
-        "max_tokens": 4000,
+        "max_tokens": 16000,
         "system": CONSIGNE,
         "messages": [{"role": "user", "content": demande}],
         "output_config": {"format": {"type": "json_schema", "schema": Lecture.model_json_schema()}},
