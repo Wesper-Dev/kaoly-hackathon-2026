@@ -16,13 +16,13 @@ STATUTS_A_VENIR = ("planifiee", "en_cours", "en_attente_piece")
 
 
 def ligne(passage: Passage, code: str, libelle: str, quantite: float, prix: float,
-          source: str = "", extrait: str | None = None) -> dict:
+          source: str = "") -> dict:
     texte, clause = REGLES[code]
     return {
-        "libelle": libelle, "quantite": quantite, "prix_unitaire": prix, "montant": arrondir(quantite * prix),
+        "reference": None, "libelle": libelle, "quantite": quantite, "prix_unitaire": prix, "montant": arrondir(quantite * prix),
         "regle": {"code": code, "texte": f"{texte} {decrire(passage.contrat, passage.jour)}",
                   "source": " ; ".join(filter(None, (clause, source)))},
-        "extrait_dictee": extrait,
+        "extrait_dictee": None,
     }
 
 
@@ -69,9 +69,10 @@ def pieces(passage: Passage) -> list[dict]:
 
 def _ligne_piece(passage: Passage, piece: PiecePosee) -> dict:
     if inclut(passage.contrat, passage.jour, "pieces"):
-        return ligne_incluse(passage, "PIECE_INCLUSE", piece.libelle, piece.quantite) | {"extrait_dictee": piece.extrait}
-    return ligne(passage, "PIECE_CATALOGUE", piece.libelle, piece.quantite, piece.prix_unitaire,
-                 piece.source, piece.extrait)
+        produite = ligne_incluse(passage, "PIECE_INCLUSE", piece.libelle, piece.quantite)
+    else:
+        produite = ligne(passage, "PIECE_CATALOGUE", piece.libelle, piece.quantite, piece.prix_unitaire, piece.source)
+    return produite | {"reference": piece.reference, "extrait_dictee": piece.extrait}
 
 
 def controle(passage: Passage) -> list[dict]:
@@ -143,6 +144,9 @@ def _doutes(passage: Passage, lignes: list[dict]) -> list[dict]:
     if passage.statut == "client_absent" and passage.type != "depannage" and lignes[0]["montant"]:
         doutes.append(_doute("ABSENCE_HORS_DEPANNAGE",
                              "Les conditions prévoient le seul déplacement ; les factures passées comptent davantage."))
+    if passage.statut == "client_absent" and passage.pieces:
+        doutes.append(_doute("PIECE_SUR_ABSENCE",
+                             "Pièce déclarée posée alors que le client est noté absent : elle n'est pas facturée."))
     if any(piece.quantite_supposee for piece in passage.pieces):
         doutes.append(_doute("QUANTITE_SUPPOSEE", "Quantité de pièce non écrite : une seule est comptée."))
     return doutes
@@ -176,7 +180,9 @@ def appliquer_corrections(facture: dict, corrections) -> dict:
 
 
 def _concerne(correction: dict, produite: dict) -> bool:
-    return (correction["regle_code"], correction["libelle"]) == (produite["regle"]["code"], produite["libelle"])
+    """La source nomme la ligne du catalogue, donc la référence exacte : plusieurs pièces portent le même libellé."""
+    return (correction["regle_code"], correction["regle_source"]) == (
+        produite["regle"]["code"], produite["regle"]["source"])
 
 
 def _valeur_corrigee(correction: dict) -> float:

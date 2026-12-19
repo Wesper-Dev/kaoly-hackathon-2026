@@ -13,9 +13,15 @@ Lancer depuis la racine de `relais/` : `uv run --project backend uvicorn relais.
 - `facture_preparee.a_verifier` : doutes du moteur à afficher, non bloquants.
 - `auteur` : salarié en poste (nom exact de l'export RH) ou rôle « Technicien », « Comptabilité », « Service devis », « Service client » ; sinon 422.
 - 60 écritures par minute et par adresse, dictées comprises ; au-delà, 429. `POST /demo/reset` : 403 si `RELAIS_DEMO` ne vaut pas 1.
-- Erreurs : 403, 404, 409, 422 ou 429 avec `{"detail": "texte français"}`. Dates écrites par Relais en ISO avec fuseau (UTC).
+- **Suivi client** : `POST /dossiers/{id}/suivi/lien` (sans corps) renvoie `adresse`, à ouvrir telle quelle ; la page lit `GET /api/suivi/{jeton}`. `derniere_etape`, `prochaine_etape`, `machine` et `devis` peuvent être `null`. Jeton faux : 404.
+- **Facture structurée** : `GET /dossiers/{id}/facture/export.xml` télécharge un brouillon de facture structurée, non transmis à une plateforme agréée. 409 avant validation.
+- **Paiement (mode test)** : `POST /dossiers/{id}/paiement/lien` (sans corps) et `GET /dossiers/{id}/paiement` renvoient `{"etat", "mode": "test", "session_id", "url", "montant_ttc", "paye_le"}`, avec `etat` parmi `aucun`, `en_attente`, `expire`, `paye`. 409 si la facture n'est pas validée ou déjà réglée, 502 si Stripe échoue, 503 sans clé `sk_test_` (réponses ci-dessous : aucune clé sur ce serveur).
+- Après paiement, Stripe renvoie le client sur sa page de suivi. Le dossier ne passe à `paye` que lorsqu'un écran appelle `GET /dossiers/{id}/paiement`.
+- `GET /sante` : `paiement` vaut `inactif` ou `actif (mode test)` ; `suivi` vaut `secret de démonstration` ou `secret configuré`.
+- Erreurs : 403, 404, 409, 422, 429, 502 ou 503 avec `{"detail": "texte français"}`. Dates écrites par Relais en ISO avec fuseau (UTC).
 - `RELAIS_DB` : copie de travail (par défaut dans le dossier temporaire du système). La base de départ n'est jamais modifiée.
 - Réponses ci-dessous obtenues sur le serveur lancé, dans cet ordre, après `POST /demo/reset` ; les plus longues sont coupées.
+
 
 ## GET /api/sante
 
@@ -25,7 +31,9 @@ Réponse 200 :
  "etat": "ok",
  "version": "0.1.0",
  "date_base": "2026-12-01",
- "mode_ia": "secours"
+ "mode_ia": "secours",
+ "suivi": "secret de démonstration",
+ "paiement": "inactif"
 }
 ```
 
@@ -526,7 +534,7 @@ Réponse 200 :
  "etat": "facture_a_valider",
  "type": "revisite",
  "date": "2025-03-04",
- "maj": "2026-12-19T12:12:36.837+00:00",
+ "maj": "2026-12-19T12:31:31.385+00:00",
  "client": {
   "id": "411LY1880",
   "nom": "Grand Hôtel Ambre Nord 3",
@@ -580,14 +588,14 @@ Réponse 200 :
   },
   {
    "type": "compte_rendu",
-   "date": "2026-12-19T12:12:36.837+00:00",
+   "date": "2026-12-19T12:31:31.385+00:00",
    "auteur": "Romain Maillard",
    "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
    "source": "Relais"
   },
   {
    "type": "devis",
-   "date": "2026-12-19T12:12:36.837+00:00",
+   "date": "2026-12-19T12:31:31.385+00:00",
    "auteur": "Romain Maillard",
    "texte": "Demande transmise au service devis : Une vitrine neuve",
    "source": "Relais"
@@ -655,7 +663,7 @@ Réponse 200 :
  "demande_devis": {
   "objet": "Une vitrine neuve",
   "etat": "transmise",
-  "transmise_le": "2026-12-19T12:12:36.837+00:00",
+  "transmise_le": "2026-12-19T12:31:31.385+00:00",
   "pris_par": null,
   "pris_le": null
  },
@@ -680,7 +688,7 @@ Réponse 200 :
   },
   "a_confirmer": [],
   "auteur": "Romain Maillard",
-  "date": "2026-12-19T12:12:36.837+00:00"
+  "date": "2026-12-19T12:31:31.385+00:00"
  }
 }
 ```
@@ -763,7 +771,7 @@ Réponse 200 :
   "valeur": 2,
   "raison": "Deux compresseurs posés",
   "auteur": "Maxime Rodriguez",
-  "date": "2026-12-19T12:12:36.920+00:00"
+  "date": "2026-12-19T12:31:31.434+00:00"
  },
  "dossier": {
   "id": "LY25-0646",
@@ -771,7 +779,7 @@ Réponse 200 :
   "etat": "facture_a_valider",
   "type": "revisite",
   "date": "2025-03-04",
-  "maj": "2026-12-19T12:12:36.920+00:00",
+  "maj": "2026-12-19T12:31:31.434+00:00",
   "client": {
    "id": "411LY1880",
    "nom": "Grand Hôtel Ambre Nord 3",
@@ -825,21 +833,21 @@ Réponse 200 :
    },
    {
     "type": "compte_rendu",
-    "date": "2026-12-19T12:12:36.837+00:00",
+    "date": "2026-12-19T12:31:31.385+00:00",
     "auteur": "Romain Maillard",
     "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
     "source": "Relais"
    },
    {
     "type": "devis",
-    "date": "2026-12-19T12:12:36.837+00:00",
+    "date": "2026-12-19T12:31:31.385+00:00",
     "auteur": "Romain Maillard",
     "texte": "Demande transmise au service devis : Une vitrine neuve",
     "source": "Relais"
    },
    {
     "type": "correction",
-    "date": "2026-12-19T12:12:36.920+00:00",
+    "date": "2026-12-19T12:31:31.434+00:00",
     "auteur": "Maxime Rodriguez",
     "texte": "Compresseur hermétique Kalda 100, quantite : 1 → 2. Raison : Deux compresseurs posés",
     "source": "Relais"
@@ -903,7 +911,7 @@ Réponse 200 :
       "ancienne_valeur": 1,
       "raison": "Deux compresseurs posés",
       "auteur": "Maxime Rodriguez",
-      "date": "2026-12-19T12:12:36.920+00:00"
+      "date": "2026-12-19T12:31:31.434+00:00"
      }
     }
    ],
@@ -914,7 +922,7 @@ Réponse 200 :
   "demande_devis": {
    "objet": "Une vitrine neuve",
    "etat": "transmise",
-   "transmise_le": "2026-12-19T12:12:36.837+00:00",
+   "transmise_le": "2026-12-19T12:31:31.385+00:00",
    "pris_par": null,
    "pris_le": null
   },
@@ -939,7 +947,7 @@ Réponse 200 :
    },
    "a_confirmer": [],
    "auteur": "Romain Maillard",
-   "date": "2026-12-19T12:12:36.837+00:00"
+   "date": "2026-12-19T12:31:31.385+00:00"
   }
  }
 }
@@ -963,7 +971,7 @@ Réponse 200 :
   "valeur": 2,
   "raison": "Deux compresseurs posés",
   "auteur": "Maxime Rodriguez",
-  "date": "2026-12-19T12:12:36.920+00:00"
+  "date": "2026-12-19T12:31:31.434+00:00"
  },
  "nombre": 0,
  "dossiers": [],
@@ -983,7 +991,7 @@ Réponse 200 :
  "etat": "facture_a_valider",
  "type": "revisite",
  "date": "2025-03-04",
- "maj": "2026-12-19T12:12:37.005+00:00",
+ "maj": "2026-12-19T12:31:31.482+00:00",
  "client": {
   "id": "411LY1880",
   "nom": "Grand Hôtel Ambre Nord 3",
@@ -1005,7 +1013,7 @@ Réponse 200 :
   "id": null,
   "nom": "Loïc Riviere",
   "role": "devis",
-  "depuis": "2026-12-19T12:12:37.005+00:00"
+  "depuis": "2026-12-19T12:31:31.482+00:00"
  },
  "evenements": [
   {
@@ -1038,28 +1046,28 @@ Réponse 200 :
   },
   {
    "type": "compte_rendu",
-   "date": "2026-12-19T12:12:36.837+00:00",
+   "date": "2026-12-19T12:31:31.385+00:00",
    "auteur": "Romain Maillard",
    "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
    "source": "Relais"
   },
   {
    "type": "devis",
-   "date": "2026-12-19T12:12:36.837+00:00",
+   "date": "2026-12-19T12:31:31.385+00:00",
    "auteur": "Romain Maillard",
    "texte": "Demande transmise au service devis : Une vitrine neuve",
    "source": "Relais"
   },
   {
    "type": "correction",
-   "date": "2026-12-19T12:12:36.920+00:00",
+   "date": "2026-12-19T12:31:31.434+00:00",
    "auteur": "Maxime Rodriguez",
    "texte": "Compresseur hermétique Kalda 100, quantite : 1 → 2. Raison : Deux compresseurs posés",
    "source": "Relais"
   },
   {
    "type": "prise_en_charge",
-   "date": "2026-12-19T12:12:37.005+00:00",
+   "date": "2026-12-19T12:31:31.482+00:00",
    "auteur": "Loïc Riviere",
    "texte": "Loïc Riviere prend le dossier",
    "source": "Relais"
@@ -1123,7 +1131,7 @@ Réponse 200 :
      "ancienne_valeur": 1,
      "raison": "Deux compresseurs posés",
      "auteur": "Maxime Rodriguez",
-     "date": "2026-12-19T12:12:36.920+00:00"
+     "date": "2026-12-19T12:31:31.434+00:00"
     }
    }
   ],
@@ -1134,9 +1142,9 @@ Réponse 200 :
  "demande_devis": {
   "objet": "Une vitrine neuve",
   "etat": "prise",
-  "transmise_le": "2026-12-19T12:12:36.837+00:00",
+  "transmise_le": "2026-12-19T12:31:31.385+00:00",
   "pris_par": "Loïc Riviere",
-  "pris_le": "2026-12-19T12:12:37.005+00:00"
+  "pris_le": "2026-12-19T12:31:31.482+00:00"
  },
  "ticket": {
   "mode": "secours",
@@ -1159,7 +1167,7 @@ Réponse 200 :
   },
   "a_confirmer": [],
   "auteur": "Romain Maillard",
-  "date": "2026-12-19T12:12:36.837+00:00"
+  "date": "2026-12-19T12:31:31.385+00:00"
  }
 }
 ```
@@ -1176,7 +1184,7 @@ Réponse 200 :
  "etat": "facture_validee",
  "type": "revisite",
  "date": "2025-03-04",
- "maj": "2026-12-19T12:12:37.047+00:00",
+ "maj": "2026-12-19T12:31:31.514+00:00",
  "client": {
   "id": "411LY1880",
   "nom": "Grand Hôtel Ambre Nord 3",
@@ -1198,7 +1206,7 @@ Réponse 200 :
   "id": null,
   "nom": "Loïc Riviere",
   "role": "devis",
-  "depuis": "2026-12-19T12:12:37.005+00:00"
+  "depuis": "2026-12-19T12:31:31.482+00:00"
  },
  "evenements": [
   {
@@ -1231,35 +1239,35 @@ Réponse 200 :
   },
   {
    "type": "compte_rendu",
-   "date": "2026-12-19T12:12:36.837+00:00",
+   "date": "2026-12-19T12:31:31.385+00:00",
    "auteur": "Romain Maillard",
    "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
    "source": "Relais"
   },
   {
    "type": "devis",
-   "date": "2026-12-19T12:12:36.837+00:00",
+   "date": "2026-12-19T12:31:31.385+00:00",
    "auteur": "Romain Maillard",
    "texte": "Demande transmise au service devis : Une vitrine neuve",
    "source": "Relais"
   },
   {
    "type": "correction",
-   "date": "2026-12-19T12:12:36.920+00:00",
+   "date": "2026-12-19T12:31:31.434+00:00",
    "auteur": "Maxime Rodriguez",
    "texte": "Compresseur hermétique Kalda 100, quantite : 1 → 2. Raison : Deux compresseurs posés",
    "source": "Relais"
   },
   {
    "type": "prise_en_charge",
-   "date": "2026-12-19T12:12:37.005+00:00",
+   "date": "2026-12-19T12:31:31.482+00:00",
    "auteur": "Loïc Riviere",
    "texte": "Loïc Riviere prend le dossier",
    "source": "Relais"
   },
   {
    "type": "validation",
-   "date": "2026-12-19T12:12:37.047+00:00",
+   "date": "2026-12-19T12:31:31.514+00:00",
    "auteur": "Maxime Rodriguez",
    "texte": "Facture validée : 2403.04 € HT",
    "source": "Relais"
@@ -1323,20 +1331,20 @@ Réponse 200 :
      "ancienne_valeur": 1,
      "raison": "Deux compresseurs posés",
      "auteur": "Maxime Rodriguez",
-     "date": "2026-12-19T12:12:36.920+00:00"
+     "date": "2026-12-19T12:31:31.434+00:00"
     }
    }
   ],
   "etat": "validee",
   "validee_par": "Maxime Rodriguez",
-  "validee_le": "2026-12-19T12:12:37.047+00:00"
+  "validee_le": "2026-12-19T12:31:31.514+00:00"
  },
  "demande_devis": {
   "objet": "Une vitrine neuve",
   "etat": "prise",
-  "transmise_le": "2026-12-19T12:12:36.837+00:00",
+  "transmise_le": "2026-12-19T12:31:31.385+00:00",
   "pris_par": "Loïc Riviere",
-  "pris_le": "2026-12-19T12:12:37.005+00:00"
+  "pris_le": "2026-12-19T12:31:31.482+00:00"
  },
  "ticket": {
   "mode": "secours",
@@ -1359,8 +1367,64 @@ Réponse 200 :
   },
   "a_confirmer": [],
   "auteur": "Romain Maillard",
-  "date": "2026-12-19T12:12:36.837+00:00"
+  "date": "2026-12-19T12:31:31.385+00:00"
  }
+}
+```
+
+## GET /api/dossiers/LY25-0646/facture/export.xml
+
+Réponse 200 :
+```xml
+<?xml version='1.0' encoding='UTF-8'?>
+<rsm:CrossIndustryInvoice xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100" xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100" xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100"><rsm:ExchangedDocumentContext><ram:GuidelineSpecifiedDocumentContextParameter><ram:ID>urn:cen.eu:en16931:2017</ram:ID></ram:GuidelineSpecifiedDocumentContextParameter></rsm:ExchangedDocumentContext><rsm:ExchangedDocument><ram:ID>BROUILLON-LY25-0646</ram:ID><ram:TypeCode>380</ram:TypeCode><ram:IssueDateTime><udt:DateTimeString format="102">20261219</udt:DateTimeString></ram:IssueDateTime><ram:IncludedNote><ram:Content>brouillon de facture structurée, non transmis à une plateforme agréée</ram:Content></ram:IncludedNote></rsm:ExchangedDocument><rsm:SupplyChainTradeTransaction><ram:IncludedSupplyChainTradeLineItem><ram:AssociatedDocumentLineDocument><ram:LineID>1</ram:LineID></ram:AssociatedDocumentLineDocument><ram:SpecifiedTradeProduct><ram:Name>Déplacement</ram:Name></ram:SpecifiedTradeProduct><ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>0.00</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement><ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="C62">1</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery><ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>20.00</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>0.00</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement></ram:IncludedSupplyChainTradeLineItem><ram:IncludedSupplyChainTradeLineItem><ram:AssociatedDocumentLineDocument><ram:LineID>2</ram:LineID></ram:AssociatedDocumentLineDocument><ram:SpecifiedTradeProduct><ram:Name>Main-d'œuvre</ram:Name></ram:SpecifiedTradeProduct><ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>86.00</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement><ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="HUR">1</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery><ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>20.00</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>86.00</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement></ram:IncludedSupplyChainTradeLineItem><ram:IncludedSupplyChainTradeLineItem><ram:AssociatedDocumentLineDocument><ram:LineID>3</ram:LineID></ram:AssociatedDocumentLineDocument><ram:SpecifiedTradeProduct><ram:Name>Compresseur hermétique Kalda 100</ram:Name></ram:SpecifiedTradeProduct><ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>1158.52</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement><ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="C62">2</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery><ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax><ram:TypeCode>VAT</ram:TypeCode><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>20.00</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>2317.04</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement></ram:IncludedSupplyChainTradeLineItem><ram:ApplicableHeaderTradeAgreement><ram:SellerTradeParty><ram:Name>Brévane Froid &amp; Cuisine</ram:Name><ram:PostalTradeAddress><ram:CityName>Vénissieux</ram:CityName><ram:CountryID>FR</ram:CountryID></ram:PostalTradeAddress></ram:SellerTradeParty><ram:BuyerTradeParty><ram:Name>Grand Hôtel Ambre Nord 3</ram:Name><ram:PostalTradeAddress><ram:PostcodeCode>69001</ram:PostcodeCode><ram:LineOne>26 rue Lecourbe</ram:LineOne><ram:CityName>Lyon 1er</ram:CityName><ram:CountryID>FR</ram:CountryID></ram:PostalTradeAddress></ram:BuyerTradeParty></ram:ApplicableHeaderTradeAgreement><ram:ApplicableHeaderTradeDelivery><ram:ActualDeliverySupplyChainEvent><ram:OccurrenceDateTime><udt:DateTimeString format="102">20250304</udt:DateTimeString></ram:OccurrenceDateTime></ram:ActualDeliverySupplyChainEvent></ram:ApplicableHeaderTradeDelivery><ram:ApplicableHeaderTradeSettlement><ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode><ram:ApplicableTradeTax><ram:CalculatedAmount>480.61</ram:CalculatedAmount><ram:TypeCode>VAT</ram:TypeCode><ram:BasisAmount>2403.04</ram:BasisAmount><ram:CategoryCode>S</ram:CategoryCode><ram:RateApplicablePercent>20.00</ram:RateApplicablePercent></ram:ApplicableTradeTax><ram:SpecifiedTradePaymentTerms><ram:Description>Échéance à fixer par la comptabilité</ram:Description></ram:SpecifiedTradePaymentTerms><ram:SpecifiedTradeSettlementHeaderMonetarySummation><ram:LineTotalAmount>2403.04</ram:LineTotalAmount><ram:TaxBasisTotalAmount>2403.04</ram:TaxBasisTotalAmount><ram:TaxTotalAmount currencyID="EUR">480.61</ram:TaxTotalAmount><ram:GrandTotalAmount>2883.65</ram:GrandTotalAmount><ram:DuePayableAmount>2883.65</ram:DuePayableAmount></ram:SpecifiedTradeSettlementHeaderMonetarySummation></ram:ApplicableHeaderTradeSettlement></rsm:SupplyChainTradeTransaction></rsm:CrossIndustryInvoice>
+```
+
+## POST /api/dossiers/LY25-0646/suivi/lien
+
+Réponse 200 :
+```json
+{
+ "adresse": "/suivi/LY25-0646-1f9db8ebd4b066a27ddf0b0c7c8c8aa9",
+ "secret_de_demonstration": true
+}
+```
+
+## GET /api/suivi/LY25-0646-1f9db8ebd4b066a27ddf0b0c7c8c8aa9
+
+Réponse 200 :
+```json
+{
+ "dossier": "LY25-0646",
+ "client": "Grand Hôtel Ambre Nord 3",
+ "machine": "la vitrine réfrigérée sous-sol",
+ "etat": "Facture vérifiée",
+ "derniere_etape": {
+  "libelle": "Facture vérifiée",
+  "date": "2026-12-19T12:31:31.514+00:00"
+ },
+ "prochaine_etape": "Votre facture va vous être envoyée",
+ "responsable": "Loïc Riviere",
+ "devis": "Demande suivie par Loïc Riviere",
+ "maj": "2026-12-19T12:31:31.514+00:00"
+}
+```
+
+## POST /api/dossiers/LY25-0646/paiement/lien
+
+Réponse 503 :
+```json
+{
+ "detail": "Paiement inactif : il faut une clé Stripe de test (sk_test_…), toute autre est refusée"
+}
+```
+
+## GET /api/dossiers/LY25-0646/paiement
+
+Réponse 503 :
+```json
+{
+ "detail": "Paiement inactif : il faut une clé Stripe de test (sk_test_…), toute autre est refusée"
 }
 ```
 

@@ -65,6 +65,55 @@ def test_le_ticket_remplace_pieces_et_duree(conn):
     assert facture["lignes"][-1]["extrait_dictee"] == "deux ventilateurs"
 
 
+TICKET_D_UN_PASSAGE_FAIT = {"pieces": [{"reference": "VEVAP-FRI-100", "quantite": 1}], "duree_heures": 1}
+
+
+def test_un_ticket_ne_rouvre_pas_une_intervention_annulee(conn):
+    facture = calculer_facture(conn, "LY24-0036", TICKET_D_UN_PASSAGE_FAIT)
+    assert (facture["total_ht"], facture["lignes"], facture["bloquee"]) == (0, [], True)
+    assert "annulée" in facture["motif"]
+
+
+def test_un_ticket_sur_client_absent_ne_facture_que_le_deplacement(conn):
+    facture = calculer_facture(conn, "LY24-0020", TICKET_D_UN_PASSAGE_FAIT)
+    assert [ligne["regle"]["code"] for ligne in facture["lignes"]] == ["DEPLACEMENT_CLIENT_ABSENT"]
+    assert facture["total_ht"] == 69
+    assert "PIECE_SUR_ABSENCE" in [doute["code"] for doute in facture["a_verifier"]]
+
+
+def test_un_ticket_termine_une_intervention_planifiee(conn):
+    assert calculer_facture(conn, "PLAN-2026-0008")["lignes"] == []
+    assert calculer_facture(conn, "PLAN-2026-0008", TICKET_D_UN_PASSAGE_FAIT)["lignes"]
+
+
+DEUX_JOINTS = {"pieces": [{"reference": "JOINT-UNI-100", "quantite": 1}, {"reference": "JOINT-UNI-107", "quantite": 2}],
+               "duree_heures": 1}
+
+
+@pytest.mark.parametrize("champ, valeur, ecart", [("prix_unitaire", 10, 10 - 33.42), ("quantite", 4, 3 * 33.42)])
+def test_une_correction_ne_touche_que_sa_reference(conn, champ, valeur, ecart):
+    avant = calculer_facture(conn, "LY25-0646", DEUX_JOINTS)
+    joint, voisin = avant["lignes"][-2:]
+    assert joint["libelle"] == voisin["libelle"] and joint["reference"] != voisin["reference"]
+    correction = {"regle_code": joint["regle"]["code"], "regle_source": joint["regle"]["source"],
+                  "champ": champ, "valeur": valeur}
+    apres = calculer_facture(conn, "LY25-0646", DEUX_JOINTS, [correction])
+    assert apres["lignes"][-1] == voisin
+    assert apres["total_ht"] == pytest.approx(avant["total_ht"] + ecart)
+
+
+def test_la_source_d_une_piece_designe_une_seule_reference(conn):
+    total, sources = conn.execute("SELECT count(*), count(DISTINCT fichier_source || ligne_source) FROM catalogue_piece").fetchone()
+    assert total == sources
+
+
+def test_une_reference_dictee_deux_fois_fait_une_seule_ligne(conn):
+    ticket = {"pieces": [{"reference": "JOINT-UNI-100", "quantite": 1, "extrait": "un joint"},
+                         {"reference": "JOINT-UNI-100", "quantite": 2, "extrait": "deux autres joints"}]}
+    pieces = [ligne for ligne in calculer_facture(conn, "LY25-0646", ticket)["lignes"] if ligne["reference"]]
+    assert [(ligne["quantite"], ligne["extrait_dictee"]) for ligne in pieces] == [(3, "un joint ; deux autres joints")]
+
+
 def test_une_reference_inconnue_est_refusee(conn):
     with pytest.raises(ValueError, match="INCONNUE-1"):
         calculer_facture(conn, "LY25-0646", {"pieces": [{"reference": "INCONNUE-1", "quantite": 1}]})

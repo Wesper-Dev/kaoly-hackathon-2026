@@ -8,6 +8,7 @@ export type LigneFacture = {
   montant: number
   regle: Regle
   extrait_dictee: string | null
+  correction?: { champ: string; ancienne_valeur: number; raison: string; auteur: string; date: string }
 }
 
 export type Doute = { code: string; texte: string }
@@ -80,7 +81,21 @@ export type Dossier = ResumeDossier & {
 
 export type Correction = { ligne_id: number; champ: string; valeur: number | string; raison: string; auteur: string }
 
-export type Sante = { etat: string; version: string; date_base: string; mode_ia: string }
+export type Sante = { date_base: string; paiement: string }
+
+export type Suivi = {
+  dossier: string
+  client: string
+  machine: string | null
+  etat: string
+  derniere_etape: { libelle: string; date: string } | null
+  prochaine_etape: string | null
+  responsable: string
+  devis: string | null
+  maj: string
+}
+
+export type Paiement = { etat: 'aucun' | 'en_attente' | 'expire' | 'paye'; url: string | null; paye_le: string | null }
 
 export type Taux = { nombre: number; sur: number; taux: number | null }
 export type Classe = 'juste' | 'oublie' | 'a_tort' | 'a_revoir'
@@ -145,5 +160,10 @@ export const api = {
   corriger: (id: string, correction: Correction) =>
     appeler<{ dossier: Dossier }>(cheminDossier(id) + '/facture/corriger', correction).then((r) => r.dossier),
   prendreDevis: (id: string, auteur: string) => appeler<Dossier>(cheminDossier(id) + '/devis/prendre', { auteur }),
+  cheminSuivi: (jeton: string) => '/suivi/' + encodeURIComponent(jeton),
+  creerLienSuivi: (id: string) => appeler<{ adresse: string }>(cheminDossier(id) + '/suivi/lien', {}),
+  adresseExport: (id: string) => '/api' + cheminDossier(id) + '/facture/export.xml',
+  cheminPaiement: (id: string) => cheminDossier(id) + '/paiement',
+  creerLienPaiement: (id: string) => appeler<Paiement>(cheminDossier(id) + '/paiement/lien', {}),
   remettreAZero: () => appeler<unknown>('/demo/reset', {}),
 }

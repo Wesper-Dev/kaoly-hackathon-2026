@@ -4,11 +4,12 @@ import { api, type Contrat, type Dossier, type Doute, type FacturePreparee, type
 import { useEnvoi } from './donnees.ts'
 import { useAuteur } from './identite.tsx'
 import { enDate, enEuros, enJour, enNombre, enPeriode, libelle } from './libelles.ts'
+import { ExportFacture, PaiementFacture } from './SuiteFacture.tsx'
 import { Alerte, Attention, ModeSecours } from './ui.tsx'
 
 type Props = { dossier: Dossier; surChangement: (dossier: Dossier) => void }
 
-export function Facture({ dossier, surChangement }: Props) {
+export function Facture({ dossier, surChangement, paiementActif }: Props & { paiementActif: boolean }) {
   const facture = dossier.facture_preparee
   const preparee = facture !== null && facture.lignes.length > 0
   return (
@@ -32,6 +33,8 @@ export function Facture({ dossier, surChangement }: Props) {
           </ul>
           <Totaux total_ht={facture.total_ht} tva={facture.tva} total_ttc={facture.total_ttc} />
           <Validation dossier={dossier} surChangement={surChangement} />
+          {facture.validee_par && <ExportFacture id={dossier.id} />}
+          {facture.validee_par && paiementActif && facture.total_ttc > 0 && <PaiementFacture dossier={dossier} />}
         </>
       )}
       {dossier.facture_historique && <FactureDOrigine {...dossier.facture_historique} />}
@@ -118,6 +121,11 @@ function Ligne({ ligne, dossier, corrigeable, surChangement }: PropsLigne) {
       {ouverte && (
         <div className="pb-5 pl-6">
           <ReglePourquoi ligne={ligne} dossier={dossier} />
+          {ligne.correction && (
+            <p className="mt-3 rounded-lg bg-papier px-4 py-3">
+              {libelle(ligne.correction.champ)} corrigé par {ligne.correction.auteur}, le {enDate(ligne.correction.date)} (avant : {enNombre(ligne.correction.ancienne_valeur)}). Raison : {ligne.correction.raison}
+            </p>
+          )}
           {corrigeable && !correction && <button type="button" className="bouton-clair mt-4" onClick={() => setCorrection(true)}>Corriger cette ligne</button>}
           {corrigeable && correction && (
             <Correction ligne={ligne} dossierId={dossier.id} surAbandon={() => setCorrection(false)} surEnregistrement={(d) => { setCorrection(false); surChangement(d) }} />

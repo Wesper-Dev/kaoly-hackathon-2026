@@ -100,7 +100,8 @@ A dashboard would show the loss a month later. Relais acts when the technician c
 3. **Relais prepares the invoice.** Every line shows its rule and its source: the machine, the dated contract, the rate card.
 4. **Accounting approves or corrects.** A correction is signed and dated. A corrected price is
    reused on the next jobs; a corrected quantity stays in its own job.
-5. **A quote request in the dictation reaches the quotes desk the same day.**
+5. **A quote request in the dictation is recorded on the job at once**, ready for the quotes desk to take. There is no separate
+   queue or notification yet.
 
 **The AI understands and writes. It never computes an amount.** Amounts come from Python rules. Nothing goes to a customer
 without a human approving it.
@@ -125,26 +126,30 @@ come from `GET /api/preuve?agence=lyon&mois=2026-04`; the `/preuve` page compute
 
 | Verdict | Jobs | € excl. VAT |
 |---|---:|---:|
-| Invoiced correctly | 260 | 55,300 |
-| Missed: job never invoiced (27) or part left off the invoice (27) | 54 | 9,259 |
-| Billed by mistake, to give back | 16 | 2,660 |
+| Invoice agrees with the rules | 260 | 55,300 |
+| Potential gaps: no invoice found (27), or a part on the work order but not in the amount (27) | 54 | 9,259 |
+| Billed more than the contract allows | 16 | 2,660 |
 | Left for a person to review | 73 | 7,248 |
 | Excluded: preventive visits, installations, nothing to bill | 115 | |
 
+- **These are gaps to check, not proven losses.** €5,752 of the €9,259 assumes one unit, because the work order gives no
+  quantity. The exports hold invoice totals, not invoice lines, so a missing part is inferred from the amount.
 - **False alarms ruled out: 52 jobs, €11,115.** Their invoice exists but carries no work-order reference. A plain join would
-  have called them missed. Example: `LY26-5876`, found on invoice `LY-F2026-01086`.
-- **Coverage.** Over ten closed months, the rules settle 96.8% of Paris jobs and 85.6% of Lyon jobs without asking for a
-  review.
-- **Agreement with the invoice issued, within €1.** Without a contract: 99.4% in Paris, 99.7% in Lyon. Under contract: 100%
+  have flagged them. Example: `LY26-5876`, found on invoice `LY-F2026-01086`.
+- **Coverage.** Over ten closed months, the engine computes 96.8% of Paris jobs and 85.6% of Lyon jobs without raising a doubt of
+  its own. A few of them still end up in review.
+- **Agreement with the invoice issued, within €1**, counting only parts that were typed in, on invoices that cite their
+  job. Without a contract: 99.4% in Paris, 99.7% in Lyon. Under contract: 100%
   in Paris, but **46.7% in Lyon**. In 95% of those Lyon disagreements, the invoice is exactly what a customer with no contract
-  would pay.
+  would pay. Add the parts we read from the text and Lyon without a contract drops to 89.5%, according to the
+  [independent review](docs/REVUE.md): that difference is the gap Relais looks for.
 
 All measurements, and how the matching was tested by hiding known references: [`db/MESURES.md`](db/MESURES.md).
 
 | Claim | File | Test | Route or command that proves it |
 |---|---|---|---|
 | The prepared invoice matches invoices Brévane really issued, within €1 | `backend/relais/regles/` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY26-0646/facture` |
-| The compressor on `LY25-0646` was fitted and never billed | `backend/relais/regles/facture.py` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY25-0646` |
+| On `LY25-0646`, the work order says the compressor was replaced, and the €86 invoice only covers one hour of labour | `backend/relais/regles/facture.py` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY25-0646` |
 | Every line carries its rule and its source | `backend/relais/regles/registre.py` | `test_regles.py` | `GET /api/dossiers/LY25-0646/facture` |
 | A closed month is replayed from all completed jobs | `backend/relais/preuve.py` | `test_preuve.py` | `GET /api/preuve?agence=lyon&mois=2026-04` |
 | Parts to order are never billed | `backend/relais/ia.py` | `test_ia.py` | `POST /api/dictee` |
@@ -154,9 +159,25 @@ All measurements, and how the matching was tested by hiding known references: [`
 | If two people click « Je prends » together, only one gets the job | `backend/relais/memoire.py` | `test_api.py` | `POST /api/dossiers/{id}/devis/prendre` |
 | Paris and Lyon feed one model through two connectors | `backend/relais/connecteurs/` | `test_modele.py` | `make db` |
 | The whole journey works in a browser, with a second window on the same job | `frontend/src/pages/` | `frontend/e2e/parcours.spec.ts` | Steps above |
+| A customer can follow their job on a signed public page, with no amount on it | `backend/relais/suivi.py` | `test_suivi.py` | `POST /api/dossiers/{id}/suivi/lien`, then `GET /api/suivi/{token}` |
+| An approved invoice exports as structured XML with the same totals | `backend/relais/facture_electronique.py` | `test_facture_electronique.py` | `GET /api/dossiers/{id}/facture/export.xml` |
+| An approved invoice can get a Stripe test payment link, and a live key is refused | `backend/relais/paiement.py` | `test_paiement.py` | `POST /api/dossiers/{id}/paiement/lien` |
 | One image serves the screens and the API | `Dockerfile` | `docker/test_image.sh` | `make image` |
 
 Python tests live in `backend/tests/`.
+
+**Limits of the three additions**
+
+- **Tracking link.** Anyone who has the link can open the page, and it does not expire. Without `RELAIS_SECRET`, links are
+  signed with a public demo secret, and `GET /api/sante` says so. It protects this page only: the rest of the demo is open.
+- **Structured invoice.** This is a draft: the XML part of Factur-X, without the PDF. A sample passed the Factur-X EN 16931
+  XML schema. It is not compliant as it stands, and it is not sent to an approved platform. Brévane's own SIREN and VAT number
+  are not in the exports. Customers' SIRET numbers are, but Relais does not load them yet. The invoice number is provisional.
+- **Payment link.** Stripe test mode only. Without an `sk_test_` key it stays off and answers 503. It has been tested with
+  simulated Stripe answers, not with a real test key.
+
+**Independent review.** A GPT agent tried to break the product and found four blocking defects in the code. They are listed
+with their status in [`docs/REVUE.md`](docs/REVUE.md).
 
 ## Business case
 
@@ -167,14 +188,16 @@ Python tests live in `backend/tests/`.
 
 | Yearly estimate from the exports | €k |
 |---|---:|
-| Jobs never invoiced, both branches | +116 |
+| Jobs with no invoice found, both branches | +116 |
 | Parts fitted in Lyon, written on the work order, never invoiced | +89 |
 | Contract customers in Lyon billed by mistake, to give back | −60 |
 | **Net** | **145** |
 | **After a 30% discount for what cannot be recovered, rounded** | **≈ 100** |
 
-These three figures come from our own analysis of the exports, before the app was built. Some jobs may be unbilled for a
-good reason the files do not show.
+These three figures come from our own analysis of the exports, done before the app was built. Its scripts are not in this
+repository. Over ten closed months (December 2025 to September 2026), the shipped engine finds €113k of jobs with no
+invoice, €65k of missing parts in Lyon and €26k billed beyond the contract. The two calculations do not cover the same period
+or the same cases. Some jobs may be unbilled for a good reason the files do not show.
 
 **It will not save Brévane on its own.** The safeguard plan asks for roughly €1M a year. Missed billing is a symptom; the
 accounts show costs growing faster than sales. We start here because the money is already earned and nobody has to be
@@ -237,9 +260,11 @@ Hosting steps, in French: [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 - **Matching a past invoice does not make it right.** Agreement with history can reproduce a historical mistake, which is
   why the replay starts from jobs and lists the cases to review separately.
 - **Quantities are often missing from Lyon work orders.** Relais then counts one part and flags it for review.
+- **The working copy starts from scratch every time the service restarts.** Tickets, approvals, corrections and payments
+  entered in the demo are lost.
 - **The live demo has no accounts, on purpose.** The event rules forbid any login wall, so anyone can write. Entries are
   signed with a role picked on screen, not a verified identity. Writes are capped at 60 a minute per address.
-  `POST /api/demo/reset` restores the original data, and so does every server restart. In production, identity would come from the company's own session and roles would be enforced
+  `POST /api/demo/reset` restores the original data. In production, identity would come from the company's own session and roles would be enforced
   on the server.
 - **Dictated text is sent to the configured AI provider** when a key is set.
 - **Not built:** reminders, projects and deposits, leak inspections, photos of paper work orders.

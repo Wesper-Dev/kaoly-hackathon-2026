@@ -2,8 +2,8 @@
 
 from dataclasses import replace
 
-from relais.passage import Passage, lire_passage, piece_au_catalogue
-from relais.regles.facture import appliquer_corrections, etablir_facture
+from relais.passage import Passage, PiecePosee, lire_passage, piece_au_catalogue
+from relais.regles.facture import STATUTS_A_VENIR, appliquer_corrections, etablir_facture
 
 
 def calculer_facture(conn, dossier_id: str, ticket: dict | None = None, corrections: list[dict] = ()) -> dict:
@@ -14,8 +14,22 @@ def calculer_facture(conn, dossier_id: str, ticket: dict | None = None, correcti
 
 
 def _appliquer_ticket(conn, passage: Passage, ticket: dict) -> Passage:
-    pieces = tuple(piece_au_catalogue(conn, piece["reference"], piece.get("quantite"), piece.get("extrait"))
-                   for piece in ticket.get("pieces", ()))
+    """Un compte rendu termine un passage à venir ; il ne rouvre ni une annulation ni une absence du client."""
+    pieces = [piece_au_catalogue(conn, piece["reference"], piece.get("quantite"), piece.get("extrait"))
+              for piece in ticket.get("pieces", ())]
     heures = ticket.get("duree_heures")
-    return replace(passage, statut="terminee", pieces=pieces,
+    return replace(passage, pieces=_regrouper_par_reference(pieces),
+                   statut="terminee" if passage.statut in STATUTS_A_VENIR else passage.statut,
                    duree_min=passage.duree_min if heures is None else heures * 60)
+
+
+def _regrouper_par_reference(pieces: list[PiecePosee]) -> tuple[PiecePosee, ...]:
+    groupes: dict[str, PiecePosee] = {}
+    for piece in pieces:
+        deja = groupes.get(piece.reference)
+        groupes[piece.reference] = replace(
+            piece, quantite=deja.quantite + piece.quantite,
+            extrait=" ; ".join(filter(None, (deja.extrait, piece.extrait))) or None,
+            quantite_supposee=deja.quantite_supposee or piece.quantite_supposee,
+        ) if deja else piece
+    return tuple(groupes.values())

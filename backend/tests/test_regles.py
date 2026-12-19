@@ -7,6 +7,7 @@ import pytest
 from relais.passage import ContratApplicable, Passage, PiecePosee, Tarif
 from relais.regles.contrat import est_en_vigueur
 from relais.regles.facture import appliquer_corrections, etablir_facture
+from relais.regles.registre import REGLES
 from relais.regles.tarif import heures_facturees
 
 TARIFS = {
@@ -15,6 +16,9 @@ TARIFS = {
     "controle_etancheite": Tarif(135.0, "grille, ligne 9"),
 }
 PIECE = PiecePosee("VEVAP-FRI-100", "Ventilateur", 1, 299.12, "catalogue, ligne 49")
+
+
+SOURCE_PIECE = f"{REGLES['PIECE_CATALOGUE'][1]} ; {PIECE.source}"
 
 
 def contrat(formule, **couvre):
@@ -106,7 +110,7 @@ def test_machine_non_identifiee_sous_contrat_est_a_verifier():
 
 
 def test_correction_signee_recalcule_les_totaux():
-    correction = {"regle_code": "PIECE_CATALOGUE", "libelle": "Ventilateur", "champ": "quantite",
+    correction = {"regle_code": "PIECE_CATALOGUE", "regle_source": SOURCE_PIECE, "champ": "quantite",
                   "valeur": 2, "raison": "deux posés", "auteur": "E152", "date": "2026-12-19"}
     facture = appliquer_corrections(etablir_facture(passage()), [correction])
     assert facture["total_ht"] == pytest.approx(69 + 86 + 2 * 299.12)
@@ -115,13 +119,14 @@ def test_correction_signee_recalcule_les_totaux():
 
 
 def test_correction_de_duree_debloque():
-    correction = {"regle_code": "MO_HORS_CONTRAT", "libelle": "Main-d'œuvre", "champ": "quantite",
-                  "valeur": 1.5, "raison": "vu avec le technicien", "auteur": "E152", "date": "2026-12-19"}
-    assert not appliquer_corrections(etablir_facture(passage(duree_min=0)), [correction])["bloquee"]
+    facture = etablir_facture(passage(duree_min=0))
+    correction = {"regle_code": "MO_HORS_CONTRAT", "regle_source": facture["lignes"][1]["regle"]["source"],
+                  "champ": "quantite", "valeur": 1.5}
+    assert not appliquer_corrections(facture, [correction])["bloquee"]
 
 
 @pytest.mark.parametrize("champ, valeur", [("montant", 3), ("quantite", -1), ("quantite", "deux")])
 def test_correction_invalide_refusee(champ, valeur):
-    correction = {"regle_code": "PIECE_CATALOGUE", "libelle": "Ventilateur", "champ": champ, "valeur": valeur}
+    correction = {"regle_code": "PIECE_CATALOGUE", "regle_source": SOURCE_PIECE, "champ": champ, "valeur": valeur}
     with pytest.raises(ValueError):
         appliquer_corrections(etablir_facture(passage()), [correction])

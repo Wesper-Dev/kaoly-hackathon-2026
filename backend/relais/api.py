@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from relais import facture_electronique, ia, memoire, suivi
+from relais import facture_electronique, ia, memoire, paiement, suivi
 from relais.modele import charger_dossier, chercher_dossiers
 from relais.preuve import rejouer_mois
 
@@ -81,6 +81,7 @@ def limiter_ecritures(requete: Request) -> None:
 app = FastAPI(title="Relais", version="0.1.0", lifespan=demarrage, dependencies=[Depends(limiter_ecritures)])
 app.include_router(suivi.routeur)
 app.include_router(facture_electronique.routeur)
+app.include_router(paiement.routeur)
 
 
 @app.exception_handler(memoire.Introuvable)
@@ -104,6 +105,7 @@ def sante():
     return {
         "etat": "ok", "version": app.version, "date_base": base["date_export"], "mode_ia": ia.mode_configure(),
         "suivi": "secret de démonstration" if suivi.secret_de_demonstration() else "secret configuré",
+        "paiement": "actif (mode test)" if paiement.cle_de_test() else "inactif",
     }
 
 

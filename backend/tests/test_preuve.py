@@ -72,3 +72,22 @@ def test_un_faux_positif_ecarte_est_montre(preuve):
 
 def test_la_facture_a_tort_connue_est_retrouvee(preuve):
     assert "LY26-1260" in [bon["id"] for bon in preuve["bons"] if bon["classement"] == "a_tort"]
+
+
+def test_les_quantites_supposees_sont_comptees_a_part(preuve):
+    euros = preuve["euros"]
+    assert euros["oublie_quantite_ecrite"] + euros["oublie_quantite_supposee"] == pytest.approx(euros["oublie"])
+    assert euros["oublie_quantite_supposee"] == pytest.approx(5751.73)
+    assert preuve["oublie_quantite_supposee"] == 35
+
+
+def test_un_ecart_est_potentiel_jamais_certain(preuve):
+    motifs = {bon["motif"] for bon in preuve["bons"] if bon["classement"] == "oublie"}
+    assert motifs == {"écart potentiel : aucune facture retrouvée",
+                      "écart potentiel : pièce écrite sur le bon, absente du total facturé"}
+
+
+def test_la_justesse_existe_en_deux_versions(preuve):
+    saisies, completes = preuve["justesse"], preuve["justesse_avec_pieces_retrouvees"]
+    assert (saisies["ensemble"]["nombre"], completes["ensemble"]["nombre"]) == (231, 208)
+    assert saisies["ensemble"]["sur"] == completes["ensemble"]["sur"] == 248

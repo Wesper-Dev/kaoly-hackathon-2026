@@ -10,10 +10,14 @@ services:
     envVars:
       - key: RELAIS_DEMO
         value: "1"
+      - key: RELAIS_SECRET # signe les liens de suivi client
+        generateValue: true
       # Valeurs demandées par Render à la création, jamais dans le dépôt
       - key: LLM_PROVIDER
         sync: false
       - key: LLM_API_KEY
         sync: false
       - key: LLM_MODEL
+        sync: false
+      - key: STRIPE_SECRET_KEY # clé de test uniquement (sk_test_…)
         sync: false

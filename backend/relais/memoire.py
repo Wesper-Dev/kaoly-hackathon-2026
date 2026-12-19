@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS facture_preparee (
   dossier_id TEXT PRIMARY KEY REFERENCES intervention(id), contenu TEXT NOT NULL, validee_par TEXT NOT NULL,
   validee_le TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS paiement (
+  dossier_id TEXT PRIMARY KEY REFERENCES intervention(id), session_id TEXT NOT NULL UNIQUE, url TEXT NOT NULL,
+  montant_ttc REAL NOT NULL, paye_le TEXT
+);
 CREATE TABLE IF NOT EXISTS demande_devis (
   dossier_id TEXT PRIMARY KEY REFERENCES intervention(id), objet TEXT NOT NULL, transmise_le TEXT NOT NULL,
   pris_par TEXT, pris_le TEXT
@@ -142,7 +146,7 @@ def lire_dossier(conn, dossier_id: str) -> dict:
     if ecrit and ecrit["responsable_nom"]:
         dossier["responsable"] = {"id": None, "nom": ecrit["responsable_nom"], "role": "devis",
                                   "depuis": ecrit["responsable_depuis"]}
-    if devis and dossier["etat"] == "facture_validee":
+    if devis and dossier["etat"] in ("facture_validee", "paye"):
         libelle = "Rédiger le devis" if devis["pris_par"] else "Prendre la demande de devis"
         dossier["prochaine_action"] = {"libelle": libelle, "role": "devis"}
     return dossier

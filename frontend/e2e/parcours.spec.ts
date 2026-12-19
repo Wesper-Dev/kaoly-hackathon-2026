@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 const BON = 'LY25-0646'
@@ -158,6 +159,56 @@ test('un client sous contrat ne paie rien, et la comptabilité le confirme', asy
   await jeSuis(page, 'Comptabilité')
   await page.getByRole('button', { name: 'Confirmer : rien à facturer' }).click()
   await expect(page.getByText(/Facture validée par Maxime Rodriguez/)).toBeVisible()
+})
+
+test('le client suit sa réparation depuis son lien, sans montant ni menu interne', async ({ page, browser }) => {
+  await page.goto('/d/' + BON)
+  await page.getByRole('button', { name: 'Lien de suivi pour le client' }).click()
+  const adresse = await page.getByLabel('Adresse de suivi').inputValue()
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('button', { name: 'Copier' }).click()
+  await expect(page.getByText('Copié.')).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(adresse)
+
+  const telephone = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' })
+  const client = await telephone.newPage()
+  await client.goto(adresse)
+  await expect(client.getByRole('heading', { level: 1 })).toHaveText('Intervention terminée')
+  for (const repere of ['Dernière étape', 'Et maintenant', 'Votre interlocuteur']) await expect(client.getByText(repere)).toBeVisible()
+  await expect(client.getByText('Maxime Rodriguez')).toBeVisible()
+  await expect(client.getByRole('navigation')).toHaveCount(0)
+  await expect(client.getByLabel('Je suis')).toHaveCount(0)
+  expect(await client.locator('body').innerText()).not.toContain('€')
+  await client.goto('/suivi/' + BON + '-faux')
+  await expect(client.getByRole('alert')).toContainText("n'est pas valable")
+  await telephone.close()
+})
+
+test('une facture validée s’exporte en XML ; sans clé Stripe, aucun bouton de paiement', async ({ page }) => {
+  await page.goto('/d/INT-IDF-2026-18297')
+  await expect(page.getByRole('link', { name: /Exporter la facture/ })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Valider la facture' }).click()
+  const telechargement = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Exporter la facture structurée (XML)' }).click()
+  const fichier = await telechargement
+  expect(fichier.suggestedFilename()).toBe('brouillon-facture-INT-IDF-2026-18297.xml')
+  expect(readFileSync(await fichier.path(), 'utf8')).toContain('CrossIndustryInvoice')
+  await expect(page.getByRole('button', { name: /lien de paiement/ })).toHaveCount(0)
+})
+
+test('le lien de paiement passe de créé à payé', async ({ page }) => {
+  // Stripe et sa clé sont simulés ici : ce test couvre l'écran, pas l'encaissement.
+  let etat = 'aucun'
+  const paiement = () => ({ etat, mode: 'test', url: etat === 'aucun' ? null : 'https://checkout.stripe.com/c/pay/essai', paye_le: etat === 'paye' ? '2026-12-19T13:00:00+00:00' : null })
+  await page.route('**/api/sante', async (route) => route.fulfill({ json: { ...(await (await route.fetch()).json()), paiement: 'actif (mode test)' } }))
+  await page.route('**/paiement', (route) => route.fulfill({ json: paiement() }))
+  await page.route('**/paiement/lien', (route) => { etat = 'en_attente'; return route.fulfill({ json: paiement() }) })
+  await page.goto('/d/INT-IDF-2026-18297')
+  await page.getByRole('button', { name: 'Valider la facture' }).click()
+  await page.getByRole('button', { name: 'Créer un lien de paiement (mode test)' }).click()
+  await expect(page.getByLabel('Lien de paiement')).toHaveValue(/checkout\.stripe\.com/)
+  etat = 'paye'
+  await expect(page.getByText(/Payé \(mode test\), le/)).toBeVisible()
 })
 
 test('un dossier inconnu et une recherche vide le disent clairement', async ({ page }) => {

@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, type Contrat, type Dossier, type Evenement, type Sante } from '../api.ts'
 import { useEnvoi, useLecture } from '../donnees.ts'
 import { Facture } from '../Facture.tsx'
 import { useAuteur } from '../identite.tsx'
+import { LienACopier } from '../LienACopier.tsx'
 import { enDate, enJour, enPeriode, libelle, libelleEvenement } from '../libelles.ts'
 import { Alerte, Chargement, ConnexionPerdue } from '../ui.tsx'
 
@@ -29,9 +31,10 @@ function DossierOuvert({ id }: { id: string }) {
       </header>
       <Temoin dossier={dossier} />
       <div className="grid items-start gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <Facture dossier={dossier} surChangement={remplacer} />
+        <Facture dossier={dossier} surChangement={remplacer} paiementActif={sante?.paiement.startsWith('actif') ?? false} />
         <aside className="space-y-6 lg:row-span-2">
           <DemandeDevis dossier={dossier} surChangement={remplacer} />
+          <SuiviClient id={dossier.id} />
           <Connu dossier={dossier} dateExport={sante?.date_base ?? null} />
         </aside>
         <LigneDeTemps evenements={dossier.evenements} />
@@ -85,6 +88,21 @@ function DemandeDevis({ dossier, surChangement }: PropsAction) {
           Je prends
         </button>
       )}
+      {erreur && <div className="mt-3"><Alerte>{erreur}</Alerte></div>}
+    </section>
+  )
+}
+
+function SuiviClient({ id }: { id: string }) {
+  const [adresse, setAdresse] = useState<string | null>(null)
+  const { enCours, erreur, envoyer } = useEnvoi()
+  return (
+    <section className="feuille" aria-labelledby="suivi">
+      <h2 id="suivi" className="text-xl font-bold">Suivi client</h2>
+      <p className="mt-2 text-gris">Une page sans montant, que le client ouvre sur son téléphone.</p>
+      {adresse
+        ? <LienACopier nom="Adresse de suivi" adresse={window.location.origin + adresse} />
+        : <button type="button" className="bouton-clair mt-4 w-full" disabled={enCours} onClick={() => envoyer(async () => setAdresse((await api.creerLienSuivi(id)).adresse))}>Lien de suivi pour le client</button>}
       {erreur && <div className="mt-3"><Alerte>{erreur}</Alerte></div>}
     </section>
   )

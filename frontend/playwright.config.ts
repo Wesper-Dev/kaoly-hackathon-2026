@@ -21,7 +21,7 @@ export default defineConfig({
       command: `uv run --project backend uvicorn relais.api:app --host ${hote} --port ${portApi}`,
       cwd: '..',
       url: `${api}/api/sante`,
-      env: { RELAIS_DB: join(tmpdir(), 'relais-e2e.sqlite'), LLM_API_KEY: '' },
+      env: { RELAIS_DB: join(tmpdir(), 'relais-e2e.sqlite'), LLM_API_KEY: '', STRIPE_SECRET_KEY: '', RELAIS_DEMO: '1' },
     },
     { command: `npx vite --host ${hote}`, url: ecrans, env: { RELAIS_API: api, PORT_ECRANS: String(portEcrans) } },
   ],

@@ -1,10 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, NavLink, Outlet, Route, Routes } from 'react-router-dom'
 import { ChoixIdentite, FournisseurIdentite } from './identite.tsx'
 import { Accueil } from './pages/Accueil.tsx'
 import { PageDossier } from './pages/Dossier.tsx'
 import { PagePreuve } from './pages/Preuve.tsx'
+import { PageSuivi } from './pages/Suivi.tsx'
 import { Technicien } from './pages/Technicien.tsx'
 import { Vision } from './pages/Vision.tsx'
 import './styles.css'
@@ -38,21 +39,35 @@ function PageInconnue() {
   return <p role="alert" className="py-8">Cette page n'existe pas. <Link to="/" className="lien">Revenir aux dossiers</Link></p>
 }
 
+function PagesInternes() {
+  return <><Entete /><Contenu /></>
+}
+
+function Contenu() {
+  return (
+    <>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10"><Outlet /></main>
+      <footer className="border-t border-filet px-4 py-5 text-center text-sm text-gris">Données 100 % synthétiques</footer>
+    </>
+  )
+}
+
 function Application() {
   return (
     <div className="flex min-h-dvh flex-col">
-      <Entete />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10">
-        <Routes>
+      <Routes>
+        <Route element={<Contenu />}>
+          <Route path="/suivi/:jeton" element={<PageSuivi />} />
+        </Route>
+        <Route element={<PagesInternes />}>
           <Route path="/" element={<Accueil />} />
           <Route path="/t" element={<Technicien />} />
           <Route path="/d/:id" element={<PageDossier />} />
           <Route path="/preuve" element={<PagePreuve />} />
           <Route path="/vision" element={<Vision />} />
           <Route path="*" element={<PageInconnue />} />
-        </Routes>
-      </main>
-      <footer className="border-t border-filet px-4 py-5 text-center text-sm text-gris">Données 100 % synthétiques</footer>
+        </Route>
+      </Routes>
     </div>
   )
 }

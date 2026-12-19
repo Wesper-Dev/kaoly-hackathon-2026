@@ -57,6 +57,15 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **Limites** : les deux fournisseurs d'IA sont testés avec des réponses HTTP simulées, pas avec une vraie clé. Deux
   joints de références différentes ont le même libellé au catalogue : sur une même facture, corriger le prix de l'un
   corrige l'autre.
+- **Suivi client, facture structurée, paiement** : ajoutés après la spec, à la demande de la session pilote.
+- **Suivi** : le lien est signé (HMAC, `RELAIS_SECRET`), avec un secret de démonstration public tant que la variable est
+  vide ; `/api/sante` le dit. Le lien n'expire pas. Les autres routes restent publiques : il protège la page du client,
+  pas les données.
+- **Facture structurée** : brouillon, non transmis à une plateforme agréée. SIREN et numéro de TVA de Brévane absents
+  des exports ; son nom et ses villes viennent de `documents/organigramme.md`, recopiés dans le code. La date est celle de
+  la validation, le numéro est provisoire.
+- **Paiement** : Stripe en mode test seulement, testé avec des réponses HTTP simulées, jamais avec une vraie clé de test.
+  Pas de webhook : `GET /paiement` relit Stripe et peut donc écrire dans le dossier. État `paye` ajouté.
 
 ## Lot C — Écrans
 

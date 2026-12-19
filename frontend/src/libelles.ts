@@ -7,6 +7,7 @@ const LIBELLES: Record<string, string> = {
   facture_a_valider: 'Facture à valider',
   facture_validee: 'Facture validée',
   facture: 'Facturé',
+  paye: 'Payé (mode test)',
   quantite: 'Quantité',
   prix_unitaire: 'Prix unitaire HT',
   oublie: 'Oublié',
@@ -25,6 +26,7 @@ const EVENEMENTS: Record<string, string> = {
   compte_rendu: 'Compte rendu',
   devis: 'Demande de devis',
   prise_en_charge: 'Prise en charge',
+  paiement: 'Paiement',
 }
 
 export const libelleEvenement = (type: string) => EVENEMENTS[type] ?? libelle(type)

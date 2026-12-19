@@ -16,20 +16,26 @@ Au démarrage, la base de départ est copiée vers une copie de travail. **Chaqu
 3. À côté du dépôt `kaoly-hackathon-2026`, cliquer **Connect**. S'il n'apparaît pas, autoriser Render à lire ce
    dépôt dans GitHub, puis revenir.
 4. **Blueprint Name** : `relais`. **Branch** : `main`. Laisser **Blueprint Path** vide : `render.yaml` est à la racine.
-5. Render demande trois valeurs :
+5. Cinq variables à connaître. Render demande les quatre premières et génère la dernière :
 
    | Variable | Valeur |
    |---|---|
    | `LLM_PROVIDER` | `openrouter` ou `anthropic` |
    | `LLM_API_KEY` | la clé, collée ici et nulle part ailleurs |
    | `LLM_MODEL` | l'identifiant du modèle chez ce fournisseur |
+   | `STRIPE_SECRET_KEY` | une clé de test, **qui commence par `sk_test_`** ; toute autre clé est refusée |
+   | `RELAIS_SECRET` | rien à saisir : Render génère ce secret, qui signe les liens de suivi client |
 
-   Sans clé valable, l'application fonctionne en mode secours et l'affiche.
+   Sans clé d'IA valable, l'application fonctionne en mode secours et l'affiche. Sans clé Stripe de test, le lien de
+   paiement reste inactif. `RELAIS_DEMO=1` est déjà fixé dans `render.yaml` : il autorise la remise à zéro de la démo.
+
+   **Service déjà créé ?** Render ignore les nouvelles variables sans valeur : ajouter `STRIPE_SECRET_KEY` à la main dans
+   l'onglet **Environment**, et vérifier que `RELAIS_SECRET` y figure.
 6. Cliquer **Deploy Blueprint**. Ouvrir le service `relais`, onglet **Logs**, et attendre qu'il passe à **Live**.
 7. Copier l'adresse `https://….onrender.com` affichée en haut du service.
 8. Contrôler :
    ```
-   curl -s https://ADRESSE/api/sante
+   curl -s https://ADRESSE/api/sante      # doit dire "secret configuré", et "actif (mode test)" si la clé Stripe est posée
    python3 scripts/check_submission.py --url https://ADRESSE
    ```
    Puis ouvrir l'adresse en navigation privée, sur ordinateur et sur téléphone.
@@ -62,7 +68,8 @@ docker build -t relais .
 
 # Clé hors du dépôt, lisible par vous seul
 install -m 600 /dev/null ~/relais.env
-nano ~/relais.env          # RELAIS_DEMO=1  LLM_PROVIDER=…  LLM_API_KEY=…  LLM_MODEL=…   une variable par ligne
+nano ~/relais.env          # une variable par ligne : RELAIS_DEMO=1, LLM_PROVIDER=…, LLM_API_KEY=…, LLM_MODEL=…,
+                           # STRIPE_SECRET_KEY=sk_test_…, RELAIS_SECRET=… (valeur : openssl rand -base64 32)
 
 docker network create web
 docker run -d --name relais --network web --restart unless-stopped --env-file ~/relais.env relais
