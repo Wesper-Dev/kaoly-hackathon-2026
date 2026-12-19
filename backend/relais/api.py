@@ -10,9 +10,7 @@ import sqlite3
 import time
 from collections import deque
 from contextlib import asynccontextmanager
-from functools import cache
 from pathlib import Path
-from threading import Thread
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
@@ -23,7 +21,7 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 from relais import a_facturer, facture_electronique, ia, memoire, paiement, suivi
 from relais.export_preuve import exporter_mois
 from relais.garanties import routeur as routeur_garanties
-from relais.indicateurs import lire_indicateurs, mesurer_historique
+from relais.indicateurs import lire_indicateurs
 from relais.modele import charger_dossier, chercher_dossiers
 from relais.photo import routeur as routeur_photo
 from relais.preuve import rejouer_mois
@@ -77,15 +75,7 @@ class DemandeCorrection(Signature):
 async def demarrage(_):
     memoire.preparer_travail()
     ecritures_recentes.clear()
-    preparer_historique()
     yield
-
-
-@cache
-def preparer_historique() -> None:
-    """L'historique demande quelques secondes : calculé une fois par processus, sans retarder le démarrage."""
-    calculs = (a_facturer.mesurer_trop_factures, mesurer_historique)
-    Thread(target=lambda: [calculer() for calculer in calculs], daemon=True).start()
 
 
 def limiter_ecritures(requete: Request) -> None:

@@ -12,7 +12,7 @@ Lancer depuis la racine de `relais/` : `uv run --project backend uvicorn relais.
 - `responsable` : `{id, nom, role}`, jamais modifié par « Je prends ». Le preneur du devis est dans `demande_devis.pris_par` et `pris_le`.
 - `GET /a-facturer?agence=` : bons sans facture rattachée encore dans les six semaines, la plus proche échéance d'abord, avec montant calculé, jours restants, responsable et points à confirmer ; totaux `total`, `urgent` (7 jours ou moins), `a_confirmer`. « Aujourd'hui » est la date de l'export.
 - `GET /a-facturer/trop-factures?agence=` : factures non réglées, facturées comme hors contrat à un client sous contrat.
-- `GET /indicateurs?agence=&periode=` : six indicateurs et leur série sur douze mois. `agence` : `lyon`, `idf` ou vide (les deux) ; `periode` : `annee` (défaut) ou `AAAA-MM` dans les douze derniers mois, sinon 422. Calculés en arrière-plan au démarrage.
+- `GET /indicateurs?agence=&periode=` : six indicateurs et leur série sur douze mois. `agence` : `lyon`, `idf` ou vide (les deux) ; `periode` : `annee` (défaut) ou `AAAA-MM` dans les douze derniers mois, sinon 422. Calculés à la construction de la base.
 - `GET /preuve/export.csv?agence=&mois=` : tous les bons du mois, un par ligne, en téléchargement (`;`, virgule décimale, lisible par Excel) ; mêmes contrôles que `/preuve` (422).
 - `GET /devis/en-attente` : demandes sans preneur, la plus ancienne d'abord : `[{dossier, agence, client: {id, nom, ville}, objet, transmise_le}]`. `POST /devis/prendre` : 409 sans demande ou si un autre l'a prise.
 - `ligne.correction` : qui a corrigé, quand, pourquoi, même si la correction vient d'un autre dossier.

@@ -10,9 +10,9 @@ from typing import Literal
 from fastapi import APIRouter
 
 from relais import memoire
-from relais.modele import BASE_DE_DEPART, charger_dossier, ouvrir
+from relais.modele import charger_dossier
 from relais.passage import lire_passage
-from relais.preuve import AGENCES, DELAI_DE_CLOTURE, _facture_concurrente, douze_derniers_mois, rejouer_bons
+from relais.preuve import DELAI_DE_CLOTURE, _facture_concurrente, lire_precalcul
 from relais.regles.tarif import arrondir
 
 URGENCE_JOURS = 7
@@ -67,14 +67,8 @@ def _decrire(conn, dossier_id: str, aujourdhui: date) -> dict:
 
 @lru_cache(maxsize=1)
 def mesurer_trop_factures() -> list[dict]:
-    """Lu dans la base de départ, qui ne change jamais. Le plus grand écart d'abord."""
-    conn = ouvrir(str(BASE_DE_DEPART))
-    impayees = {ligne["numero"] for ligne in conn.execute("SELECT numero FROM facture WHERE date_reglement IS NULL")}
-    bons = [bon | {"agence": agence} for agence in AGENCES for mois in douze_derniers_mois(conn)
-            for bon in rejouer_bons(conn, agence, mois) if bon["classement"] == "a_tort" and bon["facture"] in impayees]
-    conn.close()
-    champs = ("id", "agence", "client", "date", "facture", "date_facture", "montant_facture", "montant_du", "ecart")
-    return [{cle: bon[cle] for cle in champs} for bon in sorted(bons, key=lambda bon: (-bon["ecart"], bon["id"]))]
+    """Calculé à la construction de la base de départ, qui ne change jamais. Le plus grand écart d'abord."""
+    return lire_precalcul("trop_factures")
 
 
 def _totaliser(dossiers: list[dict], champ: str) -> dict:

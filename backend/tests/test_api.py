@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from relais import api, memoire
+from relais import a_facturer, api, memoire, preuve
 from relais.export_preuve import exporter_mois
 from relais.indicateurs import mesurer_historique
 from relais.memoire import ROLES
@@ -636,8 +636,16 @@ def test_indicateurs_controle_sa_demande(client, choix):
     assert client.get("/api/indicateurs", params=choix).status_code == 422
 
 
-def test_historique_des_indicateurs_calcule_des_le_demarrage(client):
-    limite = time.monotonic() + 30
-    while not mesurer_historique.cache_info().currsize and time.monotonic() < limite:
-        time.sleep(0.1)
-    assert mesurer_historique.cache_info().currsize == 1
+
+
+
+@pytest.mark.parametrize("route", ["indicateurs", "a-facturer", "a-facturer/trop-factures"])
+def test_l_historique_n_est_jamais_recalcule_en_ligne(monkeypatch, request, route):
+    """Sur un petit serveur, le rejeu de l'année dépasse trente secondes : il est fait à la construction de la base."""
+    def interdire(*_):
+        raise AssertionError("historique recalculé")
+
+    a_facturer.mesurer_trop_factures.cache_clear()
+    mesurer_historique.cache_clear()
+    monkeypatch.setattr(preuve, "_rejouer_bon", interdire)
+    assert request.getfixturevalue("client").get(f"/api/{route}").status_code == 200

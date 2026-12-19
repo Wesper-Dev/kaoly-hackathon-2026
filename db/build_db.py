@@ -5,6 +5,7 @@
 """Construit db/relais.sqlite à partir des exports de data/ : uv run db/build_db.py"""
 
 import json
+import os
 import re
 import sqlite3
 import sys
@@ -19,8 +20,10 @@ sys.path.insert(0, str(RACINE / "backend"))
 from relais.connecteurs import idf, lyon
 from relais.connecteurs.commun import Lot, lire_csv, nombre
 from relais.connecteurs.rapprochement import Bon, FactureSansReference, rapprocher
+from relais.indicateurs import calculer_historique
 from relais.modele import ouvrir
 from relais.passage import lire_passage
+from relais.preuve import calculer_trop_factures
 from relais.regles.facture import STATUTS_A_VENIR, etablir_facture
 
 DATA = RACINE / "data"
@@ -200,9 +203,9 @@ def construire() -> None:
     export = date_export()
     historique = export.replace(year=export.year - 2).isoformat()
     douze_mois = export.replace(year=export.year - 1).isoformat()
-    BASE.unlink(missing_ok=True)
-    sqlite3.connect(BASE).close()
-    conn = ouvrir(str(BASE))
+    chantier = BASE.with_name(f"{BASE.name}.{os.getpid()}")
+    sqlite3.connect(chantier).close()
+    conn = ouvrir(str(chantier))
     conn.executescript(SCHEMA.read_text(encoding="utf-8"))
     catalogue = lire_catalogue()
     references = {piece["reference"] for piece in catalogue}
@@ -218,9 +221,13 @@ def construire() -> None:
     inserer(conn, "plaque_machine", lire_plaques(conn))
     rapprocher_factures_lyon(conn)
     fixer_etats(conn)
+    inserer(conn, "precalcul", [
+        {"cle": cle, "contenu": json.dumps(calculer(conn), ensure_ascii=False)}
+        for cle, calculer in (("indicateurs", calculer_historique), ("trop_factures", calculer_trop_factures))])
     conn.commit()
     conn.execute("VACUUM")
     conn.close()
+    chantier.replace(BASE)  # D'un seul coup : un serveur en marche ne lit jamais une base à moitié écrite.
 
 
 if __name__ == "__main__":

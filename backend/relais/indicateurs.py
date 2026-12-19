@@ -1,7 +1,7 @@
 """Six indicateurs pour le dirigeant, comptés sur les bons et les verdicts de la page de preuve.
 
-L'historique vient de la base de départ, qui ne change jamais : il n'est calculé qu'une fois. Seul le délai de prise
-des devis vient des saisies faites dans Relais.
+L'historique ne dépend que de la base de départ : il est calculé à sa construction, puis lu. Seul le délai de prise des
+devis vient des saisies faites dans Relais.
 """
 
 from datetime import date, datetime
@@ -9,8 +9,7 @@ from functools import lru_cache
 from statistics import median
 
 from relais.memoire import Invalide
-from relais.modele import BASE_DE_DEPART, ouvrir
-from relais.preuve import AGENCES, TYPE_HORS_CONTRAT, douze_derniers_mois, proches, rejouer_bons
+from relais.preuve import AGENCES, TYPE_HORS_CONTRAT, douze_derniers_mois, lire_precalcul, proches, rejouer_bons
 from relais.regles.tarif import arrondir
 
 ANNEE = "annee"
@@ -39,11 +38,13 @@ def _serie(mesures: dict[str, dict], annee: list[str]) -> list[dict]:
 
 @lru_cache(maxsize=1)
 def mesurer_historique() -> dict[str, dict]:
+    return lire_precalcul("indicateurs")
+
+
+def calculer_historique(conn) -> dict[str, dict]:
     """Indicateur, puis agence, puis période ; et la récurrence des écarts. `partiel` : des passages ont moins de six semaines."""
-    conn = ouvrir(str(BASE_DE_DEPART))
     annee = douze_derniers_mois(conn)
     bons = {(agence, mois): rejouer_bons(conn, agence, mois) for agence in AGENCES for mois in annee}
-    conn.close()
     periodes = {mois: [mois] for mois in annee} | {ANNEE: annee}
     mesures = {cle: {choix: {} for choix in (*AGENCES, "")} for cle in CALCULS}
     for choix in (*AGENCES, ""):

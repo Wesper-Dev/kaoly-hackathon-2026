@@ -104,6 +104,9 @@ CREATE TABLE plaque_machine (
 
 CREATE TABLE meta (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
 
+-- Résultats en JSON, longs à calculer et qui ne dépendent que de cette base.
+CREATE TABLE precalcul (cle TEXT PRIMARY KEY, contenu TEXT NOT NULL);
+
 CREATE INDEX intervention_client ON intervention(client_id);
 CREATE INDEX intervention_agence_date ON intervention(agence, date_intervention);
 CREATE INDEX piece_posee_intervention ON piece_posee(intervention_id);

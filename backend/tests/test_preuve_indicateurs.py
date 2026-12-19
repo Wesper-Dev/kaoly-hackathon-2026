@@ -2,8 +2,8 @@
 
 import pytest
 from relais import memoire
-from relais.indicateurs import lire_indicateurs
-from relais.preuve import rejouer_bons, rejouer_mois
+from relais.indicateurs import calculer_historique, lire_indicateurs
+from relais.preuve import calculer_trop_factures, lire_precalcul, rejouer_bons, rejouer_mois
 
 CLES = ["capture", "justesse", "capture_pieces", "delai_facture", "delai_devis", "fuite"]
 AVRIL = "2026-04"
@@ -31,6 +31,13 @@ def test_la_forme_est_complete(conn, agence):
         assert len(x["serie"]) == 12
         for point in [x, *x["serie"]]:
             assert point["etat"] == ("non mesurable" if point["valeur"] is None else "mesuré")
+
+
+@pytest.mark.parametrize("cle, calculer", [
+    ("indicateurs", calculer_historique), ("trop_factures", calculer_trop_factures)])
+def test_la_base_contient_le_calcul_a_jour(conn, cle, calculer):
+    """En échec après un changement de règle : reconstruire la base, uv run db/build_db.py"""
+    assert lire_precalcul(cle) == calculer(conn)
 
 
 def test_les_champs_lus_par_l_ecran_sont_figes(conn):

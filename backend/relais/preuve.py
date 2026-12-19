@@ -1,9 +1,11 @@
 """Rejeu d'un mois clos : partir des interventions, recalculer, comparer aux factures émises."""
 
+import json
 from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 
 from relais.connecteurs.rapprochement import DELAI_MAXIMUM_JOURS
+from relais.modele import BASE_DE_DEPART, ouvrir
 from relais.passage import Passage, lire_passage
 from relais.regles.contrat import est_en_vigueur
 from relais.regles.facture import MOTIFS_SANS_FACTURE, etablir_facture
@@ -233,3 +235,20 @@ def _exemples(bons: list[dict]) -> list[dict]:
     familles = [_de_classe(bons, classe) for classe in ("oublie", "a_tort", "a_revoir")] + [ecartes]
     return [bon for famille in familles
             for bon in sorted(famille, key=lambda bon: (-bon["ecart"], bon["id"]))[:EXEMPLES_PAR_CLASSE]]
+
+
+def calculer_trop_factures(conn) -> list[dict]:
+    """Clients sous contrat facturés comme hors contrat, facture non réglée. Le plus grand écart d'abord."""
+    impayees = {ligne["numero"] for ligne in conn.execute("SELECT numero FROM facture WHERE date_reglement IS NULL")}
+    bons = [bon | {"agence": agence} for agence in AGENCES for mois in douze_derniers_mois(conn)
+            for bon in rejouer_bons(conn, agence, mois) if bon["classement"] == "a_tort" and bon["facture"] in impayees]
+    champs = ("id", "agence", "client", "date", "facture", "date_facture", "montant_facture", "montant_du", "ecart")
+    return [{cle: bon[cle] for cle in champs} for bon in sorted(bons, key=lambda bon: (-bon["ecart"], bon["id"]))]
+
+
+def lire_precalcul(cle: str) -> dict | list:
+    """Résultat écrit par db/build_db.py : quelques secondes de calcul épargnées à un petit serveur."""
+    conn = ouvrir(str(BASE_DE_DEPART))
+    contenu = conn.execute("SELECT contenu FROM precalcul WHERE cle = ?", (cle,)).fetchone()["contenu"]
+    conn.close()
+    return json.loads(contenu)
