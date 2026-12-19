@@ -10,7 +10,7 @@
 | **Team** | ARN&SAM |
 | **Builders** | Arnaud · Samy |
 | **Live app** | <https://box-node-32ded083df3fbd11-8765.on.boat.dev> |
-| **Demo** | TODO: demo link |
+| **Demo** | <https://youtu.be/xVmcw0L5aTk> (1 min 58, no audio track: the text is on screen) |
 | **Access** | No login, no account. The interface opens in French, because its users are French technicians and office staff. |
 | **Languages** | French by default. The interface switches to English from the header (or `?lang=en`): <https://box-node-32ded083df3fbd11-8765.on.boat.dev/?lang=en>. Job data and rule texts stay in French. |
 | **AI orchestration chart** | [`docs/AI-ARCHITECTURE-FLOW.pdf`](docs/AI-ARCHITECTURE-FLOW.pdf) (two pages: how we built it, and the AI inside the product), text version in [`docs/AI-ARCHITECTURE-FLOW.md`](docs/AI-ARCHITECTURE-FLOW.md). Summary [below](#how-we-worked-with-ai-agents), details in [`docs/orchestration.md`](docs/orchestration.md) |
