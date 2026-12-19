@@ -110,9 +110,10 @@ without a human approving it.
 
 1. Open the live app (TODO: URL) and search for `LY25-0646`. Relais shows the invoice it prepares, with the rule behind each
    line. Reveal the original invoice: €86.
-2. On the technician screen, pick « Technicien » under « Je suis » and type or dictate: *« Compresseur hermétique remplacé,
-   référence COMP-KAL-100, une heure sur place, tout refonctionne. Le client veut un devis pour changer la vitrine. »*
-3. Read what Relais understood, then confirm.
+2. On the technician screen, pick « Technicien » under « Je suis » and type or dictate: *« Un compresseur hermétique
+   remplacé, référence COMP-KAL-100, une heure sur place, ça marche. Le client veut un devis pour changer la vitrine. »*
+3. Read what Relais understood, tick any point it asks you to check, then confirm. Leave out a detail, such as the quantity,
+   and Relais asks for it.
 4. Open the job in two windows. In one, pick « Service devis » and click « Je prends ». The other updates by itself.
 5. Pick « Comptabilité », then approve or correct the invoice.
 6. Open `/preuve`: Lyon, April 2026, replayed from every completed job.
@@ -167,7 +168,9 @@ Python tests live in `backend/tests/`.
 
 **Limits of the three additions**
 
-- **Tracking link.** Anyone who has the link can open the page, and it does not expire. Without `RELAIS_SECRET`, links are
+- **Tracking link.** It answers a real need: more than a quarter of identifiable calls ask where a job stands. Method: calls
+  tagged `suivi_intervention` among all calls with a reason filled in, in `data/telephonie/appels_aircall.csv`. Nearly a
+  third of calls have no reason, so the true share is unknown. Anyone who has the link can open the page, and it does not expire. Without `RELAIS_SECRET`, links are
   signed with a public demo secret, and `GET /api/sante` says so. It protects this page only: the rest of the demo is open.
 - **Structured invoice.** This is a draft: the XML part of Factur-X, without the PDF. A sample passed the Factur-X EN 16931
   XML schema. It is not compliant as it stands, and it is not sent to an approved platform. Brévane's own SIREN and VAT number
@@ -175,8 +178,8 @@ Python tests live in `backend/tests/`.
 - **Payment link.** Stripe test mode only. Without an `sk_test_` key it stays off and answers 503. It has been tested with
   simulated Stripe answers, not with a real test key.
 
-**Independent review.** A GPT agent tried to break the product and found four blocking defects in the code. They are listed
-with their status in [`docs/REVUE.md`](docs/REVUE.md).
+**Independent review.** A GPT agent tried to break the product and found four blocking defects in the code. We
+replayed each one before and after its fix. Findings and status, including what is still open, are in [`docs/REVUE.md`](docs/REVUE.md).
 
 ## Business case
 
