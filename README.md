@@ -107,13 +107,14 @@ without a human approving it.
 
 ## Try it in 60 seconds
 
-1. Open the live app (TODO: URL) and search for `LY25-0646`.
-2. Compare the historical invoice, €86, with the one Relais prepares. Open the rule behind each line.
-3. On the technician screen, type or dictate: *« Compresseur hermétique remplacé, référence COMP-KAL-100, une heure sur
-   place, tout refonctionne. Le client veut un devis pour changer la vitrine. »*
-4. Confirm the ticket, then approve or correct the invoice.
-5. Open the same job in a second window and click « Je prends ». The first window updates.
-6. Open `/preuve`: a closed month in Lyon, replayed from every completed job.
+1. Open the live app (TODO: URL) and search for `LY25-0646`. Relais shows the invoice it prepares, with the rule behind each
+   line. Reveal the original invoice: €86.
+2. On the technician screen, pick « Technicien » under « Je suis » and type or dictate: *« Compresseur hermétique remplacé,
+   référence COMP-KAL-100, une heure sur place, tout refonctionne. Le client veut un devis pour changer la vitrine. »*
+3. Read what Relais understood, then confirm.
+4. Open the job in two windows. In one, pick « Service devis » and click « Je prends ». The other updates by itself.
+5. Pick « Comptabilité », then approve or correct the invoice.
+6. Open `/preuve`: Lyon, April 2026, replayed from every completed job.
 
 If the AI provider is unreachable, Relais falls back to a rule-based parser and says so on screen (« mode secours »).
 
@@ -152,6 +153,7 @@ All measurements, and how the matching was tested by hiding known references: [`
 | A correction is signed and dated, and a corrected price is reused on other jobs | `backend/relais/memoire.py` | `test_memoire.py` | `POST /api/dossiers/{id}/facture/corriger` |
 | If two people click « Je prends » together, only one gets the job | `backend/relais/memoire.py` | `test_api.py` | `POST /api/dossiers/{id}/devis/prendre` |
 | Paris and Lyon feed one model through two connectors | `backend/relais/connecteurs/` | `test_modele.py` | `make db` |
+| The whole journey works in a browser, with a second window on the same job | `frontend/src/pages/` | `frontend/e2e/parcours.spec.ts` | Steps above |
 | One image serves the screens and the API | `Dockerfile` | `docker/test_image.sh` | `make image` |
 
 Python tests live in `backend/tests/`.
@@ -236,8 +238,8 @@ Hosting steps, in French: [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
   why the replay starts from jobs and lists the cases to review separately.
 - **Quantities are often missing from Lyon work orders.** Relais then counts one part and flags it for review.
 - **The live demo has no accounts, on purpose.** The event rules forbid any login wall, so anyone can write. Entries are
-  signed with a role picked on screen, not a verified identity. `POST /api/demo/reset` restores the original data, and so
-  does every server restart. In production, identity would come from the company's own session and roles would be enforced
+  signed with a role picked on screen, not a verified identity. Writes are capped at 60 a minute per address.
+  `POST /api/demo/reset` restores the original data, and so does every server restart. In production, identity would come from the company's own session and roles would be enforced
   on the server.
 - **Dictated text is sent to the configured AI provider** when a key is set.
 - **Not built:** reminders, projects and deposits, leak inspections, photos of paper work orders.

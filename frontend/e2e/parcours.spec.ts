@@ -16,6 +16,8 @@ test('de la dictée à la facture validée, avec un second navigateur sur le mê
   await page.getByRole('region', { name: 'Recherche de dossier' }).getByRole('link', { name: new RegExp(BON) }).click()
   await expect(page).toHaveURL(new RegExp('/d/' + BON))
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Grand Hôtel Ambre')
+  await expect(page.getByText('Aucune demande sur ce dossier.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Je prends' })).toHaveCount(0)
 
   // Le technicien tape son compte rendu et le confirme.
   await page.goto('/t?dossier=' + BON)
@@ -136,10 +138,15 @@ for (const bon of ['PLAN-2026-0010', 'INT-IDF-2026-18297']) {
 
 test('la preuve sépare couverture, justesse et oublis, et montre un faux positif écarté', async ({ page }) => {
   await page.goto('/preuve')
+  await expect(page.getByLabel('Mois')).toHaveValue('2026-04')
+  await expect(page.getByText('Les mois récents ne sont pas définitifs')).toBeVisible()
   for (const mesure of ['Couverture', 'Justesse', 'Oublis']) {
     await expect(page.getByRole('term').filter({ hasText: mesure })).toBeVisible()
   }
   const ecartes = page.getByRole('heading', { name: 'Faux positif écarté' })
+  await expect(ecartes).toBeVisible()
+  await page.getByLabel('Mois').selectOption('2026-09')
+  await expect(page).toHaveURL(/mois=2026-09/)
   await expect(ecartes).toBeVisible()
   await page.getByRole('link', { name: /^LY26-/ }).first().click()
   await expect(page.getByRole('heading', { name: 'Facture préparée' })).toBeVisible()

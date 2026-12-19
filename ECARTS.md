@@ -62,9 +62,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 
 - **« Je suis »** : la spec demande un nom et interdit les comptes. Quatre personnes fictives de `data/rh/salaries.csv`
   sont proposées, une par métier. Le nom n'est pas modifiable : l'API refuse un auteur absent de l'export RH. Le rôle ne limite aucune action : n'importe qui peut valider.
-- **Mois de `/preuve`** : par défaut le dernier mois clos, calculé depuis `date_base` moins six semaines. Le lot A conseille
-  `2026-04`, qui reste accessible dans la liste ou par `/preuve?mois=2026-04`.
-- **« Je prends » sans demande de devis** : le bouton reste visible, car l'étape 1 de la démo (§ 2) précède la dictée.
+- **Mois de `/preuve`** : `2026-04` par défaut, fixé dans `Preuve.tsx` (décision de la session pilote, conseil du lot A).
+  Les autres mois clos, calculés depuis `date_base` moins six semaines, restent au choix.
 - **Facture d'origine** : son montant est masqué jusqu'au clic, mais la ligne de temps cite déjà son numéro et sa date.
 - **Bon de démonstration** : `LY25-0646` est le seul identifiant écrit dans l'interface (deux liens de l'accueil). Aucun montant n'y est écrit.
 - **Machine et contrat** : l'API ne donne pas de date par information. L'écran affiche la source et la date de l'export.

@@ -8,6 +8,8 @@ import { Alerte, Chargement, Titre } from '../ui.tsx'
 /** Au-delà de six semaines, un bon n'est en principe plus facturé (conditions de Brévane) : le mois est clos. */
 const CLOTURE_JOURS = 42
 const MOIS_PROPOSES = 12
+/** Mois retenu pour la démonstration : les bons de Lyon saisis avec retard y sont arrivés. */
+const MOIS_PAR_DEFAUT = '2026-04'
 
 function moisClos(dateBase: string): string[] {
   const limite = new Date(dateBase.slice(0, 10) + 'T00:00:00Z')
@@ -20,7 +22,7 @@ export function PagePreuve() {
   const [parametres, setParametres] = useSearchParams()
   const { donnees: sante, erreur } = useLecture<Sante>('/sante')
   const proposes = sante ? moisClos(sante.date_base) : []
-  const mois = parametres.get('mois') ?? proposes[0]
+  const mois = parametres.get('mois') ?? MOIS_PAR_DEFAUT
   return (
     <>
       <Titre aide="Toutes les interventions terminées du mois sont recalculées, puis comparées aux factures réellement émises.">
@@ -30,12 +32,13 @@ export function PagePreuve() {
       {!sante && !erreur && <Chargement quoi="des mois clos" />}
       {sante && (
         <>
-          <label className="mb-8 flex flex-wrap items-center gap-3 font-semibold">
+          <label className="flex flex-wrap items-center gap-3 font-semibold">
             Mois
             <select className="champ w-auto" value={mois} onChange={(e) => setParametres({ mois: e.target.value })}>
               {[...new Set([mois, ...proposes])].sort().reverse().map((m) => <option key={m} value={m}>{enMois(m)}</option>)}
             </select>
           </label>
+          <p className="mt-2 mb-8 text-gris">Les mois récents ne sont pas définitifs : des bons de Lyon sont saisis avec retard.</p>
           <MoisRejoue key={mois} mois={mois} />
         </>
       )}

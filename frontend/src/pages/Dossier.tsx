@@ -67,23 +67,20 @@ function DemandeDevis({ dossier, surChangement }: PropsAction) {
   const auteur = useAuteur()
   const { enCours, erreur, envoyer } = useEnvoi()
   const demande = dossier.demande_devis
-  const prise = demande
-    ? { par: demande.pris_par, le: demande.pris_le }
-    : { par: dossier.responsable?.depuis && dossier.responsable.nom, le: dossier.responsable?.depuis }
   return (
     <section className="feuille" aria-labelledby="devis">
       <h2 id="devis" className="text-xl font-bold">Demande de devis</h2>
       {demande
         ? <><p className="mt-2 text-lg">{demande.objet}</p><p className="text-gris">Transmise au service devis le {enDate(demande.transmise_le)}</p></>
-        : <p className="mt-2 text-gris">Aucune demande pour l'instant. Le service devis peut déjà prendre le dossier.</p>}
+        : <p className="mt-2 text-gris">Aucune demande sur ce dossier.</p>}
       <div aria-live="polite">
-        {prise.par && (
+        {demande?.pris_par && (
           <p className="mt-3 rounded-lg bg-relais-clair px-4 py-3 font-semibold text-relais">
-            Pris par {prise.par}{prise.le && `, le ${enDate(prise.le)}`}
+            Pris par {demande.pris_par}{demande.pris_le && `, le ${enDate(demande.pris_le)}`}
           </p>
         )}
       </div>
-      {!prise.par && (
+      {demande && !demande.pris_par && (
         <button type="button" className="bouton-plein mt-4 w-full" disabled={enCours} onClick={() => envoyer(async () => surChangement(await api.prendreDevis(dossier.id, auteur)))}>
           Je prends
         </button>
