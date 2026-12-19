@@ -100,13 +100,15 @@ def preparer_travail() -> None:
 
 
 def restaurer() -> None:
+    """La copie est préparée à part, sous un nom propre à cet appel, puis mise en place d'un coup."""
     travail = chemin_travail()
-    copie = travail.with_suffix(".copie")
-    shutil.copyfile(BASE_DE_DEPART, copie)
-    conn = ouvrir(str(copie))
-    conn.executescript(TABLES)
-    conn.close()
-    copie.replace(travail)
+    with tempfile.TemporaryDirectory(dir=travail.parent, prefix="relais-copie-") as dossier:
+        copie = Path(dossier) / travail.name
+        shutil.copyfile(BASE_DE_DEPART, copie)
+        conn = ouvrir(str(copie))
+        conn.executescript(TABLES)
+        conn.close()
+        copie.replace(travail)
 
 
 @contextmanager

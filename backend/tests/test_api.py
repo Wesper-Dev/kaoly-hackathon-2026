@@ -275,6 +275,15 @@ def test_reset_reserve_a_la_demonstration(client, monkeypatch, valeur):
     assert client.get(f"/api/dossiers/{BON}").json()["ticket"]
 
 
+def test_remises_a_zero_simultanees(client, tmp_path):
+    confirmer(client)
+    with ThreadPoolExecutor(8) as ensemble:
+        codes = list(ensemble.map(lambda _: client.post("/api/demo/reset").status_code, range(16)))
+    assert codes == [200] * 16
+    assert client.get(f"/api/dossiers/{BON}").json()["ticket"] is None
+    assert [f.name for f in tmp_path.iterdir()] == ["travail.sqlite"]
+
+
 @pytest.mark.parametrize("demo, entetes, code", [
     ("1", {}, 403), ("1", {"X-Relais-Reset": ""}, 403), ("1", {"X-Relais-Reset": "jeton-fau"}, 403), ("1", {"X-Relais-Reset": "é".encode()}, 403),
     ("1", {"X-Relais-Reset": "jeton-secret"}, 200), ("0", {"X-Relais-Reset": "jeton-secret"}, 403),
