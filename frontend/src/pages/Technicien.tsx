@@ -4,6 +4,7 @@ import { api, type Dossier, type Ticket } from '../api.ts'
 import { dicteeDisponible, useDictee } from '../dictee.ts'
 import { useEnvoi, useLecture } from '../donnees.ts'
 import { useAuteur } from '../identite.tsx'
+import { navigateurIntegre, nomNavigateur } from '../navigateur.ts'
 import { rienAFacturer } from '../Facture.tsx'
 import { enEuros } from '../libelles.ts'
 import { Recherche } from '../Recherche.tsx'
@@ -86,6 +87,9 @@ function Saisie({ dossier, texte, setTexte, surTicket }: PropsSaisie) {
   return (
     <div className="space-y-5">
       {dicteeDisponible ? <BoutonMicro {...dictee} /> : <p className="text-gris">Ce navigateur ne sait pas écouter. Tape ton compte rendu ci-dessous.</p>}
+      {(!dicteeDisponible || navigateurIntegre) && (
+        <p className="text-sm text-gris">Navigateur détecté : {nomNavigateur}. La dictée marche dans Chrome (Android, ordinateur) ou Safari (iPhone).</p>
+      )}
       {dictee.erreur && <Alerte>{dictee.erreur}</Alerte>}
       <div>
         <label htmlFor="compte-rendu" className="mb-2 block font-semibold">Compte rendu</label>
@@ -95,7 +99,7 @@ function Saisie({ dossier, texte, setTexte, surTicket }: PropsSaisie) {
           className="champ py-3 text-lg"
           placeholder="Ce que tu as trouvé, les pièces posées, celles à commander, le temps passé."
           value={texte}
-          readOnly={dictee.enEcoute}
+          readOnly={dictee.phase === 'ecoute'}
           onChange={(e) => setTexte(e.target.value)}
         />
         {bonDOrigine && !texte && (
@@ -110,7 +114,16 @@ function Saisie({ dossier, texte, setTexte, surTicket }: PropsSaisie) {
   )
 }
 
-function BoutonMicro({ enEcoute, demarrer, arreter }: { enEcoute: boolean; demarrer: () => void; arreter: () => void }) {
+const CONSIGNES = {
+  repos: 'Appuie, puis raconte.',
+  ecoute: "J'écoute. Le texte s'écrit en dessous.",
+  verification: 'Parle encore : je vérifie que le micro capte.',
+}
+
+type PropsMicro = { phase: keyof typeof CONSIGNES; niveau: number | null; demarrer: () => void; arreter: () => void }
+
+function BoutonMicro({ phase, niveau, demarrer, arreter }: PropsMicro) {
+  const enEcoute = phase !== 'repos'
   return (
     <div className="flex flex-col items-center gap-3 py-2">
       <button
@@ -124,7 +137,20 @@ function BoutonMicro({ enEcoute, demarrer, arreter }: { enEcoute: boolean; demar
         </svg>
         {enEcoute ? 'Arrêter' : 'Parler'}
       </button>
-      <p aria-live="polite" className="text-gris">{enEcoute ? "J'écoute. Le texte s'écrit en dessous." : 'Appuie, puis raconte.'}</p>
+      <p aria-live="polite" className="text-gris">{CONSIGNES[phase]}</p>
+      {niveau !== null && <TemoinMicro niveau={niveau} />}
+    </div>
+  )
+}
+
+/** Une voix normale donne environ 0,1 : l'échelle est étirée pour que la barre bouge nettement. */
+const ETIREMENT = 500
+
+function TemoinMicro({ niveau }: { niveau: number }) {
+  const pourcentage = Math.min(100, Math.round(niveau * ETIREMENT))
+  return (
+    <div role="meter" aria-label="Niveau du micro" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pourcentage} className="h-3 w-44 overflow-hidden rounded-full bg-filet">
+      <div className="h-full bg-relais transition-[width] duration-100" style={{ width: pourcentage + '%' }} />
     </div>
   )
 }

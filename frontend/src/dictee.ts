@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { mesurerMicro } from './micro.ts'
+import { estAndroid, estChromiumDeBureau, estIOS } from './navigateur.ts'
 
 type Resultat = { isFinal: boolean; 0: { transcript: string } }
 type Reconnaissance = {
@@ -30,51 +32,167 @@ const ERREURS: Record<string, string> = {
 
 const assembler = (...morceaux: string[]) => morceaux.map((m) => m.trim()).filter(Boolean).join(' ')
 
+const SON_SANS_TEXTE = "J'entends du son mais le navigateur ne transcrit pas. Essaie Chrome (Android, ordinateur) ou Safari (iPhone), ou tape ton compte rendu."
+const MICRO_MUET = "Le micro ne capte rien : vérifie le micro choisi et l'autorisation du navigateur."
+const MICRO_INACCESSIBLE = "Le navigateur ne donne pas accès au micro. Vérifie son autorisation, ou tape ton compte rendu."
+const ERREURS_MICRO: Record<string, string> = { NotAllowedError: ERREURS['not-allowed'], NotFoundError: ERREURS['audio-capture'] }
+
+const DELAI_SANS_TEXTE_MS = 6000
+const DUREE_VERIFICATION_MS = 3000
+const DELAI_ARRET_MS = 1500
+const SILENCES_MAX = 3
+/** En dessous, c'est le bruit de fond d'un micro ouvert dans une pièce calme. */
+const SEUIL_SON = 0.01
+
+type Phase = 'repos' | 'ecoute' | 'verification'
+type Ecoute = {
+  moteur: Reconnaissance | null
+  minuteur?: ReturnType<typeof setTimeout>
+  fermerMicro?: () => void
+  arretDemande: boolean
+  transcrit: boolean
+  sonEntendu: boolean
+  silences: number
+  refus?: string
+  diagnostic?: string
+}
+
 /** Écrit la parole dans `texte` au fil de l'eau, à la suite de ce qui y est déjà. */
 export function useDictee(texte: string, setTexte: (texte: string) => void) {
-  const [enEcoute, setEnEcoute] = useState(false)
+  const [phase, setPhase] = useState<Phase>('repos')
+  const [niveau, setNiveau] = useState<number | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
-  const session = useRef<Reconnaissance | null>(null)
+  const courante = useRef<Ecoute | null>(null)
 
-  useEffect(() => () => session.current?.abort(), [])
+  useEffect(() => () => { if (courante.current) liberer(courante.current) }, [])
 
-  function ouvrirSession(debut: string) {
+  function liberer(ecoute: Ecoute) {
+    const { moteur } = ecoute
+    ecoute.moteur = null
+    clearTimeout(ecoute.minuteur)
+    moteur?.abort()
+    ecoute.fermerMicro?.()
+    ecoute.fermerMicro = undefined
+  }
+
+  function terminer(ecoute: Ecoute, message: string | null = null) {
+    if (courante.current !== ecoute) return
+    courante.current = null
+    liberer(ecoute)
+    setNiveau(null)
+    setPhase('repos')
+    setErreur(message)
+  }
+
+  function ouvrirSession(ecoute: Ecoute, debut: string) {
     if (!Moteur) return
-    const ecoute = new Moteur()
+    const moteur = new Moteur()
     let courant = debut
-    ecoute.lang = 'fr-FR'
-    ecoute.interimResults = true
-    // Chrome Android répète les phrases en écoute continue : on y enchaîne des sessions courtes.
-    ecoute.continuous = !/Android/i.test(navigator.userAgent)
-    ecoute.onresult = ({ results }) => {
-      courant = assembler(debut, ...Array.from(results, (r) => r[0].transcript))
+    ecoute.moteur = moteur
+    moteur.lang = 'fr-FR'
+    moteur.interimResults = true
+    // Chrome Android répète les phrases en écoute continue, et iOS la gère mal : sessions courtes.
+    moteur.continuous = !estAndroid && !estIOS
+    moteur.onresult = ({ results }) => {
+      const dit = assembler(...Array.from(results, (r) => r[0].transcript))
+      if (ecoute.moteur !== moteur || !dit) return
+      ecoute.transcrit = true
+      // La fin d'une session qui a donné du texte ne compte pas comme un silence.
+      ecoute.silences = -1
+      courant = assembler(debut, dit)
+      setErreur(null)
       setTexte(courant)
     }
-    ecoute.onerror = ({ error }) => {
-      if (error === 'no-speech' || error === 'aborted') return
-      setErreur(ERREURS[error] ?? "La dictée s'est arrêtée. Tape la suite.")
-      session.current = null
+    moteur.onerror = ({ error }) => {
+      if (ecoute.moteur !== moteur || error === 'no-speech' || error === 'aborted') return
+      terminer(ecoute, ERREURS[error] ?? "La dictée s'est arrêtée. Tape la suite.")
     }
-    ecoute.onend = () => {
-      // Le navigateur coupe après un silence : on reprend tant que la personne n'a pas appuyé sur Arrêter.
-      if (session.current === ecoute) ouvrirSession(courant)
-      else setEnEcoute(false)
+    moteur.onend = () => {
+      if (ecoute.moteur === moteur) enchainer(ecoute, courant)
     }
-    session.current = ecoute
-    ecoute.start()
+    try {
+      moteur.start()
+    } catch {
+      terminer(ecoute, "La dictée n'a pas pu démarrer. Réessaie, ou tape ton compte rendu.")
+    }
+  }
+
+  /** Le navigateur coupe après un silence : on reprend, sauf sur iOS, qui exige un nouvel appui. */
+  function enchainer(ecoute: Ecoute, texteActuel: string) {
+    ecoute.silences++
+    if (ecoute.arretDemande) return conclureArret(ecoute)
+    if (!estIOS && ecoute.silences < SILENCES_MAX) return ouvrirSession(ecoute, texteActuel)
+    if (ecoute.transcrit) return terminer(ecoute)
+    void verifierMicro(ecoute)
+  }
+
+  const conclureArret = (ecoute: Ecoute) =>
+    terminer(ecoute, ecoute.transcrit ? null : ecoute.diagnostic ?? "Rien n'a été transcrit. Réessaie, ou tape ton compte rendu.")
+
+  async function suivreNiveau(ecoute: Ecoute) {
+    try {
+      const fermer = await mesurerMicro((mesure) => {
+        if (mesure > SEUIL_SON) ecoute.sonEntendu = true
+        setNiveau(mesure)
+      })
+      if (courante.current === ecoute && !ecoute.arretDemande) ecoute.fermerMicro = fermer
+      else fermer()
+    } catch (refus) {
+      const { name } = refus as Error
+      ecoute.refus = ERREURS_MICRO[name] ?? MICRO_INACCESSIBLE
+      // Un micro occupé ailleurs n'empêche pas forcément la reconnaissance : seul un refus l'arrête.
+      if (!ecoute.moteur || (name === 'NotAllowedError' && !ecoute.transcrit)) terminer(ecoute, ecoute.refus)
+    }
+  }
+
+  function verdict({ refus, sonEntendu }: Ecoute): string {
+    if (refus) return refus
+    if (!sonEntendu) return MICRO_MUET
+    return estChromiumDeBureau ? SON_SANS_TEXTE : `${SON_SANS_TEXTE} Tu peux aussi réessayer en parlant dès l'appui.`
+  }
+
+  /** Reconnaissance coupée, le micro s'écoute seul : on sait alors lequel des deux ne marche pas. */
+  async function verifierMicro(ecoute: Ecoute) {
+    const { moteur } = ecoute
+    ecoute.moteur = null
+    moteur?.abort()
+    clearTimeout(ecoute.minuteur)
+    if (ecoute.sonEntendu) return terminer(ecoute, verdict(ecoute))
+    setPhase('verification')
+    if (!ecoute.fermerMicro) await suivreNiveau(ecoute)
+    if (courante.current === ecoute) ecoute.minuteur = setTimeout(() => terminer(ecoute, verdict(ecoute)), DUREE_VERIFICATION_MS)
+  }
+
+  function surveiller(ecoute: Ecoute) {
+    ecoute.minuteur = setTimeout(() => {
+      if (ecoute.transcrit) return
+      if (!estChromiumDeBureau) return void verifierMicro(ecoute)
+      ecoute.diagnostic = verdict(ecoute)
+      setErreur(ecoute.diagnostic)
+      surveiller(ecoute)
+    }, DELAI_SANS_TEXTE_MS)
   }
 
   function demarrer() {
+    const ecoute: Ecoute = { moteur: null, arretDemande: false, transcrit: false, sonEntendu: false, silences: 0 }
+    courante.current = ecoute
     setErreur(null)
-    setEnEcoute(true)
-    ouvrirSession(texte)
+    setPhase('ecoute')
+    ouvrirSession(ecoute, texte)
+    surveiller(ecoute)
+    // Sur téléphone et dans Safari, ouvrir le micro pendant la reconnaissance peut la priver de son.
+    if (estChromiumDeBureau) void suivreNiveau(ecoute)
   }
 
   function arreter() {
-    const ecoute = session.current
-    session.current = null
-    ecoute?.stop()
+    const ecoute = courante.current
+    if (!ecoute) return
+    ecoute.arretDemande = true
+    clearTimeout(ecoute.minuteur)
+    if (!ecoute.moteur) return terminer(ecoute)
+    ecoute.minuteur = setTimeout(() => conclureArret(ecoute), DELAI_ARRET_MS)
+    ecoute.moteur.stop()
   }
 
-  return { enEcoute, erreur, demarrer, arreter }
+  return { phase, niveau, erreur, demarrer, arreter }
 }

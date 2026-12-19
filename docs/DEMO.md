@@ -5,10 +5,13 @@ un dossier **vierge** montre que rien n'est figé. Voix en français ; sous-titr
 
 ## Avant de commencer
 
+- Adresse : <https://box-node-32ded083df3fbd11-8765.on.boat.dev>. Elle ne s'endort pas, mais s'arrête le 20 décembre vers 02 h 56.
+- Secours : <https://relais-6uz3.onrender.com>, avec l'IA aussi. L'ouvrir quelques minutes avant : après 15 minutes sans visite, le réveil prend environ
+  une minute et efface les saisies. Chaque push sur `main` les efface aussi. Les deux adresses ne partagent pas leurs saisies.
 - Application en ligne, dans Chrome, en navigation privée. Deux fenêtres : **téléphone** (390 px de large) et **bureau**.
 - Avant chaque prise, remettre la démo à zéro :
-  `curl -X POST -H "X-Relais-Reset: $RELAIS_RESET_JETON" https://ADRESSE/api/demo/reset`. Le jeton se lit dans
-  `~/relais.env`, sur la machine Boat ; ne pas le montrer à l'écran. **Pas pendant le passage du
+  `curl -X POST -H "X-Relais-Reset: $RELAIS_RESET_JETON" https://box-node-32ded083df3fbd11-8765.on.boat.dev/api/demo/reset`. Le jeton se lit dans
+  `~/relais.env`, sur la machine Boat ; Render a le sien, onglet **Environment**. Ne pas le montrer à l'écran. **Pas pendant le passage du
   public** : cela efface ses saisies. Si `PLAN-2026-0182` est déjà pris, cliquer « Un autre dépannage » à l'accueil ; les montants
   ci-dessous ne valent alors plus.
 - Vérifier que l'IA répond. Si « Mode secours, sans IA » s'affiche, le dire au lieu de parler d'IA.

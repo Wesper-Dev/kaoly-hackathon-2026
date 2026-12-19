@@ -139,6 +139,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **« Qui d'autre ? »** : la route existe, pas l'écran. Décision prévue à 15h00 (§ 11).
 - **Micro** : reconnaissance vocale du navigateur, donc absente de Firefox et soumise à HTTPS. Selon le navigateur, la voix
   peut être traitée par les serveurs de son éditeur. Le champ de texte est toujours là.
+  Le témoin de niveau est continu sur Chrome et Edge d'ordinateur. Sur téléphone et dans Safari, ouvrir le micro en même temps peut priver la
+  reconnaissance de son : il ne s'ouvre qu'après l'avoir coupée, trois secondes, pour dire ce qui ne marche pas. Testé avec un micro et une reconnaissance simulés.
 
 ## Lot D — Mise en ligne
 

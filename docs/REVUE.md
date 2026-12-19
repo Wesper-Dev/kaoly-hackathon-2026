@@ -21,7 +21,7 @@ We replayed the first four ourselves before fixing them. All four were real.
 | 2 | Impossible quantities were accepted: 0 and 9,999,999 became 1, −3 became 3, and 1,000 compressors raised no alert | Up to €753,358 | **Fixed** in `c057e97` and `185de1c`. Replayed: 0, −3 and 9,999,999 are refused, and 1,000 raises an alert. The ticket cannot be confirmed until each point is settled |
 | 3 | Confirming a ticket forced the job to "completed", even when it was cancelled or the customer was absent | €155 instead of €0, and €155 instead of €69 | **Fixed** in `1bfef4f`. Replayed: €0 and blocked, then €69 |
 | 4 | A correction was applied by label, not by part reference. Two door seals share a label, so correcting one changed the other | €228 instead of €296.10 | **Fixed** in `1bfef4f`. Replayed: €296.10 |
-| 5 | Submission fields were still empty in the README: team, live URL, demo link | None | **Open**: needs the deployed app |
+| 5 | Submission fields were still empty in the README: team, live URL, demo link | None | **Partly fixed**: the live URL is in, team and demo link are still missing |
 
 Our 338 tests passed at that revision. None of them covered these cases. The suite has since grown to 444 tests, and all of them passed on `80db063`, as
 did 14 browser tests run against the Docker image.

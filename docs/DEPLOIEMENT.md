@@ -15,9 +15,10 @@ L'application travaille sur une copie de la base de départ, dans `/travail`. Ce
 2. `db/relais.sqlite` est dans le commit : Render construit à partir de GitHub, pas de votre disque.
 3. Le tout est poussé sur la branche à déployer.
 
-## Boat : la version en ligne
+## Boat : la version officielle
 
-Adresse actuelle : <https://box-node-32ded083df3fbd11-8765.on.boat.dev>, sur une machine virtuelle Boat.
+Adresse : <https://box-node-32ded083df3fbd11-8765.on.boat.dev>, sur une machine virtuelle Boat. L'IA réelle y est active depuis le 19 décembre 2026
+à 15 h 11, et la machine ne s'endort pas. Boat et Render font tourner le même code applicatif, tiré du même dépôt.
 
 **La machine s'arrête 12 heures après sa création, soit le 20 décembre 2026 vers 02 h 56 (heure de Paris).** L'adresse ne répond
 plus ensuite. Pour repousser l'arrêt, avant cette heure : `boat extend ID --hours 12`. Commande non essayée ici ; le temps de
@@ -40,7 +41,7 @@ machine peut être facturé.
        "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > ~/relais.env )
    docker run -d --name relais --restart unless-stopped -p 8765:8765 --env-file ~/relais.env relais
    ```
-   Pour activer l'IA, ajouter `LLM_PROVIDER`, `LLM_MODEL` et `LLM_API_KEY` dans `~/relais.env`. Le conteneur ne relit ce fichier
+   Pour activer l'IA, ajouter `LLM_PROVIDER=anthropic`, `LLM_MODEL=claude-sonnet-5-5` et `LLM_API_KEY=…` dans `~/relais.env`. Le conteneur ne relit ce fichier
    qu'à sa création : `docker rm -f relais`, puis la même commande `docker run`. **Cela efface les saisies de la démo.**
 4. Sur votre ordinateur, publier le port, puis contrôler :
    ```sh
@@ -50,12 +51,17 @@ machine peut être facturé.
    ```
 
 Un `git push` ne met pas cette version à jour : refaire `git pull`, `docker build`, `docker rm -f relais` et `docker run` sur
-la machine. Le jeton de remise à zéro se lit dans `~/relais.env`, sur la machine.
+la machine.
 
-## Solution de repli : Render, clic par clic
+**Remettre la démo à zéro**, ce qui efface les saisies de tous les visiteurs. Sur la machine :
+```sh
+curl -X POST -H "X-Relais-Reset: $(sed -n 's/^RELAIS_RESET_JETON=//p' ~/relais.env)" http://127.0.0.1:8765/api/demo/reset
+```
 
-Procédure écrite mais jamais exécutée.
+## Render, clic par clic : la version de secours
 
+Adresse : <https://relais-6uz3.onrender.com>, sur l'offre gratuite : elle s'endort après 15 minutes sans visite. Contrôlée le 19 décembre 2026 à 15 h 10 : IA active, remise à zéro refusée sans jeton, contrôle des
+organisateurs réussi. Le paiement y est inactif : pas de clé Stripe de test.
 
 1. Ouvrir <https://dashboard.render.com> et se connecter avec GitHub.
 2. En haut à droite : **New**, puis **Blueprint**.

@@ -298,9 +298,11 @@ Where we departed from our own specification: [`ECARTS.md`](ECARTS.md).
 
 ## Credits
 
-- **Hosting:** Boat, a virtual machine running our Docker image. `render.yaml` is a documented fallback, not deployed.
+- **Hosting:** Boat, a virtual machine running our Docker image. It is due to stop on 20 December around 02:56 Paris time.
+  Backup on Render's free plan, with the same AI: <https://relais-6uz3.onrender.com>. After 15 quiet minutes, its first page can take about a minute.
+  Both run the same application code from this repository.
 - **AI at run time:** Claude Sonnet 5.5 through the Anthropic API (`LLM_PROVIDER=anthropic`, `LLM_MODEL=claude-sonnet-5-5`).
-  TODO: confirm once the key is set on the live app. OpenRouter is supported too, tested with simulated answers only.
+  Active on the live app: one dictation was read by the real model in 1.3 s. OpenRouter is supported too, tested with simulated answers only.
 - **Open source:** FastAPI, Uvicorn, Pydantic, HTTPX, React, React Router, Vite, Tailwind CSS, Playwright, pytest, Ruff, uv.
 - **External data:** none. **Sponsor tools:** TODO: list or "none".
 - **Dataset and starter kit:** [Kaoly Hackathon 2026](https://github.com/abhinxx/kaoly-hackathon-2026). The organisers'
