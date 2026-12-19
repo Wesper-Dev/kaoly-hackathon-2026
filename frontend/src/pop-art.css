@@ -29,6 +29,9 @@
   background: var(--pop-blanc);
 }
 
+.relais-case:nth-child(odd) { transform: rotate(-1deg); }
+.relais-case:nth-child(even) { transform: rotate(1deg); }
+
 .relais-case img {
   display: block;
   width: 100%;
@@ -56,8 +59,8 @@
 .relais-case .bulle::after {
   content: "";
   position: absolute;
-  left: 21%;
-  bottom: -1.6cqi;
+  left: 24%;
+  bottom: -3.2cqi;
   width: 10cqi;
   height: 10cqi;
   background: var(--pop-blanc);
@@ -67,23 +70,23 @@
   transform: skew(-39deg) rotate(45deg);
 }
 
-.reparation .bulle {
+.relais-case.reparation .bulle {
   left: 1cqi;
   right: auto;
   width: 49%;
   transform: rotate(-4deg);
 }
 
-.reparation .bulle::after {
-  left: 52%;
+.relais-case.reparation .bulle::after {
+  left: 53%;
   transform: scaleX(-1) skew(-39deg) rotate(45deg);
 }
 
-.surprise .bulle {
+.relais-case.surprise .bulle {
   width: 40%;
 }
 
-.surprise .bulle strong {
+.relais-case.surprise .bulle strong {
   display: block;
   font-size: 9cqi;
   font-weight: 900;
@@ -104,7 +107,7 @@
   letter-spacing: -.055em;
 }
 
-.verification .bulle {
+.relais-case.verification .bulle {
   width: 38%;
   font-size: 4.5cqi;
 }
@@ -121,7 +124,8 @@
 .relais-trame {
   display: block;
   width: 100%;
-  height: 12px;
+  height: 16px;
   margin-bottom: 16px;
+  border: 2px solid var(--pop-noir);
   overflow: hidden;
 }

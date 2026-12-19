@@ -2,12 +2,13 @@
 @import '@fontsource-variable/public-sans';
 
 @theme {
-  --font-sans: 'Public Sans Variable', system-ui, sans-serif;
-  --font-titre: Georgia, 'Times New Roman', serif;
-  --text-titre: clamp(34px, 4vw, 54px);
-  --text-section: clamp(22px, 2vw, 28px);
+  --font-sans: "Archivo", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --font-titre: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --text-titre: clamp(40px, 5vw, 72px);
+  --text-section: clamp(26px, 2.4vw, 34px);
   --text-marque: 32px;
-  --text-chiffre: clamp(26px, 3vw, 42px);
+  --text-chiffre: clamp(24px, 3vw, 40px);
   --text-total: clamp(36px, 4vw, 56px);
   --text-note: 14px;
   --text-corps: 16px;
@@ -15,31 +16,36 @@
   --spacing-cible: 44px;
   --spacing-marge: clamp(16px, 3vw, 32px);
   --container-releve: 1200px;
-  --radius-lg: 4px;
+  --radius-lg: 0px;
   --radius-xl: 0px;
-  --radius-etiquette: 2px;
+  --radius-etiquette: 0px;
 
-  --color-papier: #f7f5ee;
-  --color-feuille: #fff;
-  --color-encre: #1c2028;
-  --color-gris: #555a61;
-  --color-filet: #d5d4cd;
-  --color-contour: #777a7f;
-  --color-relais: #1845b8;
-  --color-relais-fonce: #11338b;
-  --color-relais-clair: #e9eefc;
+  --color-papier: #fff8e8;
+  --color-feuille: #fffdf6;
+  --color-encre: #121212;
+  --color-gris: #4a4438;
+  --color-filet: #d9cfb8;
+  --color-contour: #121212;
+  --color-relais: #1455cc;
+  --color-relais-fonce: #0f3e99;
+  --color-relais-clair: #e3ecfb;
   --color-serie-idf: var(--color-encre);
   --color-serie-lyon: var(--color-relais);
-  --color-posee: #d7e3ff;
-  --color-commande: #dddbd3;
+  --color-jaune: #ffda16;
+  --color-rouge: #e63225;
+  --color-rouge-texte: #c8241a;
+  --color-posee: #e3ecfb;
+  --color-commande: #ffda16;
   --color-alerte: var(--color-encre);
-  --color-alerte-clair: #e9e7df;
+  --color-alerte-clair: #ffda16;
   --color-refus: var(--color-encre);
-  --color-refus-clair: #dddbd3;
+  --color-refus-clair: #ffda16;
 
+  --ombre: 4px 4px 0 var(--color-encre);
+  --ombre-cadre: 6px 6px 0 var(--color-encre);
   --trait: 1px solid var(--color-filet);
-  --regle: 2px solid var(--color-encre);
-  --solde: 4px double var(--color-encre);
+  --regle: 3px solid var(--color-encre);
+  --solde: 3px solid var(--color-encre);
 }
 
 @layer base {
@@ -59,16 +65,16 @@
   button, select, summary, a.lien { min-height: var(--spacing-cible); }
   a.lien { display: inline-flex; align-items: center; }
   ::placeholder { color: var(--color-gris); opacity: 1; }
-  ::selection { color: var(--color-encre); background: var(--color-relais-clair); }
-  :focus-visible { outline: 3px solid var(--color-relais); outline-offset: 2px; }
-  nav a:focus-visible { outline-offset: -3px; }
-  h1, h2, h3 { text-wrap: balance; letter-spacing: -0.015em; }
+  ::selection { color: var(--color-encre); background: var(--color-jaune); }
+  h1, h2, h3 { font-family: var(--font-titre); font-style: italic; font-weight: 900; line-height: 1; letter-spacing: -0.01em; text-wrap: balance; }
+  h1 { font-size: var(--text-titre); }
   p, li { text-wrap: pretty; }
   table { background: var(--color-feuille); border-top: var(--regle); }
   thead { font-size: var(--text-note); color: var(--color-gris); }
   td, th { padding-block: 12px; }
   th:first-child { padding-left: 12px; }
   :is(th, td):last-child { padding-right: 12px; }
+  thead { border-bottom: 2px solid var(--color-encre); }
   tbody tr { border-bottom: var(--trait); }
   footer { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 }
@@ -77,7 +83,7 @@
 select:not([multiple]) {
   appearance: none;
   padding-inline-end: 32px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%231c2028' stroke-width='1.75'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23121212' stroke-width='1.75'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
   background-size: 16px;
@@ -97,17 +103,20 @@ select:not([multiple]) {
 @utility solde { border-bottom: var(--solde); }
 @utility regle { border-top: var(--regle); }
 @utility note { @apply text-note leading-snug text-gris; }
-@utility avertissement { @apply border-l-4 border-relais bg-alerte-clair px-4 py-3 text-alerte; }
+@utility avertissement { @apply border-3 border-encre bg-alerte-clair px-4 py-3 text-alerte; }
 @utility bouton {
-  @apply inline-flex min-h-12 max-w-full items-center justify-center rounded-lg px-5 py-2 text-center text-corps leading-snug font-semibold transition-colors;
-  &:disabled { @apply border-filet bg-alerte-clair text-gris; }
+  @apply inline-flex min-h-12 max-w-full items-center justify-center border-3 border-encre px-5 py-2 text-center font-titre text-xl leading-none font-black italic;
+  box-shadow: var(--ombre);
+  transition: transform .12s, box-shadow .12s, background-color .12s;
+  &:active:not(:disabled) { transform: translate(4px, 4px); box-shadow: none; }
+  &:disabled { @apply border-gris bg-filet text-gris; box-shadow: none; }
 }
-@utility bouton-plein { @apply bouton bg-relais text-white not-disabled:hover:bg-relais-fonce; }
-@utility bouton-clair { @apply bouton border border-relais bg-feuille text-relais not-disabled:hover:bg-relais-clair; }
-@utility champ { @apply min-h-12 min-w-0 w-full max-w-full rounded-lg border border-contour bg-feuille px-3 text-corps text-encre; }
+@utility bouton-plein { @apply bouton bg-rouge text-white not-disabled:hover:bg-rouge-texte; }
+@utility bouton-clair { @apply bouton bg-jaune text-encre not-disabled:hover:bg-feuille; }
+@utility champ { @apply min-h-12 min-w-0 w-full max-w-full border-3 border-contour bg-white px-3 text-corps text-encre; }
 @utility filtres { @apply grid grid-cols-1 gap-2 md:flex md:flex-wrap md:gap-6; }
 @utility filtre { @apply grid min-w-0 grid-cols-[68px_minmax(0,1fr)] items-center gap-2 font-semibold md:flex md:gap-3; }
-@utility feuille { @apply regle min-w-0 bg-feuille p-4 md:p-6; }
+@utility feuille { @apply min-w-0 border-3 border-encre bg-feuille p-4 md:p-6; box-shadow: var(--ombre-cadre); }
 @utility indicateurs { @apply grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6; }
 @utility indicateur {
   @apply feuille md:row-span-3 md:grid md:grid-rows-subgrid md:gap-y-0;
@@ -116,19 +125,39 @@ select:not([multiple]) {
   &:first-child > dd:first-of-type { @apply text-relais; }
   & > dd:last-child { @apply note mt-1; }
 }
-@utility liste { @apply regle min-w-0 divide-y divide-filet border-b border-b-filet bg-feuille; }
+@utility liste { @apply min-w-0 divide-y divide-filet border-3 border-encre bg-feuille; box-shadow: var(--ombre-cadre); }
 @utility ligne-dossier { @apply grid min-w-0 gap-x-6 gap-y-2 px-4 py-3 transition-colors hover:bg-relais-clair md:grid-cols-[minmax(0,1fr)_auto] md:px-6; }
-@utility titre-page { @apply font-titre text-titre leading-[1.08] font-normal tracking-[-0.03em]; }
-@utility titre-section { @apply font-titre text-section leading-[1.12] font-normal tracking-[-0.03em]; }
-@utility chiffre { @apply text-chiffre leading-[1.1] font-bold tracking-[-0.03em] tabular-nums; }
-@utility total { @apply text-total leading-[1.1] font-bold tracking-[-0.03em] tabular-nums; }
-@utility pastille { @apply inline-flex max-w-full items-center rounded-etiquette px-2 py-1 text-sm leading-tight font-semibold; }
+@utility titre-page { @apply font-titre text-titre leading-none font-black tracking-[-0.01em] italic; }
+@utility titre-section { @apply font-titre text-section leading-none font-black tracking-[-0.01em] italic; }
+@utility chiffre { @apply text-chiffre leading-[1.1] font-mono font-bold tracking-[-0.05em] tabular-nums; }
+@utility total { @apply text-total leading-[1.1] font-mono font-bold tracking-[-0.05em] tabular-nums; }
+@utility pastille { @apply inline-flex max-w-full items-center border-2 border-encre px-2 py-1 font-mono text-[13px] leading-tight font-semibold; }
 @utility menu-pages {
-  @apply solde order-last col-span-full grid min-w-0 grid-cols-12 border-t border-t-filet sm:flex sm:flex-wrap sm:gap-x-4 md:mt-1 md:gap-x-8;
-  & > a { @apply col-span-3 justify-center sm:justify-start; }
+  @apply order-last col-span-full grid min-w-0 grid-cols-12 border-t border-t-filet sm:flex sm:flex-wrap md:mt-1;
+  & > a { @apply col-span-3 justify-center sm:px-3; }
   & > a:nth-child(n+5) { @apply col-span-4; }
 }
 @utility lien { @apply font-semibold text-relais underline decoration-1 underline-offset-4 hover:text-relais-fonce hover:decoration-2; }
+
+/* Hors couche : ces règles priment sur les classes utilitaires posées dans les écrans. */
+*, ::before, ::after { border-radius: 0; }
+header.bg-papier { border-bottom: var(--regle); }
+.feuille { border-color: var(--color-encre); }
+:is(h2, h3).text-corps { font-size: 22px; line-height: 1; font-weight: 900; }
+.tabular-nums, [class*="font-mono"], .font-bold.whitespace-nowrap {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+/* L'offre Essential ou Premium, à distinguer des états du dossier. */
+p.note > .pastille.bg-relais-clair { background: var(--color-relais); color: #fff; }
+select:not([multiple]), button[aria-pressed]:not(.bouton-plein, .bouton-clair), label.border { border: var(--regle); }
+button.rounded-full { border: var(--regle); box-shadow: var(--ombre); }
+.menu-pages > a:hover { background: var(--color-jaune); color: var(--color-encre); }
+.menu-pages > a[aria-current=page] { background: var(--color-encre); color: var(--color-jaune); border-color: transparent; }
+:focus-visible { outline: 4px solid var(--color-encre); outline-offset: 3px; box-shadow: 0 0 0 7px var(--color-jaune); }
+.menu-pages > a:focus-visible { outline-offset: -4px; box-shadow: none; }
+.menu-pages > a[aria-current=page]:focus-visible { outline-color: var(--color-jaune); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition-duration: 0s !important; }

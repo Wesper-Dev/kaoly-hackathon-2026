@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom'
 import { api, type Agence, type Indicateur, type Indicateurs, type Recurrence } from '../api.ts'
 import { Courbe } from '../Courbe.tsx'
 import { useLecture } from '../donnees.ts'
-import { t } from '../langue.ts'
-import { enEurosRonds, enMois, enMoisCourt, enNombre, enPourcent, libelle } from '../libelles.ts'
+import { langue, t } from '../langue.ts'
+import { enEuros, enEurosRonds, enMois, enMoisCourt, enNombre, enPourcent, libelle } from '../libelles.ts'
 import { Trame } from '../PopArt.tsx'
 import { Alerte, Chargement, Titre } from '../ui.tsx'
 
@@ -19,6 +19,56 @@ const ECRITURES: Record<Indicateur['unite'], (valeur: number) => string> = {
 }
 
 type Releve = { agence: Agence; mesure: Indicateur }
+
+type Anglais = { libelle: string; definition: string; cible: string; note: RegExp; precision: (...nombres: number[]) => string }
+
+/** Le serveur écrit en français : la version anglaise se lit ici par code, et reprend les nombres de la note. */
+const ANGLAIS: Record<string, Anglais> = {
+  capture: {
+    libelle: 'Jobs with an invoice', cible: '98% or more',
+    definition: 'Share of billable visits that have an invoice.',
+    note: /^Passages de moins de six semaines et bons à revoir laissés de côté\.$/,
+    precision: () => 'Visits less than six weeks old and job sheets to review are left out.',
+  },
+  justesse: {
+    libelle: 'Invoice accuracy', cible: '98% or more',
+    definition: 'Share of invoices that match the amount calculated from the rules, including parts written on the job sheet.',
+    note: /^Factures qui citent leur bon, à 1 € près\. .* : (\d+) sur (\d+)\.$/,
+    precision: (justes, total) => `Invoices that quote their job sheet, to within €1. Without the parts mentioned only in the job sheet text: ${enNombre(justes)} of ${enNombre(total)}.`,
+  },
+  capture_pieces: {
+    libelle: 'Parts fitted and invoiced', cible: '98% or more',
+    definition: 'Share of billable parts fitted that are included in the invoice for the visit.',
+    note: /^Déduit du total de la facture, .* Une pièce incluse au contrat ne compte pas\.$/,
+    precision: () => 'Inferred from the invoice total, as the export does not include invoice lines. Parts covered by the contract are not counted.',
+  },
+  delai_facture: {
+    libelle: 'Time to invoice', cible: 'same day',
+    definition: 'Median time between the visit and its invoice. Counted: invoices issued the same day, out of the total.',
+    note: /^Factures qui citent leur bon, passages de plus de six semaines\.$/,
+    precision: () => 'Invoices that quote their job sheet, for visits more than six weeks old.',
+  },
+  delai_devis: {
+    libelle: 'Quote request pick-up', cible: 'same day',
+    definition: 'Median time before someone picks up the request. Counted: requests picked up the same day, out of the total.',
+    note: /^Sur l'historique : non mesurable, .* : (\d+) prises, (\d+) en attente\.$/,
+    precision: (prises, attente) => `Not measurable on past data: no export records when a request is picked up. Measured on entries made in Relais: ${enNombre(prises)} picked up, ${enNombre(attente)} waiting.`,
+  },
+  fuite: {
+    libelle: 'Potential gaps to check (excl. VAT)', cible: 'tracked monthly, to be reduced',
+    definition: 'Total of potential gaps, excl. VAT: visits without an invoice and parts missing from the total. Counted: job sheets with a gap, out of those classified.',
+    note: /^Écarts à vérifier, .* : (-?\d+,\d+) € HT sur (\d+) bons\.$/,
+    precision: (montant, bons) => `Gaps to check, not recoverable amounts. Overbilled, not deducted: ${enEuros(montant)} excl. VAT on ${enNombre(bons)} job ${bons === 1 ? 'sheet' : 'sheets'}.`,
+  },
+}
+
+/** Une note dont le gabarit a changé est masquée en anglais, plutôt qu'affichée en français. */
+function traduire(mesure: Indicateur): Indicateur {
+  const anglais = ANGLAIS[mesure.cle]
+  if (langue !== 'en' || !anglais) return mesure
+  const nombres = mesure.precision?.match(anglais.note)?.slice(1).map((texte) => Number(texte.replace(',', '.')))
+  return { ...mesure, libelle: anglais.libelle, definition: anglais.definition, cible: { ...mesure.cible, texte: anglais.cible }, precision: nombres ? anglais.precision(...nombres) : null }
+}
 
 export function PageDirigeant() {
   const idf = useLecture<Indicateurs>(api.cheminIndicateurs('idf'))
@@ -47,7 +97,7 @@ function Tableau(parAgence: Record<Agence, Indicateurs>) {
       </p>
       <div className="grid gap-4 md:grid-cols-2 md:gap-6">
         {rangees.map(({ cle }) => (
-          <Tuile key={cle} releves={AGENCES.map((agence) => ({ agence, mesure: parAgence[agence].indicateurs.find((i) => i.cle === cle)! }))} />
+          <Tuile key={cle} releves={AGENCES.map((agence) => ({ agence, mesure: traduire(parAgence[agence].indicateurs.find((i) => i.cle === cle)!) }))} />
         ))}
       </div>
       <SeReproduit {...recurrence} />
@@ -113,7 +163,7 @@ function SeReproduit({ definition, agences }: Indicateurs['recurrence']) {
   return (
     <section aria-labelledby="recurrence" className="mt-10">
       <h2 id="recurrence" className="titre-section">{t('Est-ce que ça se reproduit ?', 'Does it keep happening?')}</h2>
-      <p className="mt-2 max-w-prose text-gris">{definition}</p>
+      <p className="mt-2 max-w-prose text-gris">{t(definition, 'Potential gaps for each closed month, within the scope of our offer, excluding assumed quantities.')}</p>
       <div className="mt-4 grid gap-4 md:grid-cols-2 md:gap-6">
         {AGENCES.map((agence) => <MoisParMois key={agence} agence={agence} maximum={maximum} {...agences[agence]} />)}
       </div>
