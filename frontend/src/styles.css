@@ -102,8 +102,8 @@ select:not([multiple]) {
   @apply inline-flex min-h-12 max-w-full items-center justify-center rounded-lg px-5 py-2 text-center text-corps leading-snug font-semibold transition-colors;
   &:disabled { @apply border-filet bg-alerte-clair text-gris; }
 }
-@utility bouton-plein { @apply bouton bg-relais text-white hover:bg-relais-fonce; }
-@utility bouton-clair { @apply bouton border border-relais bg-feuille text-relais hover:bg-relais-clair; }
+@utility bouton-plein { @apply bouton bg-relais text-white not-disabled:hover:bg-relais-fonce; }
+@utility bouton-clair { @apply bouton border border-relais bg-feuille text-relais not-disabled:hover:bg-relais-clair; }
 @utility champ { @apply min-h-12 min-w-0 w-full max-w-full rounded-lg border border-contour bg-feuille px-3 text-corps text-encre; }
 @utility filtres { @apply grid grid-cols-1 gap-2 md:flex md:flex-wrap md:gap-6; }
 @utility filtre { @apply grid min-w-0 grid-cols-[68px_minmax(0,1fr)] items-center gap-2 font-semibold md:flex md:gap-3; }

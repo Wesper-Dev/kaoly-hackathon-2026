@@ -1,8 +1,8 @@
 .relais-bd, .relais-trame {
-  --pop-bleu: var(--color-relais, #1845b8);
-  --pop-rouge: #e4002b;
-  --pop-jaune: #ffd400;
-  --pop-noir: #000;
+  --pop-bleu: #1455cc;
+  --pop-rouge: #e63225;
+  --pop-jaune: #ffda16;
+  --pop-noir: #121212;
   --pop-blanc: #fff;
   color: var(--pop-noir);
 }
@@ -10,46 +10,109 @@
 .relais-bd {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
   max-width: 550px;
   margin: 0 auto 24px;
+  padding: 18px 6px 6px 0;
+  gap: 40px;
+  font-family: "Public Sans Variable", Arial, sans-serif;
+  font-style: italic;
+  font-weight: 850;
+  letter-spacing: -.025em;
 }
 
-.relais-bd > svg {
+.relais-case {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 756 / 502;
+  border: 3px solid var(--pop-noir);
+  box-shadow: 6px 6px 0 var(--pop-noir);
+  background: var(--pop-blanc);
+}
+
+.relais-case img {
   display: block;
   width: 100%;
-  min-width: 0;
-  aspect-ratio: 400 / 260;
-  overflow: hidden;
-  border: 3px solid currentColor;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Les bulles débordent en haut du cadre pour dégager les regards. */
+.relais-case .bulle {
+  position: absolute;
+  top: max(-4.5cqi, -18px);
+  right: 1cqi;
+  margin: 0;
+  padding: 4.5cqi 0;
+  border: 3px solid var(--pop-noir);
+  border-radius: 50% / 46%;
   background: var(--pop-blanc);
-  stroke-linejoin: round;
-  stroke-linecap: round;
+  font-size: 5cqi;
+  line-height: 1.12;
+  text-align: center;
+  white-space: nowrap;
+  transform: rotate(3deg);
 }
 
-.relais-bd text {
-  fill: var(--pop-noir);
-  stroke: var(--pop-noir);
-  stroke-width: .5;
-  font-family: "Public Sans Variable", Arial, sans-serif;
-  font-weight: 850;
-  font-style: italic;
-  letter-spacing: -.025em;
-  text-anchor: middle;
+.relais-case .bulle::after {
+  content: "";
+  position: absolute;
+  left: 21%;
+  bottom: -1.6cqi;
+  width: 10cqi;
+  height: 10cqi;
+  background: var(--pop-blanc);
+  border-right: 3px solid var(--pop-noir);
+  border-bottom: 3px solid var(--pop-noir);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  transform: skew(-39deg) rotate(45deg);
 }
 
-.relais-bd .bang {
-  fill: var(--pop-jaune);
-  stroke-width: 5;
-  paint-order: stroke fill;
-  font-weight: 950;
+.reparation .bulle {
+  left: 1cqi;
+  right: auto;
+  width: 49%;
+  transform: rotate(-4deg);
+}
+
+.reparation .bulle::after {
+  left: 52%;
+  transform: scaleX(-1) skew(-39deg) rotate(45deg);
+}
+
+.surprise .bulle {
+  width: 40%;
+}
+
+.surprise .bulle strong {
+  display: block;
+  font-size: 9cqi;
+  font-weight: 900;
   letter-spacing: -.055em;
+}
+
+.relais-case .bang {
+  position: absolute;
+  top: 18%;
+  left: 1.5%;
+  transform: rotate(-16deg);
+  color: var(--pop-jaune);
+  background: var(--pop-noir);
+  padding: .5cqi 1.6cqi 1cqi;
+  font-size: 7.8cqi;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: -.055em;
+}
+
+.verification .bulle {
+  width: 38%;
+  font-size: 4.5cqi;
 }
 
 @media (min-width: 820px) {
   .relais-bd {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: clamp(8px, 1vw, 16px);
+    gap: clamp(16px, 1.65vw, 24px);
     max-width: none;
     margin-bottom: 32px;
   }
