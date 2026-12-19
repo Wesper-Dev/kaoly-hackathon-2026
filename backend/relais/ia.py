@@ -50,7 +50,7 @@ PIECE = re.compile("|".join(rf"(?P<{code}>\b(?:{motif})\b)" for code, motif in F
 DEVIS_POSSIBLE = re.compile(r"\bdevis ?\?|\b(?:proposer|prevoir) (?:un |le )?remplacement|appareil ancien|fin de vie|trop vieux")
 VENTILATEUR_SEUL = re.compile(r"\bventil(?:ateur|o)s?\b")
 
-Etat = Literal["posee", "a_commander", "incertaine"]
+Etat = Literal["posee", "a_commander", "incertaine", "non_dite"]
 
 
 class Strict(BaseModel):
@@ -67,8 +67,8 @@ class PieceLue(Strict):
     quantite: float | None
     etat: Etat
 
-    def quantite_credible(self) -> float | None:
-        return self.quantite if 0 < (self.quantite or 0) <= QUANTITE_MAX else None
+    def quantite_invalide(self) -> bool:
+        return self.quantite is not None and not 0 < self.quantite <= QUANTITE_MAX
 
 
 class Lecture(Strict):
@@ -161,7 +161,11 @@ def composer_ticket(texte, lecture, machine, catalogue, references_connues, moti
 
 def ranger_piece(ticket, texte, lue, machine, catalogue, references_connues):
     candidats = trouver_candidats(lue, machine, catalogue, references_connues)
-    if lue.etat == "incertaine" or not candidats or sans_accents(lue.extrait) not in sans_accents(texte):
+    refusee = quantite_refusee(texte, lue)
+    if refusee is not None:
+        ticket.a_confirmer.append(f"Quantité {refusee:.15g} impossible, pièce à ajouter avec la bonne : « {lue.extrait} »")
+        return
+    if lue.etat in ("incertaine", "non_dite") or not candidats or (lue.etat == "posee" and pose_contredite(texte, lue)):
         ticket.a_confirmer.append(f"Pièce posée ou non ? « {lue.extrait} »")
         return
     piece = composer_piece(lue, candidats)
@@ -172,19 +176,51 @@ def ranger_piece(ticket, texte, lue, machine, catalogue, references_connues):
         ticket.a_confirmer.append(f"Référence {piece.reference} reprise du dossier, non dictée")
 
 
+def quantite_refusee(texte: str, lue: PieceLue) -> float | None:
+    """Quantité nulle, négative ou démesurée, donnée par le lecteur ou écrite dans le texte : jamais corrigée en silence."""
+    return next((p.quantite for p in [lue, *relire_piece(texte, lue)] if p.quantite_invalide()), None)
+
+
+def pose_contredite(texte: str, lue: PieceLue) -> bool:
+    """Le texte prime sur le lecteur : extrait introuvable, négation, futur ou commande interdisent de facturer la pose."""
+    simple, extrait = sans_accents(texte), sans_accents(lue.extrait)
+    if not extrait or extrait not in simple:
+        return True
+    etats = {p.etat for p in relire_piece(texte, lue)}
+    if "posee" not in etats and etats & NON_POSEE:
+        return True
+    travaux, _ = separer_devis(texte, simple)
+    propositions = decouper(travaux)
+    citees = [rang for rang, (debut, fin, _) in enumerate(propositions)
+              if any(m.start() < fin and debut < m.end() for m in re.finditer(re.escape(extrait), simple))]
+    nommees = [r for r in citees if lue.famille in {m[2] for m in reperer_pieces(travaux[slice(*propositions[r][:2])])}]
+    return any(juger_etat(travaux, propositions, rang) in NON_POSEE for rang in nommees or citees)
+
+
+def relire_piece(texte: str, lue: PieceLue) -> list[PieceLue]:
+    """Ce que les règles lisent de la même pièce."""
+    travaux, _ = separer_devis(texte, sans_accents(texte))
+    return [p for p in lire_pieces(texte, travaux) if p.famille == lue.famille and references_compatibles(p, lue)]
+
+
+def references_compatibles(une: PieceLue, autre: PieceLue) -> bool:
+    dites = {re.sub(r"\W", "", p.reference_dite).upper() for p in (une, autre) if p.reference_dite}
+    return len(dites) < 2
+
+
 def questions_sur(piece: Piece, lue: PieceLue) -> list[str]:
     questions = []
     if piece.reference is None:
         dite = f" (« {lue.reference_dite} » introuvable au catalogue)" if lue.reference_dite else ""
         questions.append(f"Référence à choisir pour {piece.libelle}{dite}")
-    if not lue.quantite_credible():
+    if lue.quantite is None:
         questions.append(f"Quantité non dite pour {piece.libelle}")
     return questions
 
 
 def composer_piece(lue: PieceLue, candidats: list[dict]) -> Piece:
     seul = candidats[0] if len(candidats) == 1 else None
-    quantite = lue.quantite_credible() or 1
+    quantite = lue.quantite or 1
     return Piece(
         reference=seul and seul["reference"],
         libelle=seul["libelle"].strip() if seul else lue.extrait,
@@ -230,7 +266,7 @@ pieces : une entrée par pièce nommée.
   marque_dite : la marque et le numéro si dits, sinon null.
   quantite : le nombre dit (« le compresseur » vaut 1), sinon null. Le fluide se compte en kilos.
   etat : posee si la pièce a été montée pendant cette visite ; a_commander si elle manque ou reste à
-  commander ; incertaine dans tous les autres cas. Au moindre doute : incertaine.
+  commander ; incertaine si la pose est niée, future ou douteuse ; non_dite si rien n'est dit de la pose.
 duree_heures : temps passé sur place, sans le trajet, sinon null.
 resolu : true si la machine fonctionne au départ, false s'il faut revenir, null si ce n'est pas dit.
 devis_objet : ce que le client veut faire chiffrer, en quelques mots, sinon null.
@@ -296,10 +332,20 @@ FOURNISSEURS = {"anthropic": demander_anthropic, "openrouter": demander_openrout
 
 # --- Lecteur 2 : règles, sans réseau ---
 
-PAS_FAIT = re.compile(r"\bpas (?:encore )?(?:ete )?(?:remplac|chang|pos|mont|install)|peut-etre|je crois|\b(?:proposer|prevoir)\b")
+NON_POSEE = {"a_commander", "incertaine"}
+POSER = r"(?:remplac|chang|pos|mont|install|mis\b|mett)"
+PAS_POSEE = re.compile(
+    rf"\bpas (?:(?:encore|ete|pu|eu|le|la|les|l'|temps|de|du|tout|reussi|a|voulu) ?)*{POSER}|\b(?:non|ni|jamais|rien|sans) (?:ete |la |le |les )?{POSER}"
+    rf"|\baucune?s? (?:\w+ )?{POSER}|^\W*non\W*$|\bimpossible\b|\brefus")
+FUTUR = re.compile(
+    rf"\b{POSER}\w*r(?:ai|as|a|ons|ez|ont)\b|\b(?:sera|seront|serait|devra|devront|devrait|doit|doivent|pourrait|faudrait)\b"
+    rf"|\b(?:vais|va|allons|vont) (?:\w+ ){{0,3}}(?:etre|{POSER})|\ba (?:poser|monter|installer|mettre)\b"
+    r"|\b(?:reste|restent) a\b|\bdemain\b|\bprochaine?\b")
+DOUTE = re.compile(r"peut-etre|je crois|\b(?:proposer|prevoir)\b|\bsi (?:on|je|vous|nous|le client)\b")
 A_COMMANDER = re.compile(
-    r"\bcommand(?:er|ee?s?)\b|\bcder\b|\bpas (?:en stock|dans le|dispo|la piece)|\bnon dispo|\bbesoin\b|\bmanque"
-    r"|\ba (?:changer|remplacer)\b|\bfau(?:t|dra|drait)\b")
+    r"\bcommand(?:er\w*|ee?s?)\b|\bcder\b|\b(?:pas|plus) (?:en stock|dans le|dispo|la piece)|\b(?:non |in)dispo|\brupture\b"
+    r"|\bbesoin\b|\bmanqu|\ba (?:changer|remplacer)\b|\bfau(?:t|dra|drait)\b")
+COMMANDE_FERME = re.compile(r"\bcommand(?:er\w*|ee?s?)\b|\bcder\b|\b(?:pas|plus) (?:en stock|dispo)|\brupture\b")
 POSEE = re.compile(
     r"\b(?:remplace(?:e?s?|ment)|change(?:e?s?|ment)|pose(?:e?s?)|monte(?:e?s?)|installe(?:e?s?)|remis(?:e?s?)"
     r"|mis (?:un|une|des|deux))\b")
@@ -373,14 +419,14 @@ def reperer_pieces(proposition: str) -> list[tuple[int, int, str | None, str | N
 
 
 def juger_etat(simple: str, propositions: list, rang: int) -> Etat | None:
-    """État dit dans la proposition, sinon dans celles qui suivent sans nommer de pièce, sinon juste avant.
+    """État dit dans la proposition, sinon dans celles qui suivent sans nommer d'autre pièce, sinon juste avant.
 
     None : simple entretien, aucune pièce en jeu.
     """
     debut, fin, phrase = propositions[rang]
     ici = etat_dit(simple[debut:fin])
     if ici:
-        return ici
+        return nuancer(ici, simple, propositions[rang + 1:])
     if ENTRETIEN.search(sans_noms(simple[debut:fin])):
         return None
     for suivant, (d, f, _) in enumerate(propositions[rang + 1:], rang + 1):
@@ -388,18 +434,34 @@ def juger_etat(simple: str, propositions: list, rang: int) -> Etat | None:
         if autre_famille:
             break
         if etat_dit(simple[d:f]):
-            return etat_dit(simple[d:f])
+            return juger_etat(simple, propositions, suivant)
     if rang and propositions[rang - 1][2] == phrase and est_enumeration(simple[debut:fin]):
         return juger_etat(simple, propositions, rang - 1)
-    return "incertaine"
+    return "non_dite"
+
+
+def nuancer(etat: Etat, simple: str, suite: list) -> Etat:
+    """Ce qui suit sans nommer de pièce peut démentir la pose, ou dire qu'une pièce non posée est à commander."""
+    for debut, fin, _ in suite:
+        proposition = simple[debut:fin]
+        if reperer_pieces(proposition):
+            break
+        if COMMANDE_FERME.search(proposition):
+            return "incertaine" if etat == "posee" else "a_commander"
+        if etat == "posee" and PAS_POSEE.search(proposition):
+            return "incertaine"
+    return etat
 
 
 def etat_dit(proposition: str) -> Etat | None:
-    reste = sans_noms(proposition)
-    commande, pose = A_COMMANDER.search(reste), POSEE.search(reste)
-    if PAS_FAIT.search(reste) or (commande and pose):
+    reste = re.sub(r"\s+", " ", sans_noms(proposition))
+    pas_posee = PAS_POSEE.search(reste) or FUTUR.search(reste)
+    pose = POSEE.search(reste) and not pas_posee
+    if A_COMMANDER.search(reste) and not DOUTE.search(reste):
+        return "incertaine" if pose else "a_commander"
+    if pas_posee or DOUTE.search(reste):
         return "incertaine"
-    return "a_commander" if commande else "posee" if pose else None
+    return "posee" if pose else None
 
 
 def sans_noms(proposition: str) -> str:
@@ -427,27 +489,42 @@ def decrire_mention(texte, simple, debut, fin, mention, etat) -> PieceLue:
 def lire_quantite(avant: str) -> float | None:
     """Nombre juste avant le nom ; un article singulier vaut un."""
     avant = nombres_en_chiffres(PIECE.sub("", avant))
-    nombre = re.search(r"(?<![\w,.])(\d+(?:[.,]\d+)?) ?(?:x|kg|kilos?)? ?(?:(?:de|d'|nouveaux|nouvelles) ?)?\s*$", avant)
+    nombre = re.search(
+        r"(?<![\w,.])(-|moins )?(\d{1,3}(?:\s\d{3})+|\d+(?:[.,]\d+)?) ?(?:x|kg|kilos?)? ?(?:(?:de|d'|nouveaux|nouvelles) ?)?\s*$", avant)
     if nombre:
-        return float(nombre[1].replace(",", "."))
+        return float(re.sub(r"\s", "", nombre[2]).replace(",", ".")) * (-1 if nombre[1] else 1)
     return 1 if re.search(r"\b(?:le|la|l'|du|ce|cette)\W*(?:ref\w*\W*)?$", avant) else None
 
 
 def fusionner(lues: list[PieceLue]) -> list[PieceLue]:
-    """Une pièce citée plusieurs fois ne compte qu'une fois ; ce qui est certain l'emporte."""
+    """Une pièce citée plusieurs fois ne compte qu'une fois ; deux mentions qui se contredisent vont en relecture."""
     fusion: list[PieceLue] = []
     for lue in lues:
-        deja = next((p for p in fusion if p.famille == lue.famille and not (
-            p.reference_dite and lue.reference_dite and p.reference_dite != lue.reference_dite)), None)
+        deja = next((p for p in fusion if meme_piece(p, lue)), None)
         if deja is None:
             fusion.append(lue)
             continue
-        if deja.etat == "incertaine":
-            deja.etat, deja.extrait = lue.etat, lue.extrait
+        if deja.etat != lue.etat and lue.etat != "non_dite":
+            deja.etat, deja.extrait = concilier(deja.etat, lue.etat), lue.extrait
         deja.reference_dite = deja.reference_dite or lue.reference_dite
         deja.marque_dite = deja.marque_dite or lue.marque_dite
-        deja.quantite = deja.quantite or lue.quantite
+        if deja.quantite is None or lue.quantite_invalide():
+            deja.quantite = lue.quantite
     return fusion
+
+
+def meme_piece(une: PieceLue, autre: PieceLue) -> bool:
+    """Une pose et une commande ne se confondent que si la référence est la même, ou absente des deux côtés."""
+    if une.famille != autre.famille or not references_compatibles(une, autre):
+        return False
+    opposees = "posee" in (une.etat, autre.etat) and {une.etat, autre.etat} & NON_POSEE
+    return not opposees or une.reference_dite == autre.reference_dite
+
+
+def concilier(avant: Etat, apres: Etat) -> Etat:
+    if avant == "non_dite":
+        return apres
+    return "incertaine" if "posee" in (avant, apres) else "a_commander"
 
 
 def lire_resultat(travaux: str) -> bool | None:
@@ -461,7 +538,7 @@ def lire_resultat(travaux: str) -> bool | None:
 
 UNITES = "un deux trois quatre cinq six sept huit neuf dix onze douze treize quatorze quinze seize".split()
 DIZAINES = {"vingt": 20, "trente": 30, "quarante": 40, "cinquante": 50}
-NOMBRES = {"une": 1} | {mot: n for n, mot in enumerate(UNITES, 1)} | DIZAINES | {
+NOMBRES = {"zero": 0, "une": 1} | {mot: n for n, mot in enumerate(UNITES, 1)} | DIZAINES | {
     f"{dizaine}-{unite}": valeur + n for dizaine, valeur in DIZAINES.items() for n, unite in enumerate(UNITES[:9], 1)}
 NOMBRE_EN_LETTRES = re.compile(rf"\b(?:{'|'.join(sorted(NOMBRES, key=len, reverse=True))})\b")
 HEURE_OU_DELAI = r"(?<!\ba )(?<!\bvers )(?<!\bdepuis )(?<!\bdans )(?<!\bavant )(?<!\bapres )(?<!\bde )"

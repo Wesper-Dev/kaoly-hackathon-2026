@@ -64,10 +64,11 @@ function Resultat({ preuve }: { preuve: Preuve }) {
         <Mesure nom="Couverture" {...couverture}>bons relevant de la grille, calculés sans revue humaine</Mesure>
         <Mesure nom="Justesse" {...justesse.ensemble}>factures émises retrouvées à 1 € près, avec les seules pièces saisies à l'époque</Mesure>
         <div className="border-t-4 border-alerte pt-3">
-          <dt className="font-semibold">Oublis</dt>
-          <dd className="text-5xl font-bold tabular-nums">{enEuros(euros.oublie)}</dd>
-          <dd className="mt-2 text-gris">
-            {enNombre(oublie)} bons : {enEuros(euros.oublie_bons)} jamais facturés, {enEuros(euros.oublie_pieces)} de pièces écrites mais absentes de la facture
+          <dt className="font-semibold">Écarts potentiels</dt>
+          <dd className="text-3xl font-bold tabular-nums">{enEuros(euros.oublie_quantite_ecrite)} <span className="block text-base font-normal text-gris">à quantité écrite</span></dd>
+          <dd className="mt-2 text-3xl font-bold tabular-nums">{enEuros(euros.oublie_quantite_supposee)} <span className="block text-base font-normal text-gris">à quantité supposée : le bon cite la pièce sans dire combien, une seule est comptée</span></dd>
+          <dd className="mt-3 text-gris">
+            {enNombre(oublie)} bons à contrôler : {enEuros(euros.oublie_bons)} sans facture retrouvée, {enEuros(euros.oublie_pieces)} de pièces écrites mais absentes du total facturé
           </dd>
         </div>
       </dl>
@@ -134,10 +135,10 @@ function FauxPositifs({ nombre, euros }: Preuve['faux_positifs_ecartes']) {
   if (nombre === 0) return null
   return (
     <section className="max-w-2xl">
-      <h2 className="text-xl font-bold">{enNombre(nombre)} faux oublis écartés</h2>
+      <h2 className="text-xl font-bold">{enNombre(nombre)} faux écarts écartés</h2>
       <p className="mt-2">
-        Ces bons semblaient jamais facturés, car leur facture ne cite aucun numéro de bon. Relais l'a retrouvée par client, date et montant.
-        Sans ce contrôle, on annoncerait {enEuros(euros)} d'oublis qui n'existent pas.
+        Ces bons semblaient sans facture, car leur facture ne cite aucun numéro de bon. Relais l'a retrouvée par client, date et montant.
+        Sans ce contrôle, on annoncerait {enEuros(euros)} d'écarts qui n'existent pas.
       </p>
     </section>
   )
@@ -171,7 +172,7 @@ function Bon({ bon }: { bon: BonRejoue }) {
       </div>
       <dl className="grid grid-cols-[auto_auto] content-start gap-x-4 tabular-nums md:text-right">
         <dt className="text-gris">Calculé</dt><dd className="font-semibold">{enEuros(bon.montant_du)}</dd>
-        <dt className="text-gris">Facturé</dt><dd className="font-semibold">{bon.montant_facture === null ? 'jamais' : enEuros(bon.montant_facture)}</dd>
+        <dt className="text-gris">Facturé</dt><dd className="font-semibold">{bon.montant_facture === null ? 'aucune facture' : enEuros(bon.montant_facture)}</dd>
       </dl>
     </li>
   )

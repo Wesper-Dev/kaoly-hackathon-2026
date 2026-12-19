@@ -159,6 +159,10 @@ def test_negation_futur_ou_commande_jamais_posee(texte):
     assert refs(ticket.pieces_a_commander) == ["COMP-POL-100"] or any("COMP-POL-100" in q for q in ticket.a_confirmer)
 
 
+def test_quantite_refusee_citee_telle_que_dite():
+    assert "Quantité 9999999 impossible" in comprendre("remplacé 9999999 COMP-POL-100").a_confirmer[0]
+
+
 def test_non_posee_a_commander_est_une_commande():
     assert refs(comprendre("un COMP-POL-100 non posé, à commander demain au dépôt").pieces_a_commander) == ["COMP-POL-100"]
 

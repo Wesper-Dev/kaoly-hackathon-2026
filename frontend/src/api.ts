@@ -103,7 +103,7 @@ export type Classe = 'juste' | 'oublie' | 'a_tort' | 'a_revoir'
 export type Preuve = Record<Classe, number> & {
   total: number
   exclus: Record<string, number>
-  euros: Record<Classe | 'oublie_bons' | 'oublie_pieces', number>
+  euros: Record<Classe | 'oublie_bons' | 'oublie_pieces' | 'oublie_quantite_ecrite' | 'oublie_quantite_supposee', number>
   couverture: Taux
   justesse: { ensemble: Taux; hors_contrat: Taux; sous_contrat: Taux }
   faux_positifs_ecartes: { nombre: number; euros: number }

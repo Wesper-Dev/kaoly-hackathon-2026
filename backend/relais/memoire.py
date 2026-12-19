@@ -223,15 +223,43 @@ def exiger_facture_validee(conn, dossier_id: str) -> dict:
 
 def enregistrer_ticket(conn, dossier_id: str, ticket: dict, auteur: str) -> None:
     exiger_facture_ouverte(conn, dossier_id)
+    exiger_points_regles(ticket)
     exiger_references(conn, ticket["pieces"])
-    date = noter(conn, dossier_id, "compte_rendu", auteur, resumer_ticket(ticket))
-    conn.execute("INSERT INTO ticket (dossier_id, contenu, auteur, date) VALUES (?, ?, ?, ?)",
-                 (dossier_id, json.dumps(ticket, ensure_ascii=False), auteur, date))
-    changer_etat(conn, dossier_id, "facture_a_valider")
+    numero = conn.execute("INSERT INTO ticket (dossier_id, contenu, auteur, date) VALUES (?, ?, ?, ?)",
+                          (dossier_id, json.dumps(ticket, ensure_ascii=False), auteur, maintenant())).lastrowid
+    facture = calculer(conn, dossier_id)
+    exiger_totaux_finis(facture)
+    sans_facture = "" if facture["lignes"] else f" {facture['motif']} Aucune facture à préparer."
+    date = noter(conn, dossier_id, "compte_rendu", auteur, resumer_ticket(ticket) + sans_facture)
+    conn.execute("UPDATE ticket SET date = ? WHERE id = ?", (date, numero))
+    avancer_apres_ticket(conn, dossier_id, facture)
     conn.execute("DELETE FROM demande_devis WHERE dossier_id = ? AND pris_par IS NULL", (dossier_id,))
     if ticket["demande_devis"]:
         transmettre_devis(conn, dossier_id, ticket["demande_devis"]["objet"], auteur)
-    exiger_totaux_finis(calculer(conn, dossier_id))
+
+
+def avancer_apres_ticket(conn, dossier_id: str, facture: dict) -> None:
+    """Une annulation ou une absence déjà facturée n'ouvre pas de nouvelle facture."""
+    if facture["lignes"] and not absence_deja_facturee(conn, dossier_id):
+        changer_etat(conn, dossier_id, "facture_a_valider")
+    elif not facture["lignes"]:
+        conn.execute("UPDATE intervention SET etat = 'clos' WHERE id = ? AND etat <> 'facture'", (dossier_id,))
+
+
+def absence_deja_facturee(conn, dossier_id: str) -> dict | None:
+    statut = conn.execute("SELECT statut FROM intervention WHERE id = ?", (dossier_id,)).fetchone()["statut"]
+    return charger_dossier(conn, dossier_id)["facture_historique"] if statut == "client_absent" else None
+
+
+def refuser_absence_deja_facturee(conn, dossier_id: str) -> None:
+    facture = absence_deja_facturee(conn, dossier_id)
+    if facture:
+        raise Conflit(f"Client absent, passage déjà facturé : {facture['numero']} du {facture['date']}")
+
+
+def exiger_points_regles(ticket: dict | None) -> None:
+    if ticket and ticket["a_confirmer"]:
+        raise Conflit(f"Points à régler d'abord : {' ; '.join(ticket['a_confirmer'])}")
 
 
 def exiger_totaux_finis(facture: dict) -> None:
@@ -265,10 +293,12 @@ def transmettre_devis(conn, dossier_id: str, objet: str, auteur: str) -> None:
 def valider_facture(conn, dossier_id: str, auteur: str) -> None:
     exiger_facture_ouverte(conn, dossier_id)
     etat = conn.execute("SELECT etat FROM intervention WHERE id = ?", (dossier_id,)).fetchone()["etat"]
-    if etat != "facture_a_valider":
-        raise Conflit("Aucune facture à valider sur ce dossier")
     facture = calculer(conn, dossier_id)
-    rien_a_facturer = facture["lignes"] and facture["total_ht"] == 0
+    if etat != "facture_a_valider" or not facture["lignes"]:
+        raise Conflit(f"Aucune facture à valider : {facture['motif'] or 'dossier déjà traité'}")
+    refuser_absence_deja_facturee(conn, dossier_id)
+    exiger_points_regles(lire_ticket(conn, dossier_id))
+    rien_a_facturer = facture["total_ht"] == 0
     if facture["bloquee"] and not rien_a_facturer:
         raise Conflit(f"Facture bloquée : {facture['motif']}")
     texte = "Rien à facturer, confirmé" if rien_a_facturer else f"Facture validée : {facture['total_ht']:.2f} € HT"
@@ -304,6 +334,7 @@ def noter_dictee(conn, dossier_id: str, mode: str, motif_secours: str | None) ->
 
 def corriger(conn, dossier_id: str, ligne_id: int, champ: str, valeur: float, raison: str, auteur: str) -> dict:
     exiger_facture_ouverte(conn, dossier_id)
+    refuser_absence_deja_facturee(conn, dossier_id)
     ligne = next((x for x in calculer(conn, dossier_id)["lignes"] if x["id"] == ligne_id), None)
     if ligne is None:
         raise Introuvable(f"Ligne {ligne_id} absente de la facture")

@@ -59,9 +59,14 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **`RELAIS_DEMO`** (1 par défaut) : à toute autre valeur, `POST /api/demo/reset` répond 403.
 - **Référence non dictée** : si le dossier cite déjà une seule pièce de cette famille, elle est proposée, et
   `a_confirmer` dit qu'elle vient du dossier et non de la dictée (cas de `LY25-0646`).
-- **Limites** : les deux fournisseurs d'IA sont testés avec des réponses HTTP simulées, pas avec une vraie clé. Deux
-  joints de références différentes ont le même libellé au catalogue : sur une même facture, corriger le prix de l'un
-  corrige l'autre.
+- **Limites** : les deux fournisseurs d'IA sont testés avec des réponses HTTP simulées, pas avec une vraie clé.
+- **Correction rattachée à la référence exacte** : deux joints de même libellé ne se corrigent plus ensemble.
+- **Points à confirmer** : ticket et facture refusés (409) tant qu'il en reste dans `a_confirmer`. L'écran retire ceux que
+  le technicien coche ; le serveur ne vérifie pas comment ils ont été réglés.
+- **Le texte prime sur l'IA** : négation, futur, commande ou quantité impossible lus par les règles sortent la pièce de
+  `pieces`, même si le modèle la dit posée. Une tournure que les règles ne connaissent pas leur échappe encore.
+- **Bon annulé** : un ticket est gardé, mais le dossier reste clos, sans facture. **Client absent déjà facturé** : ni
+  correction ni nouvelle validation.
 - **Suivi client, facture structurée, paiement** : ajoutés après la spec, à la demande de la session pilote.
 - **Suivi** : le lien est signé (HMAC, `RELAIS_SECRET`), avec un secret de démonstration public tant que la variable est
   vide ; `/api/sante` le dit. Le lien n'expire pas. Les autres routes restent publiques : il protège la page du client,
@@ -70,7 +75,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   des exports ; son nom et ses villes viennent de `documents/organigramme.md`, recopiés dans le code. La date est celle de
   la validation, le numéro est provisoire.
 - **Paiement** : Stripe en mode test seulement, testé avec des réponses HTTP simulées, jamais avec une vraie clé de test.
-  Pas de webhook : `GET /paiement` relit Stripe et peut donc écrire dans le dossier. État `paye` ajouté.
+  Pas de webhook : `GET /paiement` relit Stripe (toutes les 5 secondes au plus par dossier) et peut donc écrire dans le
+  dossier. Ces lectures sont limitées à 60 par minute et par adresse. État `paye` ajouté.
 
 ## Lot C — Écrans
 

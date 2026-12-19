@@ -24,7 +24,7 @@ INTERFACE = Path(__file__).parents[2] / "frontend" / "dist"
 ECRITURES_PAR_MINUTE = 60
 MONTANT_MAX = 100_000
 
-ecritures_recentes: deque[tuple[float, str]] = deque()
+ecritures_recentes: deque[tuple[float, tuple[str, bool]]] = deque()
 
 Nom = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Phrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=ia.TEXTE_MAX)]
@@ -65,17 +65,22 @@ async def demarrage(_):
 
 
 def limiter_ecritures(requete: Request) -> None:
-    """Dernier élément de X-Forwarded-For : celui du proxy de l'hébergeur, les précédents viennent du client."""
-    if requete.method != "POST":
+    """Écritures, et lectures du paiement qui interrogent Stripe ; chacune a son compteur.
+
+    Adresse : dernier élément de X-Forwarded-For, ajouté par l'hébergeur ; les précédents viennent du client.
+    """
+    lecture_paiement = requete.method == "GET" and requete.url.path.endswith("/paiement")
+    if requete.method != "POST" and not lecture_paiement:
         return
     transmises = requete.headers.getlist("x-forwarded-for")
     adresse = transmises[-1].split(",")[-1].strip() if transmises else requete.client.host
+    appelant = (adresse, lecture_paiement)
     instant = time.monotonic()
     while ecritures_recentes and ecritures_recentes[0][0] < instant - 60:
         ecritures_recentes.popleft()
-    if sum(a == adresse for _, a in ecritures_recentes) >= ECRITURES_PAR_MINUTE:
-        raise HTTPException(429, "Trop d'écritures en une minute : patienter un peu")
-    ecritures_recentes.append((instant, adresse))
+    if sum(a == appelant for _, a in ecritures_recentes) >= ECRITURES_PAR_MINUTE:
+        raise HTTPException(429, "Trop de demandes en une minute : patienter un peu")
+    ecritures_recentes.append((instant, appelant))
 
 
 app = FastAPI(title="Relais", version="0.1.0", lifespan=demarrage, dependencies=[Depends(limiter_ecritures)])

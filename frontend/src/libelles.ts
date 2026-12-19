@@ -10,7 +10,7 @@ const LIBELLES: Record<string, string> = {
   paye: 'Payé (mode test)',
   quantite: 'Quantité',
   prix_unitaire: 'Prix unitaire HT',
-  oublie: 'Oublié',
+  oublie: 'Écart potentiel',
   a_tort: 'Facturé à tort',
   a_revoir: 'À revoir',
   faux_positif_ecarte: 'Faux positif écarté',

@@ -181,6 +181,57 @@ def test_point_a_confirmer_non_regle_bloque_la_confirmation_et_la_validation(cli
     assert client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).status_code == 409
 
 
+def bon_au_statut(condition):
+    with memoire.lecture() as conn:
+        return conn.execute(f"SELECT i.id FROM intervention i WHERE {condition} ORDER BY i.id LIMIT 1").fetchone()["id"]
+
+
+def test_ticket_sur_bon_annule_reste_sans_facture(client):
+    bon = bon_au_statut("i.statut = 'annulee'")
+    dossier = confirmer(client, bon=bon)
+    assert dossier["etat"] == "clos"
+    assert dossier["facture_preparee"]["total_ht"] == 0
+    assert "Intervention annulée. Aucune facture à préparer." in dossier["evenements"][-2]["texte"]
+    refus = client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": "Comptabilité"})
+    assert (refus.status_code, refus.json()["detail"]) == (409, "Aucune facture à valider : Intervention annulée.")
+
+
+def test_ticket_sur_visite_preventive_planifiee_clot_le_dossier(client):
+    bon = bon_au_statut("i.etat = 'planifie' AND i.type = 'preventive'")
+    assert confirmer(client, "Visite préventive faite, une heure, RAS", bon)["etat"] == "clos"
+
+
+def test_client_absent_deja_facture_jamais_refacture(client):
+    with memoire.lecture() as conn:
+        absents = [x["id"] for x in conn.execute("SELECT id FROM intervention WHERE statut = 'client_absent' ORDER BY id")]
+        historiques = {bon: memoire.charger_dossier(conn, bon)["facture_historique"] for bon in absents}
+    factures = [bon for bon, facture in historiques.items() if facture]
+    bon = factures[0]
+    etat = client.get(f"/api/dossiers/{bon}").json()["etat"]
+    assert confirmer(client, "Client absent, quinze minutes sur place", bon)["etat"] == etat
+    with memoire.ecriture() as conn:
+        memoire.changer_etat(conn, bon, "facture_a_valider")
+    refus = client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": "Comptabilité"})
+    assert refus.status_code == 409
+    assert historiques[bon]["numero"] in refus.json()["detail"]
+    lignes = client.get(f"/api/dossiers/{bon}/facture").json()["lignes"]
+    assert client.post(f"/api/dossiers/{bon}/facture/corriger", json={
+        "ligne_id": lignes[0]["id"], "champ": "prix_unitaire", "valeur": 1, "raison": "essai", "auteur": "Comptabilité",
+    }).status_code == 409
+
+
+def test_corriger_un_joint_ne_touche_pas_l_autre_joint(client):
+    confirmer(client, "Posé un JOINT-UNI-100 et deux JOINT-UNI-107, une heure, ça marche")
+    avant = client.get(f"/api/dossiers/{BON}/facture").json()["lignes"]
+    premier, second = avant[-2:]
+    assert premier["libelle"] == second["libelle"]
+    for champ, valeur in (("prix_unitaire", 10), ("quantite", 4)):
+        client.post(f"/api/dossiers/{BON}/facture/corriger", json={
+            "ligne_id": premier["id"], "champ": champ, "valeur": valeur, "raison": "essai", "auteur": "Comptabilité"})
+    apres = client.get(f"/api/dossiers/{BON}/facture").json()["lignes"]
+    assert (apres[-2]["montant"], apres[-1]) == (40, second)
+
+
 def test_reset_reserve_a_la_demonstration(client, monkeypatch):
     monkeypatch.setenv("RELAIS_DEMO", "0")
     assert client.post("/api/demo/reset").status_code == 403

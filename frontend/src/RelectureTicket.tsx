@@ -3,7 +3,7 @@ import type { Piece, PieceCatalogue, Ticket } from './api.ts'
 import { ChoixPiece } from './ChoixPiece.tsx'
 import { useEnvoi } from './donnees.ts'
 import { enPourcent } from './libelles.ts'
-import { Alerte, ModeSecours } from './ui.tsx'
+import { Alerte, ModeSecours, PointsAVerifier, tousVerifies } from './ui.tsx'
 
 type Props = { ticket: Ticket; surRetour: () => void; surConfirmation: (ticket: Ticket) => Promise<void> }
 type ListePieces = 'pieces' | 'pieces_a_commander'
@@ -13,7 +13,7 @@ export function RelectureTicket({ ticket: recu, surRetour, surConfirmation }: Pr
   const [verifies, setVerifies] = useState<string[]>([])
   const { enCours, erreur, envoyer } = useEnvoi()
   const modifier = (changement: Partial<Ticket>) => setTicket({ ...ticket, ...changement })
-  const manque = ceQuiManque(ticket)
+  const manque = ceQuiManque(ticket, verifies)
 
   return (
     <section className="space-y-6">
@@ -40,10 +40,11 @@ export function RelectureTicket({ ticket: recu, surRetour, surConfirmation }: Pr
   )
 }
 
-function ceQuiManque({ pieces, pieces_a_commander, demande_devis }: Ticket): string | null {
+function ceQuiManque({ pieces, pieces_a_commander, demande_devis, a_confirmer }: Ticket, verifies: string[]): string | null {
   if (pieces.some((p) => p.reference === null)) return 'Choisis la référence de chaque pièce posée pour confirmer.'
   if ([...pieces, ...pieces_a_commander].some((p) => !(p.quantite > 0))) return 'Indique la quantité de chaque pièce pour confirmer.'
   if (demande_devis && !demande_devis.objet.trim()) return 'Dis ce que le client demande, ou retire le devis.'
+  if (!tousVerifies(a_confirmer, verifies)) return 'Coche chaque point à vérifier pour confirmer.'
   return null
 }
 
@@ -152,22 +153,5 @@ function Devis({ objet, changer }: { objet: string | null; changer: (objet: stri
       </label>
       <button type="button" className="lien min-h-11" onClick={() => changer(null)}>Pas de devis</button>
     </div>
-  )
-}
-
-function PointsAVerifier({ points, verifies, changer }: { points: string[]; verifies: string[]; changer: (v: string[]) => void }) {
-  return (
-    <fieldset className="rounded-lg bg-alerte-clair p-4 text-alerte">
-      <legend className="float-left mb-1 font-semibold">À vérifier (coche ce qui est réglé)</legend>
-      {points.map((point) => (
-        <label key={point} className="clear-both flex min-h-11 items-center gap-3">
-          <input
-            type="checkbox" className="size-6 shrink-0 accent-alerte" checked={verifies.includes(point)}
-            onChange={(e) => changer(e.target.checked ? [...verifies, point] : verifies.filter((v) => v !== point))}
-          />
-          {point}
-        </label>
-      ))}
-    </fieldset>
   )
 }

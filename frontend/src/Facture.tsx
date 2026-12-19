@@ -5,7 +5,7 @@ import { useEnvoi } from './donnees.ts'
 import { useAuteur } from './identite.tsx'
 import { enDate, enEuros, enJour, enNombre, enPeriode, libelle } from './libelles.ts'
 import { ExportFacture, PaiementFacture } from './SuiteFacture.tsx'
-import { Alerte, Attention, ModeSecours } from './ui.tsx'
+import { Alerte, Attention, ModeSecours, PointsAVerifier, tousVerifies } from './ui.tsx'
 
 type Props = { dossier: Dossier; surChangement: (dossier: Dossier) => void }
 
@@ -17,7 +17,7 @@ export function Facture({ dossier, surChangement, paiementActif }: Props & { pai
       <h2 id="facture" className="text-xl font-bold">Facture préparée</h2>
       {dossier.ticket?.mode === 'secours' && <div className="mt-3"><ModeSecours motif={dossier.ticket.motif_secours} /></div>}
       {facture?.bloquee && <div className="mt-3"><Attention>{!rienAFacturer(facture) && <strong>Facture bloquée. </strong>}{facture.motif}</Attention></div>}
-      {facture && facture.a_verifier.length > 0 && <Doutes doutes={facture.a_verifier} />}
+      {facture && facture.a_verifier.length > 0 && !estValidable(dossier) && <Doutes doutes={facture.a_verifier} />}
       {!preparee && (
         <p className="mt-2 text-gris">
           Pas encore de facture. {dossier.prochaine_action?.role === 'technicien' && <Link className="lien" to={'/t?dossier=' + encodeURIComponent(dossier.id)}>Dicter le compte rendu</Link>}
@@ -46,7 +46,7 @@ function Doutes({ doutes }: { doutes: Doute[] }) {
   return (
     <div className="mt-3">
       <Attention>
-        <strong>À vérifier avant de valider</strong>
+        <strong>À vérifier</strong>
         <ul>{doutes.map(({ code, texte }) => <li key={code}>{texte}</li>)}</ul>
       </Attention>
     </div>
@@ -66,8 +66,14 @@ function Totaux({ total_ht, tva, total_ttc }: { total_ht: number; tva: number; t
 /** Tout est compris dans le contrat : il reste à une personne de le confirmer. */
 export const rienAFacturer = (facture: FacturePreparee) => facture.lignes.length > 0 && facture.total_ht === 0
 
+function estValidable({ etat, facture_preparee: facture }: Dossier): boolean {
+  if (etat !== 'facture_a_valider' || !facture || facture.lignes.length === 0) return false
+  return !facture.bloquee || rienAFacturer(facture)
+}
+
 function Validation({ dossier, surChangement }: Props) {
   const auteur = useAuteur()
+  const [verifies, setVerifies] = useState<string[]>([])
   const { enCours, erreur, envoyer } = useEnvoi()
   const facture = dossier.facture_preparee!
   if (facture.validee_par) {
@@ -77,12 +83,15 @@ function Validation({ dossier, surChangement }: Props) {
       </p>
     )
   }
-  const sansMontant = rienAFacturer(facture)
-  if (dossier.etat !== 'facture_a_valider' || (facture.bloquee && !sansMontant)) return null
+  if (!estValidable(dossier)) return null
+  const points = facture.a_verifier.map((doute) => doute.texte)
+  const aVerifier = !tousVerifies(points, verifies)
   return (
     <div className="mt-5 space-y-3">
-      <button type="button" className="bouton-plein w-full" disabled={enCours} onClick={() => envoyer(async () => surChangement(await api.valider(dossier.id, auteur)))}>
-        {sansMontant ? 'Confirmer : rien à facturer' : 'Valider la facture'}
+      {points.length > 0 && <PointsAVerifier points={points} verifies={verifies} changer={setVerifies} />}
+      {aVerifier && <p className="text-alerte">Coche chaque point à vérifier pour valider.</p>}
+      <button type="button" className="bouton-plein w-full" disabled={enCours || aVerifier} onClick={() => envoyer(async () => surChangement(await api.valider(dossier.id, auteur)))}>
+        {rienAFacturer(facture) ? 'Confirmer : rien à facturer' : 'Valider la facture'}
       </button>
       <p className="text-sm text-gris">Signé {auteur}. Rien n'est envoyé au client.</p>
       {erreur && <Alerte>{erreur}</Alerte>}

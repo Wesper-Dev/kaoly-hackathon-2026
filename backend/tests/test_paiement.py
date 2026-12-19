@@ -6,7 +6,7 @@ import httpx
 import pytest
 from test_api import BON, client, confirmer  # noqa: F401
 
-from relais import paiement
+from relais import api, paiement
 
 LIEN = f"/api/dossiers/{BON}/paiement/lien"
 ETAT = f"/api/dossiers/{BON}/paiement"
@@ -36,7 +36,15 @@ def brancher(monkeypatch, traiter):
 
 
 @pytest.fixture
-def stripe(client, monkeypatch):
+def horloge(monkeypatch):
+    instant = [1000.0]
+    monkeypatch.setattr(paiement, "horloge", lambda: instant[0])
+    return instant
+
+
+@pytest.fixture
+def stripe(client, monkeypatch, horloge):
+    paiement.etats_relus.clear()
     simule = StripeSimule()
     brancher(monkeypatch, simule)
     return simule
@@ -106,10 +114,31 @@ def test_etat_avant_tout_lien(client, stripe):
     assert client.get(ETAT).json()["etat"] == "aucun"
 
 
-def test_paiement_recu_une_seule_fois(client, stripe):
+def test_lecture_repetee_sans_rappeler_stripe(client, stripe, horloge):
+    valider(client)
+    client.post(LIEN)
+    for _ in range(4):
+        assert client.get(ETAT).json()["etat"] == "en_attente"
+        horloge[0] += 1
+    assert stripe.lectures == 1
+    horloge[0] += 5
+    client.get(ETAT)
+    assert stripe.lectures == 2
+
+
+def test_lectures_du_paiement_limitees_sans_bloquer_les_ecritures(client, stripe, monkeypatch):
+    monkeypatch.setattr(api, "ECRITURES_PAR_MINUTE", 3)
+    entetes = {"x-forwarded-for": "1.1.1.1"}
+    assert [client.get(ETAT, headers=entetes).status_code for _ in range(4)] == [200, 200, 200, 429]
+    assert client.post("/api/demo/reset", headers=entetes).status_code == 200
+    assert client.get(f"/api/dossiers/{BON}", headers=entetes).status_code == 200
+
+
+def test_paiement_recu_une_seule_fois(client, stripe, horloge):
     valider(client)
     client.post(LIEN)
     assert client.get(ETAT).json()["etat"] == "en_attente"
+    horloge[0] += 6
     assert client.get(f"/api/dossiers/{BON}").json()["etat"] == "facture_validee"
     payer(stripe)
     recu = client.get(ETAT).json()

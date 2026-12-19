@@ -132,8 +132,8 @@ come from `GET /api/preuve?agence=lyon&mois=2026-04`; the `/preuve` page compute
 | Left for a person to review | 73 | 7,248 |
 | Excluded: preventive visits, installations, nothing to bill | 115 | |
 
-- **These are gaps to check, not proven losses.** €5,752 of the €9,259 assumes one unit, because the work order gives no
-  quantity. The exports hold invoice totals, not invoice lines, so a missing part is inferred from the amount.
+- **These are gaps to check, not proven losses.** Of the €9,258.87, €3,507.14 rests on what is written and €5,751.73
+  (35 jobs) assumes a quantity of one, because the work order gives none. The exports hold invoice totals, not invoice lines, so a missing part is inferred from the amount.
 - **False alarms ruled out: 52 jobs, €11,115.** Their invoice exists but carries no work-order reference. A plain join would
   have flagged them. Example: `LY26-5876`, found on invoice `LY-F2026-01086`.
 - **Coverage.** Over ten closed months, the engine computes 96.8% of Paris jobs and 85.6% of Lyon jobs without raising a doubt of
@@ -141,8 +141,7 @@ come from `GET /api/preuve?agence=lyon&mois=2026-04`; the `/preuve` page compute
 - **Agreement with the invoice issued, within €1**, counting only parts that were typed in, on invoices that cite their
   job. Without a contract: 99.4% in Paris, 99.7% in Lyon. Under contract: 100%
   in Paris, but **46.7% in Lyon**. In 95% of those Lyon disagreements, the invoice is exactly what a customer with no contract
-  would pay. Add the parts we read from the text and Lyon without a contract drops to 89.5%, according to the
-  [independent review](docs/REVUE.md): that difference is the gap Relais looks for.
+  would pay. Add the parts we read from the text and Lyon without a contract drops to 89.5%: that difference is the gap Relais looks for.
 
 All measurements, and how the matching was tested by hiding known references: [`db/MESURES.md`](db/MESURES.md).
 
@@ -184,20 +183,20 @@ with their status in [`docs/REVUE.md`](docs/REVUE.md).
 **Offer.** €490 excl. VAT per month and per branch, after 30 free days, cancellable monthly. Both Brévane branches cost
 €11,760 over twelve paid months. A draft agreement, in French, is in [`docs/CONTRAT.md`](docs/CONTRAT.md).
 
-**Expected value: about €100k a year. This is a hypothesis, not a result.**
+**Expected value: between €39k and €101k a year. This is a hypothesis, not a result.**
 
-| Yearly estimate from the exports | €k |
+| Potential gaps over twelve months, December 2025 to November 2026 | € thousand |
 |---|---:|
-| Jobs with no invoice found, both branches | +116 |
-| Parts fitted in Lyon, written on the work order, never invoiced | +89 |
-| Contract customers in Lyon billed by mistake, to give back | −60 |
-| **Net** | **145** |
-| **After a 30% discount for what cannot be recovered, rounded** | **≈ 100** |
+| Jobs with no invoice found, leaving out parts with an assumed quantity | +114 |
+| Parts written on Lyon work orders, not in the amounts billed, counted as one unit each | +88 |
+| Contract customers billed as if they had no contract, to give back | −58 |
+| **Net** | **144** |
+| **After a 30% discount** | **101** |
+| **Same, without any part whose quantity we assumed** | **39** |
 
-These three figures come from our own analysis of the exports, done before the app was built. Its scripts are not in this
-repository. Over ten closed months (December 2025 to September 2026), the shipped engine finds €113k of jobs with no
-invoice, €65k of missing parts in Lyon and €26k billed beyond the contract. The two calculations do not cover the same period
-or the same cases. Some jobs may be unbilled for a good reason the files do not show.
+The gap between 39 and 101 is the weak point of this estimate: the Lyon work orders often name the part without saying how many. The
+30% discount is our choice, not a measurement, and no line proves that the money can be recovered. Recompute the table with
+`uv run db/hypothese_annuelle.py`; the detail is in [`db/MESURES.md`](db/MESURES.md).
 
 **It will not save Brévane on its own.** The safeguard plan asks for roughly €1M a year. Missed billing is a symptom; the
 accounts show costs growing faster than sales. We start here because the money is already earned and nobody has to be

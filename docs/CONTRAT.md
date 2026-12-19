@@ -23,7 +23,7 @@ et du tarif, jusqu'à la validation par un salarié du Client.
 1. Le Client choisit un mois clos et fournit les exports de ce mois.
 2. Relais rejoue **toutes les interventions terminées**, pas seulement celles qui ont été facturées.
 3. La comptabilité du Client examine les écarts et décide lesquels sont réels.
-4. Le bilan présente séparément les oublis confirmés, les erreurs en faveur du client final, les cas à revoir et les
+4. Le bilan présente séparément les écarts confirmés, les erreurs en faveur du client final, les cas à revoir et les
    signalements à tort.
 
 Sans accord écrit du Client à la fin de l'essai, le contrat s'arrête et rien n'est dû.
@@ -51,7 +51,8 @@ ses salariés, et consulte ses représentants du personnel si la loi l'exige, av
 
 ## 9. Engagements et limites
 - Le Prestataire corrige une règle fausse dès qu'elle est signalée et indique les dossiers concernés.
-- Aucun gain n'est garanti. L'estimation de 100 k€ par an est une hypothèse, dont le calcul est dans le README.
+- Aucun gain n'est garanti. L'estimation de 39 à 101 k€ par an est une hypothèse : 101 k€ en comptant une unité
+  pour chaque pièce dont le bon ne dit pas la quantité, 39 k€ sans ces pièces. Le calcul est dans le README.
 - Niveau de service, plafond de responsabilité et assurance : TODO, avec l'avocat.
 
 ## 10. Entrée en vigueur

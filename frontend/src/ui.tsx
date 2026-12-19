@@ -35,3 +35,22 @@ export function Titre({ children, aide }: { children: ReactNode; aide?: ReactNod
     </header>
   )
 }
+
+export const tousVerifies = (points: string[], verifies: string[]) => points.every((point) => verifies.includes(point))
+
+export function PointsAVerifier({ points, verifies, changer }: { points: string[]; verifies: string[]; changer: (v: string[]) => void }) {
+  return (
+    <fieldset className="rounded-lg bg-alerte-clair p-4 text-alerte">
+      <legend className="float-left mb-1 font-semibold">À vérifier (coche ce qui est réglé)</legend>
+      {points.map((point) => (
+        <label key={point} className="clear-both flex min-h-11 items-center gap-3">
+          <input
+            type="checkbox" className="size-6 shrink-0 accent-alerte" checked={verifies.includes(point)}
+            onChange={(e) => changer(e.target.checked ? [...verifies, point] : verifies.filter((v) => v !== point))}
+          />
+          {point}
+        </label>
+      ))}
+    </fieldset>
+  )
+}

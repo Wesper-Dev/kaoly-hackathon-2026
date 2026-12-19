@@ -1,7 +1,4 @@
-"""Suivi client : une page en lecture seule, ouverte par un lien signé, sans montant ni note interne.
-
-Motif mesuré : 39,6 % des appels identifiables sont des demandes de suivi.
-"""
+"""Suivi client : une page en lecture seule, ouverte par un lien signé, sans montant ni note interne."""
 
 import hashlib
 import hmac
@@ -28,8 +25,9 @@ PROCHAINES_ETAPES = {
     "en_cours": "Le technicien termine son intervention",
     "en_attente_piece": "Nouveau passage du technicien dès réception de la pièce",
     "facture_a_valider": "Votre facture est en préparation",
-    "facture_validee": "Votre facture va vous être envoyée",
+    "facture_validee": "Votre facture est vérifiée : la comptabilité doit l'émettre",
 }
+RIEN_A_REGLER = "Intervention vérifiée, rien à régler"
 # Les événements absents de cette liste (ressaisie, correction) restent internes.
 ETAPES = {
     "demande": "Demande reçue",
@@ -90,7 +88,7 @@ def vue_client(dossier: dict, statut: str) -> dict:
         "dossier": dossier["id"],
         "client": dossier["client"]["nom"],
         "machine": dossier["machine"]["type"],
-        "etat": ETATS[dossier["etat"]],
+        "etat": RIEN_A_REGLER if dossier["etat"] == "facture_validee" and rien_a_regler(dossier) else ETATS[dossier["etat"]],
         "derniere_etape": derniere_etape(dossier, statut),
         "prochaine_etape": prochaine_etape(dossier),
         "responsable": dossier["responsable"]["nom"],
@@ -99,12 +97,18 @@ def vue_client(dossier: dict, statut: str) -> dict:
     }
 
 
+def rien_a_regler(dossier: dict) -> bool:
+    return dossier["facture_preparee"]["total_ht"] == 0
+
+
 def derniere_etape(dossier: dict, statut: str) -> dict | None:
     a_venir = {"intervention"} if dossier["etat"] in PASSAGE_A_VENIR else set()
     faites = [e for e in dossier["evenements"] if e["type"] in ETAPES.keys() - a_venir]
     if not faites:
         return None
     libelles = ETAPES | {"intervention": PASSAGES_SANS_INTERVENTION.get(statut, ETAPES["intervention"])}
+    if rien_a_regler(dossier):
+        libelles["validation"] = "Intervention vérifiée"
     return {"libelle": libelles[faites[-1]["type"]], "date": faites[-1]["date"]}
 
 
@@ -114,6 +118,8 @@ def prochaine_etape(dossier: dict) -> str | None:
         return f"Passage du technicien prévu le {date.fromisoformat(dossier['date']):%d/%m/%Y}, entre {debut} et {fin}"
     if dossier["etat"] == "facture_a_valider" and dossier["ticket"] and dossier["ticket"]["pieces_a_commander"]:
         return "Commande de la pièce, puis nouveau passage du technicien"
+    if dossier["etat"] in ("facture_a_valider", "facture_validee") and rien_a_regler(dossier):
+        return "Vérification de l'intervention" if dossier["etat"] == "facture_a_valider" else None
     return PROCHAINES_ETAPES.get(dossier["etat"])
 
 

@@ -7,6 +7,10 @@ async function jeSuis(page: Page, role: string) {
   await page.getByLabel('Je suis').selectOption({ label: role })
 }
 
+async function cocherLesPoints(page: Page) {
+  for (const point of await page.getByRole('group', { name: /À vérifier/ }).getByRole('checkbox').all()) await point.check()
+}
+
 test.beforeEach(async ({ request }) => {
   expect((await request.post('/api/demo/reset')).ok()).toBeTruthy()
 })
@@ -137,13 +141,16 @@ for (const bon of ['PLAN-2026-0010', 'INT-IDF-2026-18297']) {
   })
 }
 
-test('la preuve sépare couverture, justesse et oublis, et montre un faux positif écarté', async ({ page }) => {
+test('la preuve sépare couverture, justesse et écarts potentiels, et montre un faux positif écarté', async ({ page }) => {
   await page.goto('/preuve')
   await expect(page.getByLabel('Mois')).toHaveValue('2026-04')
   await expect(page.getByText('Les mois récents ne sont pas définitifs')).toBeVisible()
-  for (const mesure of ['Couverture', 'Justesse', 'Oublis']) {
+  for (const mesure of ['Couverture', 'Justesse', 'Écarts potentiels']) {
     await expect(page.getByRole('term').filter({ hasText: mesure })).toBeVisible()
   }
+  await expect(page.getByText('à quantité écrite')).toBeVisible()
+  await expect(page.getByText(/^à quantité supposée/)).toBeVisible()
+  await expect(page.locator('main')).not.toContainText(/oubli/i)
   const ecartes = page.getByRole('heading', { name: 'Faux positif écarté' })
   await expect(ecartes).toBeVisible()
   await page.getByLabel('Mois').selectOption('2026-09')
@@ -159,6 +166,34 @@ test('un client sous contrat ne paie rien, et la comptabilité le confirme', asy
   await jeSuis(page, 'Comptabilité')
   await page.getByRole('button', { name: 'Confirmer : rien à facturer' }).click()
   await expect(page.getByText(/Facture validée par Maxime Rodriguez/)).toBeVisible()
+})
+
+test('un point à vérifier non coché bloque la confirmation puis la validation', async ({ page }) => {
+  await page.goto('/d/' + BON)
+  const valider = page.getByRole('button', { name: 'Valider la facture' })
+  await expect(page.getByRole('checkbox', { name: /Quantité de pièce non écrite/ })).toBeVisible()
+  await expect(valider).toBeDisabled()
+  await cocherLesPoints(page)
+  await expect(valider).toBeEnabled()
+
+  await page.goto('/t?dossier=' + BON)
+  await page.getByLabel('Compte rendu').fill('Compresseur remplacé, référence COMP-KAL-100.')
+  await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
+  const confirmer = page.getByRole('button', { name: 'Confirmer' })
+  await expect(page.getByRole('checkbox', { name: /Durée sur place/ })).toBeVisible()
+  await expect(confirmer).toBeDisabled()
+  await cocherLesPoints(page)
+  await confirmer.click()
+  await expect(page.getByRole('heading', { name: 'La suite de ton dossier' })).toBeVisible()
+})
+
+test('le refus de l’API pour un point non réglé s’affiche tel quel', async ({ page }) => {
+  const detail = "Points à régler d'abord : Durée sur place non dite"
+  await page.route('**/valider', (route) => route.fulfill({ status: 409, json: { detail } }))
+  await page.goto('/d/' + BON)
+  await cocherLesPoints(page)
+  await page.getByRole('button', { name: 'Valider la facture' }).click()
+  await expect(page.getByRole('alert')).toContainText(detail)
 })
 
 test('le client suit sa réparation depuis son lien, sans montant ni menu interne', async ({ page, browser }) => {

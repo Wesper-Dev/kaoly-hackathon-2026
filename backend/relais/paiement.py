@@ -2,6 +2,7 @@
 
 import logging
 import os
+from time import monotonic as horloge
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
@@ -12,7 +13,11 @@ from relais.suivi import adresse_de_suivi
 SESSIONS = "https://api.stripe.com/v1/checkout/sessions"
 CLE_DE_TEST = "sk_test_"
 DELAI = 15
+RELECTURE_S = 5
 ETATS = {"open": "en_attente", "complete": "en_attente", "expired": "expire"}
+
+# Par session Stripe : (instant de lecture, état).
+etats_relus: dict[str, tuple[float, str]] = {}
 
 journal = logging.getLogger(__name__)
 routeur = APIRouter(prefix="/api/dossiers/{dossier_id}/paiement", tags=["paiement (mode test)"])
@@ -55,7 +60,7 @@ def exiger_cle() -> str:
 
 
 def relire(cle: str, dossier_id: str) -> dict:
-    """Interroge Stripe tant que le paiement n'est pas reçu, puis s'en tient à ce qui est enregistré."""
+    """Interroge Stripe toutes les 5 secondes au plus, puis s'en tient à ce qui est enregistré une fois payé."""
     with memoire.lecture() as conn:
         memoire.exiger_dossier(conn, dossier_id)
         paiement = lire_paiement(conn, dossier_id)
@@ -63,9 +68,15 @@ def relire(cle: str, dossier_id: str) -> dict:
         return decrire({"session_id": None, "url": None, "montant_ttc": None, "paye_le": None}, "aucun")
     if paiement["paye_le"]:
         return decrire(paiement, "paye")
-    session = appeler_stripe(cle, "GET", f"{SESSIONS}/{paiement['session_id']}")
+    session_id = paiement["session_id"]
+    lu_a, etat = etats_relus.get(session_id, (-RELECTURE_S, ""))
+    if horloge() - lu_a < RELECTURE_S:
+        return decrire(paiement, etat)
+    session = appeler_stripe(cle, "GET", f"{SESSIONS}/{session_id}")
     if session["payment_status"] == "paid":
-        return enregistrer_paiement(dossier_id, paiement["session_id"])
+        etats_relus.pop(session_id, None)
+        return enregistrer_paiement(dossier_id, session_id)
+    etats_relus[session_id] = (horloge(), ETATS[session["status"]])
     return decrire(paiement, ETATS[session["status"]])
 
 

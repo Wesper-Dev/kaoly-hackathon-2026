@@ -18,9 +18,13 @@ Lancer depuis la racine de `relais/` : `uv run --project backend uvicorn relais.
 - **Paiement (mode test)** : `POST /dossiers/{id}/paiement/lien` (sans corps) et `GET /dossiers/{id}/paiement` renvoient `{"etat", "mode": "test", "session_id", "url", "montant_ttc", "paye_le"}`, avec `etat` parmi `aucun`, `en_attente`, `expire`, `paye`. 409 si la facture n'est pas validée ou déjà réglée, 502 si Stripe échoue, 503 sans clé `sk_test_` (réponses ci-dessous : aucune clé sur ce serveur).
 - Après paiement, Stripe renvoie le client sur sa page de suivi. Le dossier ne passe à `paye` que lorsqu'un écran appelle `GET /dossiers/{id}/paiement`.
 - `GET /sante` : `paiement` vaut `inactif` ou `actif (mode test)` ; `suivi` vaut `secret de démonstration` ou `secret configuré`.
+- **Points à confirmer** : `POST /ticket` et `/facture/valider` répondent 409 tant que `ticket.a_confirmer` n'est pas vide ; l'écran renvoie la liste sans les points réglés. Une quantité nulle, négative ou de plus de 1 000 retire la pièce du ticket et devient un point à confirmer.
+- Ticket sur un bon annulé, une visite préventive ou une installation : enregistré, dossier `clos`, motif dans `facture_preparee.motif`. Client absent déjà facturé : correction et validation refusées (409).
+- `GET /dossiers/{id}/paiement` : 60 lectures par minute et par adresse (429), état relu chez Stripe toutes les 5 secondes au plus.
 - Erreurs : 403, 404, 409, 422, 429, 502 ou 503 avec `{"detail": "texte français"}`. Dates écrites par Relais en ISO avec fuseau (UTC).
 - `RELAIS_DB` : copie de travail (par défaut dans le dossier temporaire du système). La base de départ n'est jamais modifiée.
 - Réponses ci-dessous obtenues sur le serveur lancé, dans cet ordre, après `POST /demo/reset` ; les plus longues sont coupées.
+
 
 
 ## GET /api/sante
@@ -399,6 +403,7 @@ Réponse 200 :
   ],
   "lignes": [
    {
+    "reference": null,
     "libelle": "Déplacement",
     "quantite": 1,
     "prix_unitaire": 0,
@@ -412,6 +417,7 @@ Réponse 200 :
     "id": 1
    },
    {
+    "reference": null,
     "libelle": "Main-d'œuvre",
     "quantite": 1,
     "prix_unitaire": 86,
@@ -425,6 +431,7 @@ Réponse 200 :
     "id": 2
    },
    {
+    "reference": "COMP-KAL-100",
     "libelle": "Compresseur hermétique Kalda 100",
     "quantite": 1,
     "prix_unitaire": 1158.52,
@@ -534,7 +541,7 @@ Réponse 200 :
  "etat": "facture_a_valider",
  "type": "revisite",
  "date": "2025-03-04",
- "maj": "2026-12-19T12:31:31.385+00:00",
+ "maj": "2026-12-19T12:36:54.564+00:00",
  "client": {
   "id": "411LY1880",
   "nom": "Grand Hôtel Ambre Nord 3",
@@ -588,14 +595,14 @@ Réponse 200 :
   },
   {
    "type": "compte_rendu",
-   "date": "2026-12-19T12:31:31.385+00:00",
+   "date": "2026-12-19T12:36:54.564+00:00",
    "auteur": "Romain Maillard",
    "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
    "source": "Relais"
   },
   {
    "type": "devis",
-   "date": "2026-12-19T12:31:31.385+00:00",
+   "date": "2026-12-19T12:36:54.564+00:00",
    "auteur": "Romain Maillard",
    "texte": "Demande transmise au service devis : Une vitrine neuve",
    "source": "Relais"
@@ -617,6 +624,7 @@ Réponse 200 :
   "a_verifier": [],
   "lignes": [
    {
+    "reference": null,
     "libelle": "Déplacement",
     "quantite": 1,
     "prix_unitaire": 0,
@@ -630,6 +638,7 @@ Réponse 200 :
     "id": 1
    },
    {
+    "reference": null,
     "libelle": "Main-d'œuvre",
     "quantite": 1,
     "prix_unitaire": 86,
@@ -643,6 +652,7 @@ Réponse 200 :
     "id": 2
    },
    {
+    "reference": "COMP-KAL-100",
     "libelle": "Compresseur hermétique Kalda 100",
     "quantite": 1,
     "prix_unitaire": 1158.52,
@@ -663,7 +673,7 @@ Réponse 200 :
  "demande_devis": {
   "objet": "Une vitrine neuve",
   "etat": "transmise",
-  "transmise_le": "2026-12-19T12:31:31.385+00:00",
+  "transmise_le": "2026-12-19T12:36:54.564+00:00",
   "pris_par": null,
   "pris_le": null
  },
@@ -688,7 +698,7 @@ Réponse 200 :
   },
   "a_confirmer": [],
   "auteur": "Romain Maillard",
-  "date": "2026-12-19T12:31:31.385+00:00"
+  "date": "2026-12-19T12:36:54.564+00:00"
  }
 }
 ```
@@ -706,6 +716,7 @@ Réponse 200 :
  "a_verifier": [],
  "lignes": [
   {
+   "reference": null,
    "libelle": "Déplacement",
    "quantite": 1,
    "prix_unitaire": 0,
@@ -719,6 +730,7 @@ Réponse 200 :
    "id": 1
   },
   {
+   "reference": null,
    "libelle": "Main-d'œuvre",
    "quantite": 1,
    "prix_unitaire": 86,
@@ -732,6 +744,7 @@ Réponse 200 :
    "id": 2
   },
   {
+   "reference": "COMP-KAL-100",
    "libelle": "Compresseur hermétique Kalda 100",
    "quantite": 1,
    "prix_unitaire": 1158.52,
@@ -771,7 +784,7 @@ Réponse 200 :
   "valeur": 2,
   "raison": "Deux compresseurs posés",
   "auteur": "Maxime Rodriguez",
-  "date": "2026-12-19T12:31:31.434+00:00"
+  "date": "2026-12-19T12:36:54.664+00:00"
  },
  "dossier": {
   "id": "LY25-0646",
@@ -779,7 +792,7 @@ Réponse 200 :
   "etat": "facture_a_valider",
   "type": "revisite",
   "date": "2025-03-04",
-  "maj": "2026-12-19T12:31:31.434+00:00",
+  "maj": "2026-12-19T12:36:54.664+00:00",
   "client": {
    "id": "411LY1880",
    "nom": "Grand Hôtel Ambre Nord 3",
@@ -833,21 +846,21 @@ Réponse 200 :
    },
    {
     "type": "compte_rendu",
-    "date": "2026-12-19T12:31:31.385+00:00",
+    "date": "2026-12-19T12:36:54.564+00:00",
     "auteur": "Romain Maillard",
     "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
     "source": "Relais"
    },
    {
     "type": "devis",
-    "date": "2026-12-19T12:31:31.385+00:00",
+    "date": "2026-12-19T12:36:54.564+00:00",
     "auteur": "Romain Maillard",
     "texte": "Demande transmise au service devis : Une vitrine neuve",
     "source": "Relais"
    },
    {
     "type": "correction",
-    "date": "2026-12-19T12:31:31.434+00:00",
+    "date": "2026-12-19T12:36:54.664+00:00",
     "auteur": "Maxime Rodriguez",
     "texte": "Compresseur hermétique Kalda 100, quantite : 1 → 2. Raison : Deux compresseurs posés",
     "source": "Relais"
@@ -869,6 +882,7 @@ Réponse 200 :
    "a_verifier": [],
    "lignes": [
     {
+     "reference": null,
      "libelle": "Déplacement",
      "quantite": 1,
      "prix_unitaire": 0,
@@ -882,6 +896,7 @@ Réponse 200 :
      "id": 1
     },
     {
+     "reference": null,
      "libelle": "Main-d'œuvre",
      "quantite": 1,
      "prix_unitaire": 86,
@@ -895,6 +910,7 @@ Réponse 200 :
      "id": 2
     },
     {
+     "reference": "COMP-KAL-100",
      "libelle": "Compresseur hermétique Kalda 100",
      "quantite": 2,
      "prix_unitaire": 1158.52,
@@ -911,7 +927,7 @@ Réponse 200 :
       "ancienne_valeur": 1,
       "raison": "Deux compresseurs posés",
       "auteur": "Maxime Rodriguez",
-      "date": "2026-12-19T12:31:31.434+00:00"
+      "date": "2026-12-19T12:36:54.664+00:00"
      }
     }
    ],
@@ -922,7 +938,7 @@ Réponse 200 :
   "demande_devis": {
    "objet": "Une vitrine neuve",
    "etat": "transmise",
-   "transmise_le": "2026-12-19T12:31:31.385+00:00",
+   "transmise_le": "2026-12-19T12:36:54.564+00:00",
    "pris_par": null,
    "pris_le": null
   },
@@ -947,7 +963,7 @@ Réponse 200 :
    },
    "a_confirmer": [],
    "auteur": "Romain Maillard",
-   "date": "2026-12-19T12:31:31.385+00:00"
+   "date": "2026-12-19T12:36:54.564+00:00"
   }
  }
 }
@@ -971,7 +987,7 @@ Réponse 200 :
   "valeur": 2,
   "raison": "Deux compresseurs posés",
   "auteur": "Maxime Rodriguez",
-  "date": "2026-12-19T12:31:31.434+00:00"
+  "date": "2026-12-19T12:36:54.664+00:00"
  },
  "nombre": 0,
  "dossiers": [],
@@ -991,7 +1007,7 @@ Réponse 200 :
  "etat": "facture_a_valider",
  "type": "revisite",
  "date": "2025-03-04",
- "maj": "2026-12-19T12:31:31.482+00:00",
+ "maj": "2026-12-19T12:36:54.753+00:00",
  "client": {
   "id": "411LY1880",
   "nom": "Grand Hôtel Ambre Nord 3",
@@ -1013,7 +1029,7 @@ Réponse 200 :
   "id": null,
   "nom": "Loïc Riviere",
   "role": "devis",
-  "depuis": "2026-12-19T12:31:31.482+00:00"
+  "depuis": "2026-12-19T12:36:54.753+00:00"
  },
  "evenements": [
   {
@@ -1046,28 +1062,28 @@ Réponse 200 :
   },
   {
    "type": "compte_rendu",
-   "date": "2026-12-19T12:31:31.385+00:00",
+   "date": "2026-12-19T12:36:54.564+00:00",
    "auteur": "Romain Maillard",
    "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
    "source": "Relais"
   },
   {
    "type": "devis",
-   "date": "2026-12-19T12:31:31.385+00:00",
+   "date": "2026-12-19T12:36:54.564+00:00",
    "auteur": "Romain Maillard",
    "texte": "Demande transmise au service devis : Une vitrine neuve",
    "source": "Relais"
   },
   {
    "type": "correction",
-   "date": "2026-12-19T12:31:31.434+00:00",
+   "date": "2026-12-19T12:36:54.664+00:00",
    "auteur": "Maxime Rodriguez",
    "texte": "Compresseur hermétique Kalda 100, quantite : 1 → 2. Raison : Deux compresseurs posés",
    "source": "Relais"
   },
   {
    "type": "prise_en_charge",
-   "date": "2026-12-19T12:31:31.482+00:00",
+   "date": "2026-12-19T12:36:54.753+00:00",
    "auteur": "Loïc Riviere",
    "texte": "Loïc Riviere prend le dossier",
    "source": "Relais"
@@ -1089,6 +1105,7 @@ Réponse 200 :
   "a_verifier": [],
   "lignes": [
    {
+    "reference": null,
     "libelle": "Déplacement",
     "quantite": 1,
     "prix_unitaire": 0,
@@ -1102,6 +1119,7 @@ Réponse 200 :
     "id": 1
    },
    {
+    "reference": null,
     "libelle": "Main-d'œuvre",
     "quantite": 1,
     "prix_unitaire": 86,
@@ -1115,6 +1133,7 @@ Réponse 200 :
     "id": 2
    },
    {
+    "reference": "COMP-KAL-100",
     "libelle": "Compresseur hermétique Kalda 100",
     "quantite": 2,
     "prix_unitaire": 1158.52,
@@ -1131,7 +1150,7 @@ Réponse 200 :
      "ancienne_valeur": 1,
      "raison": "Deux compresseurs posés",
      "auteur": "Maxime Rodriguez",
-     "date": "2026-12-19T12:31:31.434+00:00"
+     "date": "2026-12-19T12:36:54.664+00:00"
     }
    }
   ],
@@ -1142,9 +1161,9 @@ Réponse 200 :
  "demande_devis": {
   "objet": "Une vitrine neuve",
   "etat": "prise",
-  "transmise_le": "2026-12-19T12:31:31.385+00:00",
+  "transmise_le": "2026-12-19T12:36:54.564+00:00",
   "pris_par": "Loïc Riviere",
-  "pris_le": "2026-12-19T12:31:31.482+00:00"
+  "pris_le": "2026-12-19T12:36:54.753+00:00"
  },
  "ticket": {
   "mode": "secours",
@@ -1167,7 +1186,7 @@ Réponse 200 :
   },
   "a_confirmer": [],
   "auteur": "Romain Maillard",
-  "date": "2026-12-19T12:31:31.385+00:00"
+  "date": "2026-12-19T12:36:54.564+00:00"
  }
 }
 ```
@@ -1184,7 +1203,7 @@ Réponse 200 :
  "etat": "facture_validee",
  "type": "revisite",
  "date": "2025-03-04",
- "maj": "2026-12-19T12:31:31.514+00:00",
+ "maj": "2026-12-19T12:36:54.798+00:00",
  "client": {
   "id": "411LY1880",
   "nom": "Grand Hôtel Ambre Nord 3",
@@ -1206,7 +1225,7 @@ Réponse 200 :
   "id": null,
   "nom": "Loïc Riviere",
   "role": "devis",
-  "depuis": "2026-12-19T12:31:31.482+00:00"
+  "depuis": "2026-12-19T12:36:54.753+00:00"
  },
  "evenements": [
   {
@@ -1239,35 +1258,35 @@ Réponse 200 :
   },
   {
    "type": "compte_rendu",
-   "date": "2026-12-19T12:31:31.385+00:00",
+   "date": "2026-12-19T12:36:54.564+00:00",
    "auteur": "Romain Maillard",
    "texte": "Pièces posées : 1 × COMP-KAL-100. À commander : aucune. Panne résolue.",
    "source": "Relais"
   },
   {
    "type": "devis",
-   "date": "2026-12-19T12:31:31.385+00:00",
+   "date": "2026-12-19T12:36:54.564+00:00",
    "auteur": "Romain Maillard",
    "texte": "Demande transmise au service devis : Une vitrine neuve",
    "source": "Relais"
   },
   {
    "type": "correction",
-   "date": "2026-12-19T12:31:31.434+00:00",
+   "date": "2026-12-19T12:36:54.664+00:00",
    "auteur": "Maxime Rodriguez",
    "texte": "Compresseur hermétique Kalda 100, quantite : 1 → 2. Raison : Deux compresseurs posés",
    "source": "Relais"
   },
   {
    "type": "prise_en_charge",
-   "date": "2026-12-19T12:31:31.482+00:00",
+   "date": "2026-12-19T12:36:54.753+00:00",
    "auteur": "Loïc Riviere",
    "texte": "Loïc Riviere prend le dossier",
    "source": "Relais"
   },
   {
    "type": "validation",
-   "date": "2026-12-19T12:31:31.514+00:00",
+   "date": "2026-12-19T12:36:54.798+00:00",
    "auteur": "Maxime Rodriguez",
    "texte": "Facture validée : 2403.04 € HT",
    "source": "Relais"
@@ -1289,6 +1308,7 @@ Réponse 200 :
   "a_verifier": [],
   "lignes": [
    {
+    "reference": null,
     "libelle": "Déplacement",
     "quantite": 1,
     "prix_unitaire": 0,
@@ -1302,6 +1322,7 @@ Réponse 200 :
     "id": 1
    },
    {
+    "reference": null,
     "libelle": "Main-d'œuvre",
     "quantite": 1,
     "prix_unitaire": 86,
@@ -1315,6 +1336,7 @@ Réponse 200 :
     "id": 2
    },
    {
+    "reference": "COMP-KAL-100",
     "libelle": "Compresseur hermétique Kalda 100",
     "quantite": 2,
     "prix_unitaire": 1158.52,
@@ -1331,20 +1353,20 @@ Réponse 200 :
      "ancienne_valeur": 1,
      "raison": "Deux compresseurs posés",
      "auteur": "Maxime Rodriguez",
-     "date": "2026-12-19T12:31:31.434+00:00"
+     "date": "2026-12-19T12:36:54.664+00:00"
     }
    }
   ],
   "etat": "validee",
   "validee_par": "Maxime Rodriguez",
-  "validee_le": "2026-12-19T12:31:31.514+00:00"
+  "validee_le": "2026-12-19T12:36:54.798+00:00"
  },
  "demande_devis": {
   "objet": "Une vitrine neuve",
   "etat": "prise",
-  "transmise_le": "2026-12-19T12:31:31.385+00:00",
+  "transmise_le": "2026-12-19T12:36:54.564+00:00",
   "pris_par": "Loïc Riviere",
-  "pris_le": "2026-12-19T12:31:31.482+00:00"
+  "pris_le": "2026-12-19T12:36:54.753+00:00"
  },
  "ticket": {
   "mode": "secours",
@@ -1367,7 +1389,7 @@ Réponse 200 :
   },
   "a_confirmer": [],
   "auteur": "Romain Maillard",
-  "date": "2026-12-19T12:31:31.385+00:00"
+  "date": "2026-12-19T12:36:54.564+00:00"
  }
 }
 ```
@@ -1401,12 +1423,12 @@ Réponse 200 :
  "etat": "Facture vérifiée",
  "derniere_etape": {
   "libelle": "Facture vérifiée",
-  "date": "2026-12-19T12:31:31.514+00:00"
+  "date": "2026-12-19T12:36:54.798+00:00"
  },
- "prochaine_etape": "Votre facture va vous être envoyée",
+ "prochaine_etape": "Votre facture est vérifiée : la comptabilité doit l'émettre",
  "responsable": "Loïc Riviere",
  "devis": "Demande suivie par Loïc Riviere",
- "maj": "2026-12-19T12:31:31.514+00:00"
+ "maj": "2026-12-19T12:36:54.798+00:00"
 }
 ```
 
@@ -1445,11 +1467,14 @@ Réponse 200 :
  "oublie": 54,
  "a_tort": 16,
  "a_revoir": 73,
+ "oublie_quantite_supposee": 35,
  "euros": {
   "juste": 55300.14,
   "oublie": 9258.87,
   "a_tort": 2660.11,
   "a_revoir": 7247.74,
+  "oublie_quantite_ecrite": 3507.14,
+  "oublie_quantite_supposee": 5751.73,
   "oublie_bons": 5304.86,
   "oublie_pieces": 3954.01
  },
@@ -1475,6 +1500,23 @@ Réponse 200 :
    "taux": 0.36
   }
  },
+ "justesse_avec_pieces_retrouvees": {
+  "ensemble": {
+   "nombre": 208,
+   "sur": 248,
+   "taux": 0.8387
+  },
+  "hors_contrat": {
+   "nombre": 200,
+   "sur": 223,
+   "taux": 0.8969
+  },
+  "sous_contrat": {
+   "nombre": 8,
+   "sur": 25,
+   "taux": 0.32
+  }
+ },
  "faux_positifs_ecartes": {
   "nombre": 52,
   "euros": 11115.25
@@ -1486,10 +1528,16 @@ Réponse 200 :
    "type": "revisite",
    "date": "2026-04-16",
    "classement": "oublie",
-   "motif": "bon jamais facturé",
+   "motif": "écart potentiel : aucune facture retrouvée",
    "ecart": 625.39,
    "montant_du": 625.39,
    "montant_du_saisi": 0,
+   "part_supposee": 625.39,
+   "piste": {
+    "classement": "oublie",
+    "motif": "écart potentiel : aucune facture retrouvée",
+    "euros": 625.39
+   },
    "montant_facture": null,
    "facture": null,
    "rapprochement": null,
@@ -1503,10 +1551,16 @@ Réponse 200 :
    "type": "revisite",
    "date": "2026-04-28",
    "classement": "oublie",
-   "motif": "pièce écrite sur le bon, absente de la facture",
+   "motif": "écart potentiel : pièce écrite sur le bon, absente du total facturé",
    "ecart": 625.39,
    "montant_du": 754.39,
    "montant_du_saisi": 129,
+   "part_supposee": 625.39,
+   "piste": {
+    "classement": "oublie",
+    "motif": "écart potentiel : pièce écrite sur le bon, absente du total facturé",
+    "euros": 625.39
+   },
    "montant_facture": 129,
    "facture": "LY-F2026-01386",
    "rapprochement": "reference",
@@ -1520,10 +1574,16 @@ Réponse 200 :
    "type": "revisite",
    "date": "2026-04-24",
    "classement": "oublie",
-   "motif": "bon jamais facturé",
+   "motif": "écart potentiel : aucune facture retrouvée",
    "ecart": 394.5,
    "montant_du": 394.5,
    "montant_du_saisi": 0,
+   "part_supposee": 394.5,
+   "piste": {
+    "classement": "oublie",
+    "motif": "écart potentiel : aucune facture retrouvée",
+    "euros": 394.5
+   },
    "montant_facture": null,
    "facture": null,
    "rapprochement": null,
@@ -1537,10 +1597,16 @@ Réponse 200 :
    "type": "revisite",
    "date": "2026-04-24",
    "classement": "oublie",
-   "motif": "bon jamais facturé",
+   "motif": "écart potentiel : aucune facture retrouvée",
    "ecart": 389.11,
    "montant_du": 389.11,
    "montant_du_saisi": 389.11,
+   "part_supposee": 0,
+   "piste": {
+    "classement": "oublie",
+    "motif": "écart potentiel : aucune facture retrouvée",
+    "euros": 389.11
+   },
    "montant_facture": null,
    "facture": null,
    "rapprochement": null,
@@ -1554,10 +1620,16 @@ Réponse 200 :
    "type": "revisite",
    "date": "2026-04-16",
    "classement": "oublie",
-   "motif": "bon jamais facturé",
+   "motif": "écart potentiel : aucune facture retrouvée",
    "ecart": 327.08,
    "montant_du": 327.08,
    "montant_du_saisi": 0,
+   "part_supposee": 327.08,
+   "piste": {
+    "classement": "oublie",
+    "motif": "écart potentiel : aucune facture retrouvée",
+    "euros": 327.08
+   },
    "montant_facture": null,
    "facture": null,
    "rapprochement": null,
@@ -1575,6 +1647,12 @@ Réponse 200 :
    "ecart": 284,
    "montant_du": 0,
    "montant_du_saisi": 0,
+   "part_supposee": 0,
+   "piste": {
+    "classement": "a_tort",
+    "motif": "facturé comme hors contrat, client sous contrat",
+    "euros": 284
+   },
    "montant_facture": 284,
    "facture": "LY-F2026-01295",
    "rapprochement": "reference",
@@ -1592,6 +1670,12 @@ Réponse 200 :
    "ecart": 241,
    "montant_du": 0,
    "montant_du_saisi": 0,
+   "part_supposee": 0,
+   "piste": {
+    "classement": "a_tort",
+    "motif": "facturé comme hors contrat, client sous contrat",
+    "euros": 241
+   },
    "montant_facture": 241,
    "facture": "LY-F2026-01217",
    "rapprochement": "reference",
@@ -1605,59 +1689,7 @@ Réponse 200 :
    "type": "depannage",
    "date": "2026-04-28",
    "classement": "a_tort",
-   "motif": "facturé comme hors contrat, client sous contrat",
-   "ecart": 241,
-   "montant_du": 0,
-   "montant_du_saisi": 0,
-   "montant_facture": 241,
-   "facture": "LY-F2026-01285",
-   "rapprochement": "reference",
-   "calculable": true,
-   "sous_contrat": true,
-   "compte_rendu": "NE FAIT PLUS DE GLAÇONS : RESSERRAGE CONNEXIONS, OK."
-  },
-  {
-   "id": "LY26-1738",
-   "client": "CUISINE CENTRALE RÉSIDENCE BLEUE SUD 13",
-   "type": "depannage",
-   "date": "2026-04-30",
-   "classement": "a_tort",
-   "motif": "facturé comme hors contrat, client sous contrat",
-   "ecart": 232.11,
-   "montant_du": 0,
-   "montant_du_saisi": 0,
-   "montant_facture": 232.11,
-   "facture": "LY-F2026-01433",
-   "rapprochement": "reference",
-   "calculable": true,
-   "sous_contrat": true,
-   "compte_rendu": "NE CHAUFFE PLUS -> CONTACTEUR / RELAIS DEFECTUEUX. REMPLACEMENT CONTA-UNI-100. T° OK APRES 40 MIN."
-  },
-  {
-   "id": "LY26-1358",
-   "client": "HÔTEL AMBRE SUD 62",
-   "type": "depannage",
-   "date": "2026-04-09",
-   "classement": "a_tort",
-   "motif": "facturé comme hors contrat, client sous contrat",
-   "ecart": 198,
-   "montant_du": 0,
-   "montant_du_saisi": 0,
-   "montant_facture": 198,
-   "facture": "LY-F2026-01175",
-   "rapprochement": "reference",
-   "calculable": true,
-   "sous_contrat": true,
-   "compte_rendu": "DÉGIVRAGE MANUEL + RÉGLAGE"
-  },
-  {
-   "id": "LY26-1119",
-   "client": "HÔTEL LE MERCURE-NORD GARE 93",
-   "type": "revisite",
-   "date": "2026-04-01",
-   "classement": "a_revoir",
-   "motif": "Machine non identifiée : vérifier qu'elle est rattachée au contrat du client.",
-   "ecart"
+   "motif": "facturé comm
 ... (coupé)
 ```
 
