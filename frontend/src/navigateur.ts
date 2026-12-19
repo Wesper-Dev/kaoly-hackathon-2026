@@ -1,3 +1,5 @@
+import { t } from './langue.ts'
+
 const { userAgent, platform, maxTouchPoints } = navigator
 
 /** Un iPad récent se présente comme un Mac, mais il est tactile. */
@@ -9,7 +11,7 @@ const INTEGRES: [RegExp, string][] = [
   [/Instagram/, 'Instagram'],
   [/FBAN|FBAV/, 'Facebook'],
   [/LinkedInApp/, 'LinkedIn'],
-  [/; wv\)/, 'une application Android'],
+  [/; wv\)/, t('une application Android', 'an Android app')],
 ]
 const AUTRES: [RegExp, string][] = [
   [/Firefox|FxiOS/, 'Firefox'],
@@ -22,4 +24,4 @@ const reconnaitre = (liste: [RegExp, string][]) => liste.find(([motif]) => motif
 
 const application = reconnaitre(INTEGRES)
 export const navigateurIntegre = application !== undefined
-export const nomNavigateur = application ? `navigateur intégré à ${application}` : reconnaitre(AUTRES) ?? 'inconnu'
+export const nomNavigateur = application ? t(`navigateur intégré à ${application}`, `the browser built into ${application}`) : reconnaitre(AUTRES) ?? t('inconnu', 'unknown')

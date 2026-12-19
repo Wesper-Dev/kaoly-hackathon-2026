@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Piece, PieceCatalogue, Ticket } from './api.ts'
 import { ChoixPiece } from './ChoixPiece.tsx'
 import { useEnvoi } from './donnees.ts'
+import { t } from './langue.ts'
 import { LectureSurlignee } from './LectureSurlignee.tsx'
 import { Alerte, ModeSecours, PointsAVerifier, tousVerifies } from './ui.tsx'
 
@@ -19,12 +20,12 @@ export function RelectureTicket({ ticket: recu, surReessai, surRetour, surConfir
 
   return (
     <section className="space-y-4">
-      <h2 className="titre-section">Ce que Relais a compris</h2>
+      <h2 className="titre-section">{t('Ce que Relais a compris', 'What Relais understood')}</h2>
       <LectureSurlignee recu={recu} ticket={ticket} />
       {ticket.mode === 'secours' && <ModeSecours motif={ticket.motif_secours} />}
       {ticket.motif_secours === IA_INJOIGNABLE && <Reessai surReessai={surReessai} />}
-      <Pieces titre="Pièces posées" vide="Aucune pièce posée." liste="pieces" ticket={ticket} modifier={modifier} />
-      <Pieces titre="Pièces à commander" vide="Aucune pièce à commander." liste="pieces_a_commander" ticket={ticket} modifier={modifier} />
+      <Pieces titre={t('Pièces posées', 'Parts fitted')} vide={t('Aucune pièce posée.', 'No parts fitted.')} liste="pieces" ticket={ticket} modifier={modifier} />
+      <Pieces titre={t('Pièces à commander', 'Parts to order')} vide={t('Aucune pièce à commander.', 'No parts to order.')} liste="pieces_a_commander" ticket={ticket} modifier={modifier} />
       <Duree heures={ticket.duree_heures} changer={(duree_heures) => modifier({ duree_heures })} />
       <Resolu resolu={ticket.resolu} changer={(resolu) => modifier({ resolu })} />
       <Devis objet={ticket.demande_devis?.objet ?? null} changer={(objet) => modifier({ demande_devis: objet === null ? null : { objet } })} />
@@ -36,9 +37,9 @@ export function RelectureTicket({ ticket: recu, surReessai, surRetour, surConfir
           type="button" className="bouton-plein w-full" disabled={enCours || manque !== null}
           onClick={() => envoyer(() => surConfirmation(sansPointsVerifies(ticket, verifies)))}
         >
-          {enCours ? 'Envoi…' : 'Confirmer'}
+          {enCours ? t('Envoi…', 'Sending…') : t('Confirmer', 'Confirm')}
         </button>
-        <button type="button" className="bouton-clair w-full" disabled={enCours} onClick={surRetour}>Reprendre le compte rendu</button>
+        <button type="button" className="bouton-clair w-full" disabled={enCours} onClick={surRetour}>{t('Reprendre le compte rendu', 'Back to the job report')}</button>
       </div>
     </section>
   )
@@ -54,9 +55,9 @@ function Reessai({ surReessai }: Pick<Props, 'surReessai'>) {
 
   return (
     <div className="space-y-2">
-      <button type="button" className="bouton-clair w-full" disabled={enCours} onClick={() => envoyer(reessayer)}>{enCours ? 'Lecture en cours…' : "Réessayer avec l'IA"}</button>
+      <button type="button" className="bouton-clair w-full" disabled={enCours} onClick={() => envoyer(reessayer)}>{enCours ? t('Lecture en cours…', 'Reading…') : t("Réessayer avec l'IA", 'Try again with AI')}</button>
       <p role="status" className="text-sm text-gris">
-        {echecs > 0 ? "L'IA ne répond toujours pas. Ta relecture est gardée." : "Si l'IA répond, sa lecture remplace celle-ci."}
+        {echecs > 0 ? t("L'IA ne répond toujours pas. Ta relecture est gardée.", "The AI still isn't responding. Your changes are kept.") : t("Si l'IA répond, sa lecture remplace celle-ci.", 'If the AI responds, its reading replaces this one.')}
       </p>
       {erreur && <Alerte>{erreur}</Alerte>}
     </div>
@@ -64,10 +65,10 @@ function Reessai({ surReessai }: Pick<Props, 'surReessai'>) {
 }
 
 function ceQuiManque({ pieces, pieces_a_commander, demande_devis, a_confirmer }: Ticket, verifies: string[]): string | null {
-  if (pieces.some((p) => p.reference === null)) return 'Choisis la référence de chaque pièce posée pour confirmer.'
-  if ([...pieces, ...pieces_a_commander].some((p) => !(p.quantite > 0))) return 'Indique la quantité de chaque pièce pour confirmer.'
-  if (demande_devis && !demande_devis.objet.trim()) return 'Dis ce que le client demande, ou retire le devis.'
-  if (!tousVerifies(a_confirmer, verifies)) return 'Coche chaque point à vérifier pour confirmer.'
+  if (pieces.some((p) => p.reference === null)) return t('Choisis la référence de chaque pièce posée pour confirmer.', 'Choose a part number for each part fitted to confirm.')
+  if ([...pieces, ...pieces_a_commander].some((p) => !(p.quantite > 0))) return t('Indique la quantité de chaque pièce pour confirmer.', 'Enter a quantity for each part to confirm.')
+  if (demande_devis && !demande_devis.objet.trim()) return t('Dis ce que le client demande, ou retire le devis.', 'Say what the customer wants, or remove the quote.')
+  if (!tousVerifies(a_confirmer, verifies)) return t('Coche chaque point à vérifier pour confirmer.', 'Tick each item to check to confirm.')
   return null
 }
 
@@ -96,7 +97,7 @@ function Pieces({ titre, vide, liste, ticket, modifier }: PropsPieces) {
           <PieceRelue
             key={piece.extrait + i}
             piece={piece}
-            deplacer={liste === 'pieces' ? 'Pas posée, à commander' : 'Elle est posée'}
+            deplacer={liste === 'pieces' ? t('Pas posée, à commander', 'Not fitted, to order') : t('Elle est posée', 'It was fitted')}
             modifier={(changement) => modifier({ [liste]: pieces.map((p, j) => (j === i ? { ...p, ...changement } : p)) })}
             surDeplacement={() => modifier({ [liste]: sans(i), [autre]: [...ticket[autre], piece] })}
             surRetrait={() => modifier({ [liste]: sans(i) })}
@@ -104,7 +105,7 @@ function Pieces({ titre, vide, liste, ticket, modifier }: PropsPieces) {
         ))}
       </ul>
       {ajout && <ChoixPiece candidats={[]} surChoix={ajouter} />}
-      <button type="button" className="lien min-h-11" onClick={() => setAjout(!ajout)}>{ajout ? "Annuler l'ajout" : 'Ajouter une pièce'}</button>
+      <button type="button" className="lien min-h-11" onClick={() => setAjout(!ajout)}>{ajout ? t("Annuler l'ajout", 'Cancel') : t('Ajouter une pièce', 'Add a part')}</button>
     </div>
   )
 }
@@ -117,22 +118,22 @@ function PieceRelue({ piece, deplacer, modifier, surDeplacement, surRetrait }: P
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="font-semibold">{piece.libelle}</p>
-          <p className="text-sm text-gris">{piece.reference ?? 'Référence à choisir'}{piece.reference && piece.extrait && ' · référence trouvée'}</p>
+          <p className="text-sm text-gris">{piece.reference ?? t('Référence à choisir', 'Part number to choose')}{piece.reference && piece.extrait && t(' · référence trouvée', ' · part number found')}</p>
         </div>
         <label className="note shrink-0 font-semibold">
-          Quantité
+          {t('Quantité', 'Quantity')}
           <input
             type="number" inputMode="decimal" min={0} step="any" className="champ mt-1 block w-20 text-center font-bold"
             value={piece.quantite || ''} onChange={(e) => modifier({ quantite: Number(e.target.value) })}
           />
         </label>
       </div>
-      {piece.extrait && <blockquote className="note mt-2">« {piece.extrait} »</blockquote>}
+      {piece.extrait && <blockquote className="note mt-2">{t(`« ${piece.extrait} »`, `“${piece.extrait}”`)}</blockquote>}
       {(piece.reference === null || piece.choix.length > 0) && <ChoixPiece candidats={piece.choix} choisie={piece.reference} surChoix={({ reference, libelle }) => modifier({ reference, libelle, confiance: 1 })} />}
       <div className="mt-3 flex flex-wrap gap-x-4 border-t border-filet text-note">
-        {piece.reference !== null && piece.choix.length === 0 && <button type="button" className="lien min-h-11" onClick={() => modifier({ reference: null })}>Changer la référence</button>}
+        {piece.reference !== null && piece.choix.length === 0 && <button type="button" className="lien min-h-11" onClick={() => modifier({ reference: null })}>{t('Changer la référence', 'Change part number')}</button>}
         <button type="button" className="lien min-h-11" onClick={surDeplacement}>{deplacer}</button>
-        <button type="button" className="lien min-h-11" onClick={surRetrait}>Retirer</button>
+        <button type="button" className="lien min-h-11" onClick={surRetrait}>{t('Retirer', 'Remove')}</button>
       </div>
     </li>
   )
@@ -141,7 +142,7 @@ function PieceRelue({ piece, deplacer, modifier, surDeplacement, surRetrait }: P
 function Duree({ heures, changer }: { heures: number | null; changer: (heures: number | null) => void }) {
   return (
     <label className="block font-semibold">
-      Temps sur place, en heures
+      {t('Temps sur place, en heures', 'Time on site, in hours')}
       <input
         type="number" inputMode="decimal" min={0} max={24} step={0.25} className="champ mt-2 block max-w-40 font-normal"
         value={heures ?? ''} onChange={(e) => changer(Number(e.target.value) || null)}
@@ -153,9 +154,9 @@ function Duree({ heures, changer }: { heures: number | null; changer: (heures: n
 function Resolu({ resolu, changer }: { resolu: boolean | null; changer: (resolu: boolean) => void }) {
   return (
     <fieldset>
-      <legend className="font-semibold">La panne est résolue ?</legend>
+      <legend className="font-semibold">{t('La panne est résolue ?', 'Is the fault fixed?')}</legend>
       <div className="mt-2 flex gap-3">
-        {[{ nom: 'Oui', valeur: true }, { nom: 'Non', valeur: false }].map(({ nom, valeur }) => (
+        {[{ nom: t('Oui', 'Yes'), valeur: true }, { nom: t('Non', 'No'), valeur: false }].map(({ nom, valeur }) => (
           <label key={nom} className="flex min-h-12 flex-1 items-center justify-center gap-3 rounded-lg border border-contour bg-feuille font-semibold has-checked:border-relais has-checked:bg-relais-clair">
             <input type="radio" name="resolu" className="size-5 accent-relais" checked={resolu === valeur} onChange={() => changer(valeur)} />
             {nom}
@@ -167,14 +168,14 @@ function Resolu({ resolu, changer }: { resolu: boolean | null; changer: (resolu:
 }
 
 function Devis({ objet, changer }: { objet: string | null; changer: (objet: string | null) => void }) {
-  if (objet === null) return <button type="button" className="lien min-h-11" onClick={() => changer('')}>Ajouter une demande de devis</button>
+  if (objet === null) return <button type="button" className="lien min-h-11" onClick={() => changer('')}>{t('Ajouter une demande de devis', 'Add a quote request')}</button>
   return (
     <div>
       <label className="block font-semibold">
-        Demande de devis
-        <input className="champ mt-2 block font-normal" placeholder="Ce que le client demande" value={objet} onChange={(e) => changer(e.target.value)} />
+        {t('Demande de devis', 'Quote request')}
+        <input className="champ mt-2 block font-normal" placeholder={t('Ce que le client demande', 'What the customer wants')} value={objet} onChange={(e) => changer(e.target.value)} />
       </label>
-      <button type="button" className="lien min-h-11" onClick={() => changer(null)}>Pas de devis</button>
+      <button type="button" className="lien min-h-11" onClick={() => changer(null)}>{t('Pas de devis', 'No quote')}</button>
     </div>
   )
 }

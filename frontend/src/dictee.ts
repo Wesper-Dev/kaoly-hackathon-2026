@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { t } from './langue.ts'
 import { mesurerMicro } from './micro.ts'
 import { estAndroid, estChromiumDeBureau, estIOS } from './navigateur.ts'
 
@@ -24,17 +25,17 @@ const Moteur = SpeechRecognition ?? webkitSpeechRecognition
 export const dicteeDisponible = Moteur !== undefined
 
 const ERREURS: Record<string, string> = {
-  'not-allowed': 'Le micro est bloqué. Autorise-le dans le navigateur, ou tape ton compte rendu.',
-  'service-not-allowed': 'La dictée est désactivée sur cet appareil. Tape ton compte rendu.',
-  'audio-capture': 'Aucun micro trouvé. Tape ton compte rendu.',
-  network: 'La dictée a besoin du réseau. Tape ton compte rendu.',
+  'not-allowed': t('Le micro est bloqué. Autorise-le dans le navigateur, ou tape ton compte rendu.', 'The mic is blocked. Allow it in your browser, or type your job report.'),
+  'service-not-allowed': t('La dictée est désactivée sur cet appareil. Tape ton compte rendu.', 'Dictation is turned off on this device. Type your job report.'),
+  'audio-capture': t('Aucun micro trouvé. Tape ton compte rendu.', 'No mic found. Type your job report.'),
+  network: t('La dictée a besoin du réseau. Tape ton compte rendu.', 'Dictation needs a connection. Type your job report.'),
 }
 
 const assembler = (...morceaux: string[]) => morceaux.map((m) => m.trim()).filter(Boolean).join(' ')
 
-const SON_SANS_TEXTE = "J'entends du son mais le navigateur ne transcrit pas. Essaie Chrome (Android, ordinateur) ou Safari (iPhone), ou tape ton compte rendu."
-const MICRO_MUET = "Le micro ne capte rien : vérifie le micro choisi et l'autorisation du navigateur."
-const MICRO_INACCESSIBLE = "Le navigateur ne donne pas accès au micro. Vérifie son autorisation, ou tape ton compte rendu."
+const SON_SANS_TEXTE = t("J'entends du son mais le navigateur ne transcrit pas. Essaie Chrome (Android, ordinateur) ou Safari (iPhone), ou tape ton compte rendu.", "I can hear sound but the browser isn't transcribing it. Try Chrome (Android, computer) or Safari (iPhone), or type your job report.")
+const MICRO_MUET = t("Le micro ne capte rien : vérifie le micro choisi et l'autorisation du navigateur.", "The mic isn't picking anything up: check which mic is selected and your browser's permission.")
+const MICRO_INACCESSIBLE = t("Le navigateur ne donne pas accès au micro. Vérifie son autorisation, ou tape ton compte rendu.", "The browser can't access the mic. Check its permission, or type your job report.")
 const ERREURS_MICRO: Record<string, string> = { NotAllowedError: ERREURS['not-allowed'], NotFoundError: ERREURS['audio-capture'] }
 
 const DELAI_SANS_TEXTE_MS = 6000
@@ -105,7 +106,7 @@ export function useDictee(texte: string, setTexte: (texte: string) => void) {
     }
     moteur.onerror = ({ error }) => {
       if (ecoute.moteur !== moteur || error === 'no-speech' || error === 'aborted') return
-      terminer(ecoute, ERREURS[error] ?? "La dictée s'est arrêtée. Tape la suite.")
+      terminer(ecoute, ERREURS[error] ?? t("La dictée s'est arrêtée. Tape la suite.", 'Dictation stopped. Type the rest.'))
     }
     moteur.onend = () => {
       if (ecoute.moteur === moteur) enchainer(ecoute, courant)
@@ -113,7 +114,7 @@ export function useDictee(texte: string, setTexte: (texte: string) => void) {
     try {
       moteur.start()
     } catch {
-      terminer(ecoute, "La dictée n'a pas pu démarrer. Réessaie, ou tape ton compte rendu.")
+      terminer(ecoute, t("La dictée n'a pas pu démarrer. Réessaie, ou tape ton compte rendu.", "Dictation couldn't start. Try again, or type your job report."))
     }
   }
 
@@ -127,7 +128,7 @@ export function useDictee(texte: string, setTexte: (texte: string) => void) {
   }
 
   const conclureArret = (ecoute: Ecoute) =>
-    terminer(ecoute, ecoute.transcrit ? null : ecoute.diagnostic ?? "Rien n'a été transcrit. Réessaie, ou tape ton compte rendu.")
+    terminer(ecoute, ecoute.transcrit ? null : ecoute.diagnostic ?? t("Rien n'a été transcrit. Réessaie, ou tape ton compte rendu.", 'Nothing was transcribed. Try again, or type your job report.'))
 
   async function suivreNiveau(ecoute: Ecoute) {
     try {
@@ -148,7 +149,7 @@ export function useDictee(texte: string, setTexte: (texte: string) => void) {
   function verdict({ refus, sonEntendu }: Ecoute): string {
     if (refus) return refus
     if (!sonEntendu) return MICRO_MUET
-    return estChromiumDeBureau ? SON_SANS_TEXTE : `${SON_SANS_TEXTE} Tu peux aussi réessayer en parlant dès l'appui.`
+    return estChromiumDeBureau ? SON_SANS_TEXTE : `${SON_SANS_TEXTE} ${t("Tu peux aussi réessayer en parlant dès l'appui.", 'You can also try again, talking as soon as you tap.')}`
   }
 
   /** Reconnaissance coupée, le micro s'écoute seul : on sait alors lequel des deux ne marche pas. */

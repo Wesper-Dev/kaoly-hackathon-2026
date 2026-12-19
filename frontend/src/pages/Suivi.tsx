@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom'
 import { api, type Suivi } from '../api.ts'
 import { useLecture } from '../donnees.ts'
+import { t } from '../langue.ts'
 import { enDate } from '../libelles.ts'
 import { Alerte, Chargement, ConnexionPerdue } from '../ui.tsx'
 
@@ -14,9 +15,9 @@ export function PageSuivi() {
       <p className="solde mb-6 pb-3 font-titre text-section font-bold italic">Brévane Froid &amp; Cuisine</p>
       {suivi && <><ConnexionPerdue erreur={erreur} /><Avancement suivi={suivi} /></>}
       {!suivi && erreur && (
-        <Alerte>{erreur.statut === 404 ? "Ce lien de suivi n'est pas valable. Demandez-en un nouveau à votre interlocuteur." : erreur.message}</Alerte>
+        <Alerte>{erreur.statut === 404 ? t("Ce lien de suivi n'est pas valable. Demandez-en un nouveau à votre interlocuteur.", 'This tracking link is not valid. Please ask your contact for a new one.') : erreur.message}</Alerte>
       )}
-      {!suivi && !erreur && <Chargement quoi="de votre suivi" />}
+      {!suivi && !erreur && <Chargement quoi={t('de votre suivi', 'your job status')} />}
     </div>
   )
 }
@@ -24,16 +25,16 @@ export function PageSuivi() {
 function Avancement({ suivi }: { suivi: Suivi }) {
   return (
     <>
-      <p className="note">Votre dossier {suivi.dossier}</p>
+      <p className="note">{t(`Votre dossier ${suivi.dossier}`, `Your job ${suivi.dossier}`)}</p>
       <h1 className="titre-page mt-2">{suivi.etat}</h1>
       <p className="mt-2">{[suivi.client, suivi.machine].filter(Boolean).join(', ')}</p>
       <dl className="liste my-6 text-lg">
-        {suivi.derniere_etape && <Etape nom="Dernière étape" texte={suivi.derniere_etape.libelle} date={suivi.derniere_etape.date} />}
-        <Etape nom="Et maintenant" texte={suivi.prochaine_etape ?? "Rien d'autre n'est prévu sur ce dossier."} />
-        {suivi.devis && <Etape nom="Votre demande de devis" texte={suivi.devis} />}
-        <Etape nom="Votre interlocuteur" texte={suivi.responsable} />
+        {suivi.derniere_etape && <Etape nom={t('Dernière étape', 'Latest update')} texte={suivi.derniere_etape.libelle} date={suivi.derniere_etape.date} />}
+        <Etape nom={t('Et maintenant', "What's next")} texte={suivi.prochaine_etape ?? t("Rien d'autre n'est prévu sur ce dossier.", 'Nothing else is scheduled for this job.')} />
+        {suivi.devis && <Etape nom={t('Votre demande de devis', 'Your quote request')} texte={suivi.devis} />}
+        <Etape nom={t('Votre interlocuteur', 'Your contact')} texte={suivi.responsable} />
       </dl>
-      <p className="text-sm text-gris">Mis à jour le {enDate(suivi.maj)}. Cette page s'actualise toute seule.</p>
+      <p className="text-sm text-gris">{t(`Mis à jour le ${enDate(suivi.maj)}. Cette page s'actualise toute seule.`, `Updated on ${enDate(suivi.maj)}. This page refreshes automatically.`)}</p>
     </>
   )
 }
@@ -43,7 +44,7 @@ function Etape({ nom, texte, date }: { nom: string; texte: string; date?: string
     <div className="px-4 py-3 md:px-6">
       <dt className="note mb-1">{nom}</dt>
       <dd className="font-semibold">{texte}</dd>
-      {date && <dd className="note">le {enDate(date)}</dd>}
+      {date && <dd className="note">{t(`le ${enDate(date)}`, `on ${enDate(date)}`)}</dd>}
     </div>
   )
 }

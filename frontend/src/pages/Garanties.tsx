@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useLecture } from '../donnees.ts'
+import { t } from '../langue.ts'
 import { enEuros, enJour, enNombre, enPourcent, libelle } from '../libelles.ts'
 import { Alerte, Attention, Chargement, EtatVide, Formule, Titre } from '../ui.tsx'
 
@@ -41,12 +42,12 @@ export function PageGaranties() {
   const { donnees, erreur } = useLecture<Garanties>('/garanties')
   return (
     <>
-      <Formule nom="Premium">Suivi des garanties fabricants</Formule>
-      <Titre aide="Aucune demande enregistrée pour ces pièces. Le service achats vérifie et envoie le texte préparé par Relais.">
-        Quels avoirs demander aux fabricants ?
+      <Formule nom="Premium">{t('Suivi des garanties fabricants', 'Manufacturer warranty tracking')}</Formule>
+      <Titre aide={t('Aucune demande enregistrée pour ces pièces. Le service achats vérifie et envoie le texte préparé par Relais.', 'No claim on record for these parts. Purchasing checks and sends the text prepared by Relais.')}>
+        {t('Quels avoirs demander aux fabricants ?', 'Which credits should you claim from manufacturers?')}
       </Titre>
       {erreur && <Alerte>{erreur.message}</Alerte>}
-      {!donnees && !erreur && <Chargement quoi="des garanties" />}
+      {!donnees && !erreur && <Chargement quoi={t('des garanties', 'warranties')} />}
       {donnees && <Contenu garanties={donnees} />}
     </>
   )
@@ -57,37 +58,34 @@ function Contenu({ garanties }: { garanties: Garanties }) {
   return (
     <div className="space-y-8 md:space-y-10">
       <dl className="indicateurs">
-        <Chiffre nom="Avoirs potentiels dans les délais" valeur={enEuros(reclamables.montant)}>
-          Potentiel sur {enNombre(reclamables.nombre)} pièces, au {enJour(date)}, date des données.
+        <Chiffre nom={t('Avoirs potentiels dans les délais', 'Potential credits still within the deadline')} valeur={enEuros(reclamables.montant)}>
+          {t(`Potentiel sur ${enNombre(reclamables.nombre)} pièces, au ${enJour(date)}, date des données.`, `Potential on ${enNombre(reclamables.nombre)} parts, as of ${enJour(date)}, the data date.`)}
         </Chiffre>
-        <Chiffre nom="Sur douze mois, délais dépassés inclus" valeur={enEuros(douze_mois.non_reclamees.montant)}>
-          Potentiel sur {enNombre(douze_mois.non_reclamees.nombre)} pièces sans demande, parmi {enNombre(douze_mois.eligibles)} sous
-          garantie. Comprend celles dont le délai est passé.
+        <Chiffre nom={t('Sur douze mois, délais dépassés inclus', 'Over twelve months, including missed deadlines')} valeur={enEuros(douze_mois.non_reclamees.montant)}>
+          {t(`Potentiel sur ${enNombre(douze_mois.non_reclamees.nombre)} pièces sans demande, parmi ${enNombre(douze_mois.eligibles)} sous garantie. Comprend celles dont le délai est passé.`, `Potential on ${enNombre(douze_mois.non_reclamees.nombre)} parts with no claim, out of ${enNombre(douze_mois.eligibles)} under warranty. Includes parts past the deadline.`)}
         </Chiffre>
-        <Chiffre nom="Taux d'acceptation des demandes déposées à temps" valeur={acceptation.taux === null ? 'non mesurable' : enPourcent(acceptation.taux)}>
-          {enNombre(acceptation.acceptees)} demandes acceptées sur {enNombre(acceptation.tranchees)} tranchées, sans
-          compter {enNombre(acceptation.hors_delai)} refus pour retard. {enNombre(acceptation.en_attente)} attendent une réponse.
+        <Chiffre nom={t("Taux d'acceptation des demandes déposées à temps", 'Acceptance rate for claims filed on time')} valeur={acceptation.taux === null ? t('non mesurable', 'not measurable') : enPourcent(acceptation.taux)}>
+          {t(`${enNombre(acceptation.acceptees)} demandes acceptées sur ${enNombre(acceptation.tranchees)} tranchées, sans compter ${enNombre(acceptation.hors_delai)} refus pour retard. ${enNombre(acceptation.en_attente)} attendent une réponse.`, `${enNombre(acceptation.acceptees)} claims accepted out of ${enNombre(acceptation.tranchees)} decided, excluding ${enNombre(acceptation.hors_delai)} rejected as late. ${enNombre(acceptation.en_attente)} awaiting a reply.`)}
         </Chiffre>
       </dl>
 
       <section aria-labelledby="a-reclamer">
-        <h2 id="a-reclamer" className="titre-section">Par urgence</h2>
+        <h2 id="a-reclamer" className="titre-section">{t('Par urgence', 'By urgency')}</h2>
         <p className="mt-2 mb-4 max-w-prose text-gris">
-          Demande à faire dans les {regle.delai_jours} jours après la pose. Montant HT : prix d'achat et forfait
-          de {enEuros(regle.forfait)}. Source : {regle.source}.
+          {t(`Demande à faire dans les ${regle.delai_jours} jours après la pose. Montant HT : prix d'achat et forfait de ${enEuros(regle.forfait)}. Source : ${regle.source}.`, `Claims must be filed within ${regle.delai_jours} days of fitting. Amounts excl. VAT: purchase price plus a flat ${enEuros(regle.forfait)}. Source: ${regle.source}.`)}
         </p>
         {pieces.length === 0
-          ? <EtatVide>Aucune pièce à réclamer dans le délai.</EtatVide>
+          ? <EtatVide>{t('Aucune pièce à réclamer dans le délai.', 'No parts to claim within the deadline.')}</EtatVide>
           : <ul aria-labelledby="a-reclamer" className="liste">{pieces.map((piece) => <Ligne key={piece.dossier + piece.reference} piece={piece} />)}</ul>}
       </section>
 
       {a_confirmer.length > 0 && (
         <Attention>
-          <strong>À vérifier, hors des totaux.</strong> Pièces écrites dans un compte rendu mais jamais saisies :
+          <strong>{t('À vérifier, hors des totaux.', 'To check, not included in totals.')}</strong> {t('Pièces écrites dans un compte rendu mais jamais saisies :', 'Parts mentioned in a job report but never entered:')}
           <ul>
             {a_confirmer.map((piece) => (
               <li key={piece.dossier + piece.reference}>
-                <Link to={'/d/' + piece.dossier} className="lien">{piece.dossier}</Link> : {piece.libelle}, {enEuros(piece.montant)}
+                <Link to={'/d/' + piece.dossier} className="lien">{piece.dossier}</Link>{t(' : ', ': ')}{piece.libelle}, {enEuros(piece.montant)}
               </li>
             ))}
           </ul>
@@ -118,18 +116,18 @@ function Ligne({ piece }: { piece: Piece }) {
             {piece.machine} {piece.fabricant}, {piece.client}, {libelle(piece.agence)}
           </p>
           <p className="note mt-1">
-            Posée le {enJour(piece.posee_le)}, machine garantie jusqu'au {enJour(piece.fin_garantie)}
+            {t(`Posée le ${enJour(piece.posee_le)}, machine garantie jusqu'au ${enJour(piece.fin_garantie)}`, `Fitted on ${enJour(piece.posee_le)}, machine under warranty until ${enJour(piece.fin_garantie)}`)}
           </p>
           <Link to={'/d/' + dossier} className="lien text-note">{dossier}</Link>
         </div>
         <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 md:block md:space-y-1 md:text-right">
           <p className="text-xl font-bold whitespace-nowrap">{enEuros(piece.montant)}</p>
           <p className={'pastille font-bold ' + (jours <= URGENT ? 'bg-relais-clair text-relais' : 'bg-papier text-gris')}>{enDelai(jours)}</p>
-          <p className="note col-span-full">limite le {enJour(piece.limite)}</p>
+          <p className="note col-span-full">{t(`limite le ${enJour(piece.limite)}`, `deadline ${enJour(piece.limite)}`)}</p>
         </div>
       </div>
       <details className="mt-1">
-        <summary className="lien min-h-cible content-center">Préparer la demande</summary>
+        <summary className="lien min-h-cible content-center">{t('Préparer la demande', 'Prepare claim')}</summary>
         <Demande piece={piece} />
       </details>
     </li>
@@ -137,8 +135,8 @@ function Ligne({ piece }: { piece: Piece }) {
 }
 
 function enDelai(jours: number): string {
-  if (jours === 0) return 'Dernier jour'
-  return jours === 1 ? '1 jour restant' : `${jours} jours restants`
+  if (jours === 0) return t('Dernier jour', 'Last day')
+  return jours === 1 ? t('1 jour restant', '1 day left') : t(`${jours} jours restants`, `${jours} days left`)
 }
 
 function Demande({ piece }: { piece: Piece }) {
@@ -147,21 +145,21 @@ function Demande({ piece }: { piece: Piece }) {
   async function copier() {
     try {
       await navigator.clipboard.writeText(piece.texte)
-      setResultat('Copié.')
+      setResultat(t('Copié.', 'Copied.'))
     } catch {
-      setResultat('Le navigateur refuse la copie : sélectionne le texte.')
+      setResultat(t('Le navigateur refuse la copie : sélectionne le texte.', 'Your browser blocked the copy: select the text instead.'))
     }
   }
 
   return (
     <div className="mt-2 space-y-3 bg-papier p-3 md:p-4">
-      <p className="note mt-1">{piece.fabricant} : {piece.demarche}. À relire et à compléter avant l'envoi.</p>
+      <p className="note mt-1">{t(`${piece.fabricant} : ${piece.demarche}. À relire et à compléter avant l'envoi.`, `${piece.fabricant}: ${piece.demarche}. Review and complete before sending.`)}</p>
       <textarea
-        aria-label={'Demande pour ' + piece.dossier} readOnly rows={18} className="champ block py-3"
+        aria-label={t('Demande pour ', 'Claim for ') + piece.dossier} readOnly rows={18} className="champ block py-3"
         value={piece.texte} onFocus={(e) => e.target.select()}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="bouton-clair" onClick={copier}>Copier la demande</button>
+        <button type="button" className="bouton-clair" onClick={copier}>{t('Copier la demande', 'Copy claim')}</button>
         <p role="status" className="note mt-1">{resultat}</p>
       </div>
     </div>

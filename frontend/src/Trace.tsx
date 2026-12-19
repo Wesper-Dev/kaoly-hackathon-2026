@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Dossier, Evenement, LigneFacture, Piece, Ticket } from './api.ts'
+import { t } from './langue.ts'
 import { enDate, enEuros, enNombre, libelle } from './libelles.ts'
 
 /** L'API signe et date le ticket confirmé. */
@@ -16,16 +17,16 @@ export function Trace({ dossier }: { dossier: Dossier }) {
       <h2 id="trace" className="titre-section">
         <button type="button" aria-expanded={ouverte} onClick={() => setOuverte(!ouverte)} className="flex min-h-cible w-full items-center gap-2 text-left text-relais hover:text-relais-fonce">
           <svg aria-hidden="true" viewBox="0 0 12 12" className={'size-3 shrink-0 text-relais transition-transform ' + (ouverte ? 'rotate-90' : '')}><path d="M3 1l6 5-6 5z" fill="currentColor" /></svg>
-          Qui a décidé du prix ?
+          {t('Qui a décidé du prix ?', 'Who set the price?')}
         </button>
       </h2>
-      <p className="note">L'IA lit le texte. Des règles calculent chaque montant. Un humain valide.</p>
+      <p className="note">{t("L'IA lit le texte. Des règles calculent chaque montant. Un humain valide.", 'AI reads the text. Rules calculate every amount. A person approves.')}</p>
       {ouverte && (
         <ol className="col-span-full mt-4 list-inside list-decimal space-y-6 bg-feuille p-4 marker:font-semibold marker:text-relais md:p-6">
-          <Etape titre="Le texte du technicien"><Texte ticket={ticket} evenements={dossier.evenements} /></Etape>
-          {ticket && <Etape titre="La lecture du texte"><Lecture ticket={ticket} /></Etape>}
-          <Etape titre="Les règles et les montants"><Regles lignes={facture.lignes} aCommander={ticket?.pieces_a_commander ?? []} total={facture.total_ht} /></Etape>
-          <Etape titre="La validation"><Visa dossier={dossier} /></Etape>
+          <Etape titre={t('Le texte du technicien', 'The technician’s words')}><Texte ticket={ticket} evenements={dossier.evenements} /></Etape>
+          {ticket && <Etape titre={t('La lecture du texte', 'How the text was read')}><Lecture ticket={ticket} /></Etape>}
+          <Etape titre={t('Les règles et les montants', 'Rules and amounts')}><Regles lignes={facture.lignes} aCommander={ticket?.pieces_a_commander ?? []} total={facture.total_ht} /></Etape>
+          <Etape titre={t('La validation', 'Approval')}><Visa dossier={dossier} /></Etape>
         </ol>
       )}
     </section>
@@ -47,16 +48,16 @@ function Texte({ ticket, evenements }: { ticket: TicketConfirme | null; evenemen
     const extraits = [...new Set([...ticket.pieces, ...ticket.pieces_a_commander].map((piece) => piece.extrait).filter(Boolean))]
     return (
       <>
-        {extraits.map((extrait) => <p key={extrait}>« {extrait} »</p>)}
-        <p className="text-sm text-gris">{extraits.length > 0 ? 'Extraits retenus de la dictée. Le texte entier n’est pas conservé.' : 'Aucun extrait de pièce retenu. Le texte entier n’est pas conservé.'}</p>
+        {extraits.map((extrait) => <p key={extrait}>{t(`« ${extrait} »`, `“${extrait}”`)}</p>)}
+        <p className="text-sm text-gris">{extraits.length > 0 ? t('Extraits retenus de la dictée. Le texte entier n’est pas conservé.', 'Excerpts kept from the dictation. The full text is not stored.') : t('Aucun extrait de pièce retenu. Le texte entier n’est pas conservé.', 'No part excerpts kept. The full text is not stored.')}</p>
       </>
     )
   }
   const rendu = evenements.filter((e) => e.type === 'intervention').at(-1)
-  if (!rendu) return <p className="text-gris">Aucun compte rendu dans ce dossier.</p>
+  if (!rendu) return <p className="text-gris">{t('Aucun compte rendu dans ce dossier.', 'No job report in this file.')}</p>
   return (
     <>
-      <p>« {rendu.texte} »</p>
+      <p>{t(`« ${rendu.texte} »`, `“${rendu.texte}”`)}</p>
       <p className="text-sm break-words text-gris">{[rendu.auteur, enDate(rendu.date), rendu.source].filter(Boolean).join(' · ')}</p>
     </>
   )
@@ -65,12 +66,12 @@ function Texte({ ticket, evenements }: { ticket: TicketConfirme | null; evenemen
 function Lecture({ ticket }: { ticket: TicketConfirme }) {
   return (
     <>
-      <p>{ticket.mode === 'ia' ? "Lu par l'IA." : 'Lu par le mode de secours, sans IA.'}{ticket.mode === 'secours' && ticket.motif_secours && <span className="block text-sm text-gris">{ticket.motif_secours}</span>}</p>
+      <p>{ticket.mode === 'ia' ? t("Lu par l'IA.", 'Read by AI.') : t('Lu par le mode de secours, sans IA.', 'Read in backup mode, without AI.')}{ticket.mode === 'secours' && ticket.motif_secours && <span className="block text-sm text-gris">{ticket.motif_secours}</span>}</p>
       <ul className="space-y-2">
-        {ticket.pieces.map((piece, rang) => <PieceLue key={rang} piece={piece} sort="posée" />)}
-        {ticket.pieces_a_commander.map((piece, rang) => <PieceLue key={rang} piece={piece} sort="à commander" />)}
+        {ticket.pieces.map((piece, rang) => <PieceLue key={rang} piece={piece} sort={t('posée', 'fitted')} />)}
+        {ticket.pieces_a_commander.map((piece, rang) => <PieceLue key={rang} piece={piece} sort={t('à commander', 'to order')} />)}
       </ul>
-      <p className="text-sm text-gris">Confirmé par {ticket.auteur ?? 'le technicien'}{ticket.date && `, le ${enDate(ticket.date)}`}</p>
+      <p className="text-sm text-gris">{t('Confirmé par ', 'Confirmed by ')}{ticket.auteur ?? t('le technicien', 'the technician')}{ticket.date && t(`, le ${enDate(ticket.date)}`, ` on ${enDate(ticket.date)}`)}</p>
     </>
   )
 }
@@ -78,7 +79,7 @@ function Lecture({ ticket }: { ticket: TicketConfirme }) {
 function PieceLue({ piece, sort }: { piece: Piece; sort: string }) {
   return (
     <li>
-      {piece.extrait && <>« {piece.extrait} » : </>}<strong className="inline-block max-w-full">{piece.reference ?? 'référence non choisie'}</strong>, {sort}
+      {piece.extrait && t(`« ${piece.extrait} » : `, `“${piece.extrait}”: `)}<strong className="inline-block max-w-full">{piece.reference ?? t('référence non choisie', 'part number not selected')}</strong>, {sort}
     </li>
   )
 }
@@ -92,17 +93,20 @@ function Regles({ lignes, aCommander, total }: { lignes: LigneFacture[]; aComman
             <p>{ligne.regle.texte}</p>
             <p className="text-sm break-words text-gris">{ligne.regle.source}</p>
             {ligne.correction && (
-              <p className="text-sm">{libelle(ligne.correction.champ)} corrigé par {ligne.correction.auteur} (avant : {enNombre(ligne.correction.ancienne_valeur)}). Raison : {ligne.correction.raison}</p>
+              <p className="text-sm">{t(
+                `${libelle(ligne.correction.champ)} corrigé par ${ligne.correction.auteur} (avant : ${enNombre(ligne.correction.ancienne_valeur)}). Raison : ${ligne.correction.raison}`,
+                `${libelle(ligne.correction.champ)} corrected by ${ligne.correction.auteur} (was: ${enNombre(ligne.correction.ancienne_valeur)}). Reason: ${ligne.correction.raison}`,
+              )}</p>
             )}
           </Montant>
         ))}
         {aCommander.map((piece, rang) => (
           <Montant key={'commande' + rang} nom={piece.reference ? `${piece.libelle} (${piece.reference})` : piece.libelle} montant={0}>
-            <p>À commander, pas encore posée : aucune ligne sur la facture.</p>
+            <p>{t('À commander, pas encore posée : aucune ligne sur la facture.', 'To order, not fitted yet: no line on the invoice.')}</p>
           </Montant>
         ))}
       </ul>
-      <p className="solde pb-3 text-right text-lg font-bold">Total : {enEuros(total)} HT</p>
+      <p className="solde pb-3 text-right text-lg font-bold">{t(`Total : ${enEuros(total)} HT`, `Total: ${enEuros(total)} excl. VAT`)}</p>
     </>
   )
 }
@@ -117,8 +121,8 @@ function Montant({ nom, montant, children }: { nom: string; montant: number; chi
 }
 
 function Visa({ dossier: { etat, facture_preparee: facture, facture_historique: origine } }: { dossier: Dossier }) {
-  if (facture?.validee_par) return <p>Validé par {facture.validee_par}{facture.validee_le && `, le ${enDate(facture.validee_le)}`}</p>
-  if (etat === 'facture_a_valider') return <p>En attente de la comptabilité</p>
-  if (facture?.motif) return <p>Pas encore validable : {facture.motif}</p>
-  return <p>Aucune validation dans Relais{origine && `. Facture d'origine ${origine.numero}, émise avant Relais`}</p>
+  if (facture?.validee_par) return <p>{t('Validé par ', 'Approved by ')}{facture.validee_par}{facture.validee_le && t(`, le ${enDate(facture.validee_le)}`, ` on ${enDate(facture.validee_le)}`)}</p>
+  if (etat === 'facture_a_valider') return <p>{t('En attente de la comptabilité', 'Waiting for accounting')}</p>
+  if (facture?.motif) return <p>{t('Pas encore validable : ', 'Not ready for approval: ')}{facture.motif}</p>
+  return <p>{t('Aucune validation dans Relais', 'No approval in Relais')}{origine && t(`. Facture d'origine ${origine.numero}, émise avant Relais`, `. Original invoice ${origine.numero}, issued before Relais`)}</p>
 }

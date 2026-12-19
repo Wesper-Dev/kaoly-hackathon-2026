@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { t } from './langue.ts'
 import './pop-art.css'
 
 const bleu = 'var(--pop-bleu)'
@@ -33,20 +34,20 @@ export function BandeDessinee() {
     <div
       className="relais-bd"
       role="img"
-      aria-label="Le technicien devant la vitrine : « J’ai changé le compresseur ! » La facture part. La comptable s’étonne : « Facturé : 86 € ?! » Le dirigeant avec Relais : « La pièce est sur le bon. On vérifie avant l’envoi. »"
+      aria-label={t('Le technicien devant la vitrine : « J’ai changé le compresseur ! » La facture part. La comptable s’étonne : « Facturé : 86 € ?! » Le dirigeant avec Relais : « La pièce est sur le bon. On vérifie avant l’envoi. »', 'The technician by the display case: “I replaced the compressor!” The invoice goes out. The accountant is surprised: “Invoiced: €86?!” The owner, with Relais: “The part’s on the job sheet. Let’s check it first.”')}
     >
       <div className="relais-case reparation" aria-hidden="true">
         <img src="/pop/02-repair.webp" width="756" height="502" alt="" />
-        <p className="bulle">J'ai changé le <br />compresseur !</p>
+        <p className="bulle">{t("J'ai changé le ", 'I replaced the ')}<br />{t('compresseur !', 'compressor!')}</p>
       </div>
       <div className="relais-case surprise" aria-hidden="true">
         <img src="/pop/03-invoice-surprise.webp" width="756" height="502" alt="" />
-        <span className="bang">ZIP !</span>
-        <p className="bulle">Facturé : <strong>86 € ?!</strong></p>
+        <span className="bang">{t('ZIP !', 'ZIP!')}</span>
+        <p className="bulle">{t('Facturé : ', 'Invoiced: ')}<strong>{t('86 € ?!', '€86?!')}</strong></p>
       </div>
       <div className="relais-case verification" aria-hidden="true">
         <img src="/pop/07-approve.webp" width="756" height="502" alt="" />
-        <p className="bulle">La pièce est <br />sur le bon. <br />On vérifie <br />avant l'envoi.</p>
+        <p className="bulle">{t('La pièce est ', "The part's on ")}<br />{t('sur le bon. ', 'the job sheet. ')}<br />{t('On vérifie ', "Let's check ")}<br />{t("avant l'envoi.", 'it first.')}</p>
       </div>
     </div>
   )

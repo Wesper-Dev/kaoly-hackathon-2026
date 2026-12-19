@@ -1,4 +1,5 @@
 import { api, type Ticket } from './api.ts'
+import { t } from './langue.ts'
 import { enNombre } from './libelles.ts'
 
 type Lecture = { texte: string; secondes: number }
@@ -26,18 +27,18 @@ export function LectureSurlignee({ recu, ticket }: { recu: Ticket; ticket: Ticke
   if (!lecture) return null
   return (
     <section aria-labelledby="texte-lu" className="feuille space-y-3 border-t-relais">
-      <h3 id="texte-lu" className="font-semibold">{recu.mode === 'ia' ? "Ce que l'IA a lu" : 'Ce que Relais a lu'}</h3>
+      <h3 id="texte-lu" className="font-semibold">{recu.mode === 'ia' ? t("Ce que l'IA a lu", 'What the AI read') : t('Ce que Relais a lu', 'What Relais read')}</h3>
       <p className="text-lg leading-relaxed whitespace-pre-wrap">{surligner(lecture.texte, reperer(lecture.texte, ticket))}</p>
       <p className="note flex flex-wrap gap-x-4 gap-y-1 border-t border-filet pt-3">
-        <span><span aria-hidden="true" className={'mr-1.5 inline-block size-3 rounded-sm ' + COULEURS.posee} />Pièce posée</span>
-        <span><span aria-hidden="true" className={'mr-1.5 inline-block size-3 rounded-sm ' + COULEURS['a-commander']} />À commander</span>
-        <span>{recu.mode === 'ia' ? "Lu par l'IA" : 'Lu en mode secours, sans IA,'} en {enSecondes(lecture.secondes)}</span>
+        <span><span aria-hidden="true" className={'mr-1.5 inline-block size-3 rounded-sm ' + COULEURS.posee} />{t('Pièce posée', 'Part fitted')}</span>
+        <span><span aria-hidden="true" className={'mr-1.5 inline-block size-3 rounded-sm ' + COULEURS['a-commander']} />{t('À commander', 'To order')}</span>
+        <span>{recu.mode === 'ia' ? t("Lu par l'IA", 'Read by AI') : t('Lu en mode secours, sans IA,', 'Read in backup mode, without AI,')} {t('en', 'in')} {enSecondes(lecture.secondes)}</span>
       </p>
     </section>
   )
 }
 
-const enSecondes = (secondes: number) => (secondes < 0.1 ? 'moins de 0,1 s' : enNombre(Math.round(secondes * 10) / 10) + ' s')
+const enSecondes = (secondes: number) => (secondes < 0.1 ? t('moins de 0,1 s', 'under 0.1 s') : enNombre(Math.round(secondes * 10) / 10) + ' s')
 
 /** Même longueur que l'original, comme `sans_accents` côté serveur : les positions restent justes. */
 const simplifier = (texte: string) =>
@@ -69,7 +70,7 @@ function surligner(texte: string, passages: Passage[]) {
       {passages.map(({ debut, fin, etat }, i) => (
         <span key={debut}>
           {texte.slice(passages[i - 1]?.fin ?? 0, debut)}
-          <mark data-etat={etat} title={etat === 'posee' ? 'Pièce posée' : 'À commander'} className={'rounded px-0.5 text-encre ' + COULEURS[etat]}>{texte.slice(debut, fin)}</mark>
+          <mark data-etat={etat} title={etat === 'posee' ? t('Pièce posée', 'Part fitted') : t('À commander', 'To order')} className={'rounded px-0.5 text-encre ' + COULEURS[etat]}>{texte.slice(debut, fin)}</mark>
         </span>
       ))}
       {texte.slice(passages.at(-1)?.fin ?? 0)}

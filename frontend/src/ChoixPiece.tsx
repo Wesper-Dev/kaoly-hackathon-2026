@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api, type PieceCatalogue } from './api.ts'
 import { useLecture, useRetarde } from './donnees.ts'
+import { t } from './langue.ts'
 import { Alerte, Chargement } from './ui.tsx'
 
 type Props = { candidats: PieceCatalogue[]; choisie?: string | null; surChoix: (piece: PieceCatalogue) => void }
@@ -16,11 +17,11 @@ export function ChoixPiece({ candidats, choisie, surChoix }: Props) {
 
   return (
     <div className="mt-3 space-y-3">
-      {candidats.length > 0 && <p className="font-semibold">Laquelle ?</p>}
+      {candidats.length > 0 && <p className="font-semibold">{t('Laquelle ?', 'Which one?')}</p>}
       <Boutons pieces={candidats} choisie={choisie} surChoix={surChoix} />
       <label className="block font-semibold">
-        {candidats.length > 0 ? 'Pas dans la liste ? Cherche dans le catalogue' : 'Cherche dans le catalogue'}
-        <input type="search" className="champ mt-1 font-normal" placeholder="Nom ou référence de la pièce" value={texte} onChange={(e) => setTexte(e.target.value)} />
+        {candidats.length > 0 ? t('Pas dans la liste ? Cherche dans le catalogue', 'Not listed? Search the catalogue') : t('Cherche dans le catalogue', 'Search the catalogue')}
+        <input type="search" className="champ mt-1 font-normal" placeholder={t('Nom ou référence de la pièce', 'Part name or number')} value={texte} onChange={(e) => setTexte(e.target.value)} />
       </label>
       {texte && cherche && <Trouvees texte={cherche} surChoix={choisirAuCatalogue} />}
     </div>
@@ -30,8 +31,8 @@ export function ChoixPiece({ candidats, choisie, surChoix }: Props) {
 function Trouvees({ texte, surChoix }: { texte: string; surChoix: Props['surChoix'] }) {
   const { donnees, erreur } = useLecture<PieceCatalogue[]>(api.cheminCatalogue(texte))
   if (erreur) return <Alerte>{erreur.message}</Alerte>
-  if (!donnees) return <Chargement quoi="du catalogue" />
-  if (donnees.length === 0) return <p className="text-gris">Aucune pièce du catalogue ne correspond.</p>
+  if (!donnees) return <Chargement quoi={t('du catalogue', 'the catalogue')} />
+  if (donnees.length === 0) return <p className="text-gris">{t('Aucune pièce du catalogue ne correspond.', 'No matching parts in the catalogue.')}</p>
   return <Boutons pieces={donnees} surChoix={surChoix} />
 }
 

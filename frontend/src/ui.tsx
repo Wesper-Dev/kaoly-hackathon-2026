@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import type { ErreurApi } from './api.ts'
+import { t } from './langue.ts'
 import { libelle } from './libelles.ts'
 
 export function Chargement({ quoi }: { quoi: string }) {
-  return <p role="status" className="note border-y border-filet py-4">Chargement {quoi}…</p>
+  return <p role="status" className="note border-y border-filet py-4">{t(`Chargement ${quoi}…`, `Loading ${quoi}…`)}</p>
 }
 
 export function Alerte({ children }: { children: ReactNode }) {
@@ -16,13 +17,13 @@ export function Attention({ children }: { children: ReactNode }) {
 
 /** Une lecture a déjà réussi, mais la dernière a échoué : on garde l'écran et on le dit. */
 export function ConnexionPerdue({ erreur }: { erreur: ErreurApi | null }) {
-  return erreur && <Attention>Connexion perdue : l'écran peut être en retard. Nouvel essai automatique.</Attention>
+  return erreur && <Attention>{t("Connexion perdue : l'écran peut être en retard. Nouvel essai automatique.", 'Connection lost: this screen may be out of date. Retrying automatically.')}</Attention>
 }
 
 export function ModeSecours({ motif }: { motif: string | null }) {
   return (
     <Attention>
-      <strong>Mode secours, sans IA.</strong> Le texte a été lu par des règles simples : relis chaque ligne.
+      <strong>{t('Mode secours, sans IA.', 'Backup mode, without AI.')}</strong> {t('Le texte a été lu par des règles simples : relis chaque ligne.', 'The text was read using simple rules: check every line.')}
       {motif && <span className="block text-sm">{motif}</span>}
     </Attention>
   )
@@ -45,7 +46,7 @@ export function EtatVide({ children }: { children: ReactNode }) {
 export function Formule({ nom, children }: { nom: 'Essential' | 'Premium'; children: ReactNode }) {
   return (
     <p className="note mb-4 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="pastille bg-relais-clair text-relais">Formule {nom}</span>
+      <span className="pastille bg-relais-clair text-relais">{t(`Formule ${nom}`, `${nom} plan`)}</span>
       {children}
     </p>
   )
@@ -66,7 +67,7 @@ export const tousVerifies = (points: string[], verifies: string[]) => points.eve
 export function PointsAVerifier({ points, verifies, changer }: { points: string[]; verifies: string[]; changer: (v: string[]) => void }) {
   return (
     <fieldset className="avertissement min-w-0">
-      <legend className="float-left mb-1 font-semibold">À vérifier (coche ce qui est réglé)</legend>
+      <legend className="float-left mb-1 font-semibold">{t('À vérifier (coche ce qui est réglé)', 'To check (tick what’s been dealt with)')}</legend>
       {points.map((point) => (
         <label key={point} className="clear-both flex min-h-11 items-center gap-3">
           <input

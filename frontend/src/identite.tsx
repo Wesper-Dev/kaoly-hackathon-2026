@@ -1,12 +1,13 @@
 import { createContext, use, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { t } from './langue.ts'
 
 /** Personnes fictives tirées de data/rh/salaries.csv : l'API refuse un auteur absent de cet export. */
 const PROFILS = {
-  technicien: { role: 'Technicien', nom: 'Romain Maillard' },
-  comptabilite: { role: 'Comptabilité', nom: 'Maxime Rodriguez' },
-  devis: { role: 'Service devis', nom: 'Loïc Riviere' },
-  service_client: { role: 'Service client', nom: 'Hélène Mercier' },
+  technicien: { role: t('Technicien', 'Technician'), nom: 'Romain Maillard' },
+  comptabilite: { role: t('Comptabilité', 'Accounting'), nom: 'Maxime Rodriguez' },
+  devis: { role: t('Service devis', 'Quotes team'), nom: 'Loïc Riviere' },
+  service_client: { role: t('Service client', 'Customer care'), nom: 'Hélène Mercier' },
 }
 type Profil = keyof typeof PROFILS
 
@@ -51,7 +52,7 @@ export function ChoixIdentite() {
   const { profil, choisir } = useIdentite()
   return (
     <div className="grid min-w-0 items-center justify-items-end gap-x-3 gap-y-1 text-sm sm:grid-cols-[auto_auto] lg:flex">
-      <label htmlFor="profil" className="sr-only sm:not-sr-only sm:text-gris">Je suis</label>
+      <label htmlFor="profil" className="sr-only sm:not-sr-only sm:text-gris">{t('Je suis', 'I am')}</label>
       <select
         id="profil"
         className="min-h-cible max-w-full rounded-lg border border-contour bg-feuille px-2 text-base font-semibold"
@@ -60,7 +61,7 @@ export function ChoixIdentite() {
       >
         {Object.entries(PROFILS).map(([cle, { role }]) => <option key={cle} value={cle}>{role}</option>)}
       </select>
-      <output htmlFor="profil" aria-label="Nom affiché" className="note col-span-full lg:text-encre">{PROFILS[profil].nom}</output>
+      <output htmlFor="profil" aria-label={t('Nom affiché', 'Displayed name')} className="note col-span-full lg:text-encre">{PROFILS[profil].nom}</output>
     </div>
   )
 }
