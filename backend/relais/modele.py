@@ -19,6 +19,7 @@ PROCHAINES_ACTIONS = {
     "en_attente_piece": ("Recevoir la pièce attendue", "technicien"),
     "facture_a_valider": ("Valider la facture", "comptabilite"),
     "facture_validee": ("Émettre la facture validée", "comptabilite"),
+    "paye": ("Aucune : facture réglée", "comptabilite"),
     "facture": ("Aucune : facture émise, conforme au calcul", "comptabilite"),
     "clos": ("Aucune : rien à facturer", "comptabilite"),
 }

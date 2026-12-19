@@ -16,7 +16,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
-from relais import ia, memoire
+from relais import facture_electronique, ia, memoire, suivi
 from relais.modele import charger_dossier, chercher_dossiers
 from relais.preuve import rejouer_mois
 
@@ -64,7 +64,23 @@ async def demarrage(_):
     yield
 
 
-app = FastAPI(title="Relais", version="0.1.0", lifespan=demarrage)
+def limiter_ecritures(requete: Request) -> None:
+    """Dernier élément de X-Forwarded-For : celui du proxy de l'hébergeur, les précédents viennent du client."""
+    if requete.method != "POST":
+        return
+    transmises = requete.headers.getlist("x-forwarded-for")
+    adresse = transmises[-1].split(",")[-1].strip() if transmises else requete.client.host
+    instant = time.monotonic()
+    while ecritures_recentes and ecritures_recentes[0][0] < instant - 60:
+        ecritures_recentes.popleft()
+    if sum(a == adresse for _, a in ecritures_recentes) >= ECRITURES_PAR_MINUTE:
+        raise HTTPException(429, "Trop d'écritures en une minute : patienter un peu")
+    ecritures_recentes.append((instant, adresse))
+
+
+app = FastAPI(title="Relais", version="0.1.0", lifespan=demarrage, dependencies=[Depends(limiter_ecritures)])
+app.include_router(suivi.routeur)
+app.include_router(facture_electronique.routeur)
 
 
 @app.exception_handler(memoire.Introuvable)
@@ -81,26 +97,14 @@ def refuser_saisie(_: Request, erreur: RequestValidationError):
     return JSONResponse({"detail": f"Saisie refusée, à vérifier : {', '.join(champs)}"}, 422)
 
 
-def limiter_ecritures(requete: Request) -> None:
-    """Dernier élément de X-Forwarded-For : celui du proxy de l'hébergeur, les précédents viennent du client."""
-    transmises = requete.headers.getlist("x-forwarded-for")
-    adresse = transmises[-1].split(",")[-1].strip() if transmises else requete.client.host
-    instant = time.monotonic()
-    while ecritures_recentes and ecritures_recentes[0][0] < instant - 60:
-        ecritures_recentes.popleft()
-    if sum(a == adresse for _, a in ecritures_recentes) >= ECRITURES_PAR_MINUTE:
-        raise HTTPException(429, "Trop d'écritures en une minute : patienter un peu")
-    ecritures_recentes.append((instant, adresse))
-
-
-ECRITURE = [Depends(limiter_ecritures)]
-
-
 @app.get("/api/sante")
 def sante():
     with memoire.lecture() as conn:
         base = dict(conn.execute("SELECT cle, valeur FROM meta").fetchall())
-    return {"etat": "ok", "version": app.version, "date_base": base["date_export"], "mode_ia": ia.mode_configure()}
+    return {
+        "etat": "ok", "version": app.version, "date_base": base["date_export"], "mode_ia": ia.mode_configure(),
+        "suivi": "secret de démonstration" if suivi.secret_de_demonstration() else "secret configuré",
+    }
 
 
 @app.get("/api/dossiers")
@@ -121,7 +125,7 @@ def rechercher_piece(q: str = ""):
         return memoire.chercher_pieces(conn, q)
 
 
-@app.post("/api/dictee", dependencies=ECRITURE)
+@app.post("/api/dictee")
 def comprendre_dictee(corps: Dictee) -> ia.Ticket:
     with memoire.lecture() as conn:
         memoire.exiger_dossier(conn, corps.intervention_id)
@@ -134,7 +138,7 @@ def comprendre_dictee(corps: Dictee) -> ia.Ticket:
     return ticket
 
 
-@app.post("/api/dossiers/{dossier_id}/ticket", dependencies=ECRITURE)
+@app.post("/api/dossiers/{dossier_id}/ticket")
 def confirmer_ticket(dossier_id: str, corps: Confirmation):
     with memoire.ecriture_signee(corps.auteur) as conn:
         memoire.enregistrer_ticket(conn, dossier_id, corps.ticket.model_dump(), corps.auteur)
@@ -148,14 +152,14 @@ def lire_facture(dossier_id: str):
         return memoire.lire_facture(conn, dossier_id)
 
 
-@app.post("/api/dossiers/{dossier_id}/facture/valider", dependencies=ECRITURE)
+@app.post("/api/dossiers/{dossier_id}/facture/valider")
 def valider_facture(dossier_id: str, corps: Signature):
     with memoire.ecriture_signee(corps.auteur) as conn:
         memoire.valider_facture(conn, dossier_id, corps.auteur)
         return memoire.lire_dossier(conn, dossier_id)
 
 
-@app.post("/api/dossiers/{dossier_id}/facture/corriger", dependencies=ECRITURE)
+@app.post("/api/dossiers/{dossier_id}/facture/corriger")
 def corriger_facture(dossier_id: str, corps: DemandeCorrection):
     with memoire.ecriture_signee(corps.auteur) as conn:
         correction = memoire.corriger(conn, dossier_id, **corps.model_dump())
@@ -168,7 +172,7 @@ def qui_dautre(correction_id: int):
         return memoire.qui_dautre(conn, correction_id)
 
 
-@app.post("/api/dossiers/{dossier_id}/devis/prendre", dependencies=ECRITURE)
+@app.post("/api/dossiers/{dossier_id}/devis/prendre")
 def prendre_devis(dossier_id: str, corps: Signature):
     with memoire.ecriture_signee(corps.auteur) as conn:
         memoire.prendre(conn, dossier_id, corps.auteur)
@@ -182,7 +186,7 @@ def prouver(agence: Literal["lyon", "idf"], mois: Annotated[str, Query(pattern=r
         return {cle: valeur for cle, valeur in rejouer_mois(conn, agence, mois).items() if cle != "bons"}
 
 
-@app.post("/api/demo/reset", dependencies=ECRITURE)
+@app.post("/api/demo/reset")
 def restaurer_demo():
     if os.environ.get("RELAIS_DEMO", "1") != "1":
         raise HTTPException(403, "Remise à zéro réservée à la démonstration")

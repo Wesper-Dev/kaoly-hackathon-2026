@@ -12,7 +12,7 @@ Construire la base : `uv run db/build_db.py` (environ 3 s, résultat identique �
 
 ## À savoir
 
-- **États** : `planifie`, `en_cours`, `en_attente_piece`, `facture_a_valider`, `facture_validee` (posé par l'API, jamais par la base), `facture`, `clos`.
+- **États** : `planifie`, `en_cours`, `en_attente_piece`, `facture_a_valider`, `facture_validee` et `paye` (posés par l'API, jamais par la base), `facture`, `clos`.
 - **Tables d'écriture** : créées par le lot B, absentes de la base versionnée. `charger_dossier` ne les lit pas ;
   `demande_devis` vaut toujours `None`.
 - **Corrections** : les clés proposées par le lot B sont acceptées telles quelles. Une correction s'applique aux

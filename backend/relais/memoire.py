@@ -209,6 +209,14 @@ def exiger_facture_ouverte(conn, dossier_id: str) -> None:
         raise Conflit(f"Facture déjà validée par {validee['validee_par']}")
 
 
+def exiger_facture_validee(conn, dossier_id: str) -> dict:
+    exiger_dossier(conn, dossier_id)
+    facture = lire_facture(conn, dossier_id)
+    if facture["etat"] != "validee":
+        raise Conflit("Facture pas encore validée")
+    return facture
+
+
 def enregistrer_ticket(conn, dossier_id: str, ticket: dict, auteur: str) -> None:
     exiger_facture_ouverte(conn, dossier_id)
     exiger_references(conn, ticket["pieces"])
