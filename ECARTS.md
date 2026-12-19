@@ -61,7 +61,12 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **`RELAIS_DEMO`** (1 par défaut) : à toute autre valeur, `POST /api/demo/reset` répond 403.
 - **Référence non dictée** : si le dossier cite déjà une seule pièce de cette famille, elle est proposée, et
   `a_confirmer` dit qu'elle vient du dossier et non de la dictée (cas de `LY25-0646`).
-- **Limites** : les deux fournisseurs d'IA sont testés avec des réponses HTTP simulées, pas avec une vraie clé.
+- **IA mesurée avec une vraie clé** (Anthropic, `claude-haiku-5-5`, 19/12/2026) : dix dictées orales inventées, nombres en
+  lettres, 11 références attendues. Premier essai 7 sur 11, aucune fausse ; après correction, 11 sur 11 sur dix dictées
+  nouvelles, 2,7 s en moyenne. Mode secours sur ces dernières : 10 sur 11. Petit échantillon, écrit par l'équipe et tapé, sans
+  passer par le micro. OpenRouter reste testé avec des réponses HTTP simulées.
+- **Fournisseur injoignable** : connexion abandonnée après 3 s, appel après 12 s au total, puis mode secours.
+- **Marques reconnues à l'oral** : liste des sept marques dans `ia.py` ; un test échoue si le catalogue en gagne une.
 - **Correction rattachée à la référence exacte** : deux joints de même libellé ne se corrigent plus ensemble.
 - **Points à confirmer** : ticket et facture refusés (409) tant qu'il en reste dans `a_confirmer`. L'écran retire ceux que
   le technicien coche ; le serveur ne vérifie pas comment ils ont été réglés.

@@ -3,10 +3,18 @@
 import pytest
 from test_api import BON, client, confirmer, ligne_piece  # noqa: F401
 
+from relais import ia, memoire
+
 
 def corriger(client, bon, ligne, champ, valeur, raison="Accord commercial"):
     corps = {"ligne_id": ligne["id"], "champ": champ, "valeur": valeur, "raison": raison, "auteur": "Comptabilité"}
     return client.post(f"/api/dossiers/{bon}/facture/corriger", json=corps)
+
+
+def test_marques_connues_de_la_dictee_sont_celles_du_catalogue(client):
+    with memoire.lecture() as conn:
+        catalogue = {ia.sans_accents(p["marque"]) for p in memoire.lire_catalogue(conn) if p["marque"]}
+    assert catalogue == set(ia.MARQUES)
 
 
 def test_correction_signee_datee_et_appliquee(client):
