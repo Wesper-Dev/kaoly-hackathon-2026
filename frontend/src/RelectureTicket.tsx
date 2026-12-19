@@ -5,10 +5,12 @@ import { useEnvoi } from './donnees.ts'
 import { enPourcent } from './libelles.ts'
 import { Alerte, ModeSecours, PointsAVerifier, tousVerifies } from './ui.tsx'
 
-type Props = { ticket: Ticket; surRetour: () => void; surConfirmation: (ticket: Ticket) => Promise<void> }
+type Props = { ticket: Ticket; surReessai: () => Promise<Ticket>; surRetour: () => void; surConfirmation: (ticket: Ticket) => Promise<void> }
+/** Motif donné par l'API quand le fournisseur d'IA ne répond pas. */
+const IA_INJOIGNABLE = 'IA injoignable'
 type ListePieces = 'pieces' | 'pieces_a_commander'
 
-export function RelectureTicket({ ticket: recu, surRetour, surConfirmation }: Props) {
+export function RelectureTicket({ ticket: recu, surReessai, surRetour, surConfirmation }: Props) {
   const [ticket, setTicket] = useState(recu)
   const [verifies, setVerifies] = useState<string[]>([])
   const { enCours, erreur, envoyer } = useEnvoi()
@@ -19,6 +21,7 @@ export function RelectureTicket({ ticket: recu, surRetour, surConfirmation }: Pr
     <section className="space-y-6">
       <h2 className="text-2xl font-bold">Ce que Relais a compris</h2>
       {ticket.mode === 'secours' && <ModeSecours motif={ticket.motif_secours} />}
+      {ticket.motif_secours === IA_INJOIGNABLE && <Reessai surReessai={surReessai} />}
       <Pieces titre="Pièces posées" vide="Aucune pièce posée." liste="pieces" ticket={ticket} modifier={modifier} />
       <Pieces titre="Pièces à commander" vide="Aucune pièce à commander." liste="pieces_a_commander" ticket={ticket} modifier={modifier} />
       <Duree heures={ticket.duree_heures} changer={(duree_heures) => modifier({ duree_heures })} />
@@ -37,6 +40,25 @@ export function RelectureTicket({ ticket: recu, surRetour, surConfirmation }: Pr
         <button type="button" className="bouton-clair w-full" disabled={enCours} onClick={surRetour}>Reprendre le compte rendu</button>
       </div>
     </section>
+  )
+}
+
+function Reessai({ surReessai }: Pick<Props, 'surReessai'>) {
+  const [echecs, setEchecs] = useState(0)
+  const { enCours, erreur, envoyer } = useEnvoi()
+
+  async function reessayer() {
+    if ((await surReessai()).mode === 'secours') setEchecs(echecs + 1)
+  }
+
+  return (
+    <div className="space-y-2">
+      <button type="button" className="bouton-clair w-full" disabled={enCours} onClick={() => envoyer(reessayer)}>{enCours ? 'Lecture en cours…' : "Réessayer avec l'IA"}</button>
+      <p role="status" className="text-sm text-gris">
+        {echecs > 0 ? "L'IA ne répond toujours pas. Ta relecture est gardée." : "Si l'IA répond, sa lecture remplace celle-ci."}
+      </p>
+      {erreur && <Alerte>{erreur}</Alerte>}
+    </div>
   )
 }
 
@@ -105,9 +127,9 @@ function PieceRelue({ piece, deplacer, modifier, surDeplacement, surRetrait }: P
         </label>
       </div>
       {piece.extrait && <blockquote className="mt-2 text-gris">« {piece.extrait} »</blockquote>}
-      {piece.reference === null && <ChoixPiece candidats={piece.choix} surChoix={({ reference, libelle }) => modifier({ reference, libelle, confiance: 1 })} />}
+      {(piece.reference === null || piece.choix.length > 0) && <ChoixPiece candidats={piece.choix} choisie={piece.reference} surChoix={({ reference, libelle }) => modifier({ reference, libelle, confiance: 1 })} />}
       <div className="mt-2 flex flex-wrap gap-x-6">
-        {piece.reference !== null && <button type="button" className="lien min-h-11" onClick={() => modifier({ reference: null })}>Changer la référence</button>}
+        {piece.reference !== null && piece.choix.length === 0 && <button type="button" className="lien min-h-11" onClick={() => modifier({ reference: null })}>Changer la référence</button>}
         <button type="button" className="lien min-h-11" onClick={surDeplacement}>{deplacer}</button>
         <button type="button" className="lien min-h-11" onClick={surRetrait}>Retirer</button>
       </div>

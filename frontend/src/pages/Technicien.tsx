@@ -30,9 +30,16 @@ function ChoixDossier() {
 
 function CompteRendu({ id }: { id: string }) {
   const { donnees: dossier, erreur } = useLecture<Dossier>(api.cheminDossier(id))
+  const [texte, setTexte] = useState('')
   const [ticket, setTicket] = useState<Ticket | null>(null)
   const [confirme, setConfirme] = useState<Dossier | null>(null)
   const auteur = useAuteur()
+
+  async function reessayer() {
+    const relu = await api.comprendre(texte, id)
+    if (relu.mode === 'ia') setTicket(relu)
+    return relu
+  }
 
   if (erreur) return <Alerte>{erreur.statut === 404 ? `Dossier ${id} introuvable.` : erreur.message} <Link className="lien" to="/t">Choisir un autre dossier</Link></Alerte>
   if (!dossier) return <Chargement quoi="du dossier" />
@@ -50,10 +57,12 @@ function CompteRendu({ id }: { id: string }) {
         <Link to="/t" className="lien flex min-h-11 shrink-0 items-center">Changer</Link>
       </div>
       {/* La saisie reste montée, pour retrouver le texte après « Reprendre la dictée ». */}
-      <div hidden={ticket !== null}><Saisie dossier={dossier} surTicket={setTicket} /></div>
+      <div hidden={ticket !== null}><Saisie dossier={dossier} texte={texte} setTexte={setTexte} surTicket={setTicket} /></div>
       {ticket && (
         <RelectureTicket
+          key={ticket.mode}
           ticket={ticket}
+          surReessai={reessayer}
           surRetour={() => setTicket(null)}
           surConfirmation={async (relu) => setConfirme(await api.confirmer(id, relu, auteur))}
         />
@@ -62,8 +71,9 @@ function CompteRendu({ id }: { id: string }) {
   )
 }
 
-function Saisie({ dossier, surTicket }: { dossier: Dossier; surTicket: (ticket: Ticket) => void }) {
-  const [texte, setTexte] = useState('')
+type PropsSaisie = { dossier: Dossier; texte: string; setTexte: (texte: string) => void; surTicket: (ticket: Ticket) => void }
+
+function Saisie({ dossier, texte, setTexte, surTicket }: PropsSaisie) {
   const dictee = useDictee(texte, setTexte)
   const { enCours, erreur, envoyer } = useEnvoi()
   const bonDOrigine = dossier.evenements.find((e) => e.type === 'intervention')?.texte

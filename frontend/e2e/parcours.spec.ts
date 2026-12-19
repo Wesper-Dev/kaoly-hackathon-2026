@@ -116,19 +116,45 @@ test('une référence incertaine se choisit parmi les candidats ou dans le catal
   await expect(page.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
   const candidats = posees.getByRole('button', { name: /JOINT-/ })
   expect(await candidats.count()).toBeLessThanOrEqual(5)
+  await expect(posees.getByRole('searchbox')).toBeVisible()
   await candidats.first().click()
+  await expect(candidats.first()).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Confirmer' })).toBeEnabled()
-  await posees.getByRole('button', { name: 'Changer la référence' }).click()
+  // La bonne pièce n'est pas toujours proposée : la recherche reste là après un premier choix.
   await posees.getByRole('searchbox').fill('COMP-KAL-100')
-  await posees.getByRole('button', { name: /COMP-KAL-100/ }).last().click()
-  await expect(posees.getByText('COMP-KAL-100')).toBeVisible()
+  await posees.getByRole('button', { name: /COMP-KAL-100/ }).click()
+  await expect(posees.getByText(/^COMP-KAL-100/)).toBeVisible()
+  await expect(posees.getByRole('searchbox')).toHaveValue('')
 
   await page.getByRole('button', { name: 'Ajouter une pièce' }).last().click()
-  await page.getByRole('searchbox').fill('CONTA-UNI-100')
+  await page.getByRole('searchbox').last().fill('CONTA-UNI-100')
   await page.getByRole('button', { name: /CONTA-UNI-100/ }).click()
   await expect(page.getByRole('list', { name: 'Pièces à commander' }).getByText('CONTA-UNI-100')).toBeVisible()
   await page.getByRole('button', { name: 'Confirmer' }).click()
   await expect(page.getByRole('heading', { name: 'La suite de ton dossier' })).toBeVisible()
+})
+
+test('si l’IA est injoignable, un bouton renvoie le même texte', async ({ page }) => {
+  // L'état de l'IA est simulé : le ticket vient de la vraie API, seuls son mode et son motif changent.
+  const envois: string[] = []
+  await page.route('**/api/dictee', async (route) => {
+    envois.push(route.request().postDataJSON().texte)
+    const ticket = await (await route.fetch()).json()
+    const joignable = envois.length > 2
+    await route.fulfill({ json: { ...ticket, mode: joignable ? 'ia' : 'secours', motif_secours: joignable ? null : 'IA injoignable' } })
+  })
+  await page.goto('/t?dossier=' + BON)
+  await page.getByLabel('Compte rendu').fill('Compresseur remplacé, référence COMP-KAL-100.')
+  await page.getByRole('button', { name: 'Comprendre le compte rendu' }).click()
+  const reessayer = page.getByRole('button', { name: "Réessayer avec l'IA" })
+  await page.getByLabel('Temps sur place, en heures').fill('3')
+  await reessayer.click()
+  await expect(page.getByText("L'IA ne répond toujours pas")).toBeVisible()
+  await expect(page.getByLabel('Temps sur place, en heures')).toHaveValue('3')
+  await reessayer.click()
+  await expect(page.getByText('Mode secours')).toHaveCount(0)
+  await expect(reessayer).toHaveCount(0)
+  expect(envois).toEqual(Array(3).fill('Compresseur remplacé, référence COMP-KAL-100.'))
 })
 
 for (const bon of ['PLAN-2026-0010', 'INT-IDF-2026-18297']) {
