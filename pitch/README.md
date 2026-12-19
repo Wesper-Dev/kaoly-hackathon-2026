@@ -5,7 +5,7 @@ Seven slides for the final, in English. Synthetic data throughout.
 | File | What it is |
 |---|---|
 | [`slides.pdf`](slides.pdf) | The deck as a PDF, 16:9 |
-| [`slides.html`](slides.html) | The same deck as a single self-contained page: download it, open it in a browser, use the arrow keys, press F for full screen |
+| [`slides.html`](slides.html) | The same deck as a web page (it needs the `illustrations/` folder next to it): clone the repository, open it in a browser, use the arrow keys, press F for full screen |
 | [`slides-images/`](slides-images/) | Each slide as a PNG |
 
 Related: the two-minute demo video is at <https://youtu.be/xVmcw0L5aTk>, the live app at <https://box-node-32ded083df3fbd11-8765.on.boat.dev>, and the AI architecture flow in [`../docs/AI-ARCHITECTURE-FLOW.pdf`](../docs/AI-ARCHITECTURE-FLOW.pdf).
