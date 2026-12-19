@@ -72,7 +72,7 @@ the real jury.
 
 - **Specification, then tests, then code.** The four lots build from [`SPEC.md`](../SPEC.md). Each lot writes its
   tests from that file, watches them fail, then implements. Departures are logged in [`ECARTS.md`](../ECARTS.md).
-- **Real invoices as the oracle.** The rules are checked against invoices Brévane really issued in the exports, not
+- **Real invoices as the yardstick.** The rules are compared with the amounts of invoices Brévane really issued in the exports, not
   against values an agent made up.
 - **The devil's advocate changed the product.** It showed that a naive join on Lyon's empty work-order references
   inflates missed billing about threefold, and that missed billing does not explain Brévane's losses. We dropped the claims

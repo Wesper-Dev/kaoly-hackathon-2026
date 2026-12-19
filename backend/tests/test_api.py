@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from relais import api, memoire
+from relais.export_preuve import exporter_mois
 from relais.memoire import ROLES
 from relais.modele import ouvrir
 
@@ -126,6 +127,7 @@ def test_ticket_refuse_un_montant(client):
 
 
 def test_signature_obligatoire(client):
+    confirmer(client)
     for route in ("facture/valider", "devis/prendre"):
         assert client.post(f"/api/dossiers/{BON}/{route}", json={"auteur": " "}).status_code == 422
 
@@ -138,7 +140,8 @@ def test_signature_connue(client):
     assert refus.status_code == 422
     assert "salarié" in refus.json()["detail"]
     assert prendre("x" * 81).status_code == 422
-    assert prendre("Loïc Riviere").json()["responsable"]["nom"] == "Loïc Riviere"
+    confirmer(client)
+    assert prendre("Loïc Riviere").json()["demande_devis"]["pris_par"] == "Loïc Riviere"
 
 
 @pytest.mark.parametrize("quantite", ["0", "-1", "1001", "NaN", "Infinity", "1e400"])
@@ -356,7 +359,6 @@ def test_je_prends(client):
     dossier = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service devis"}).json()
     assert (dossier["demande_devis"]["etat"], dossier["demande_devis"]["pris_par"]) == ("prise", "Service devis")
     assert dossier["demande_devis"]["pris_le"]
-    assert dossier["responsable"]["nom"] == "Service devis"
     assert dossier["evenements"][-1]["auteur"] == "Service devis"
     deuxieme = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service client"})
     assert deuxieme.status_code == 409
@@ -371,25 +373,64 @@ def test_un_seul_preneur_quand_deux_cliquent_ensemble(client):
     assert sorted(codes) == [200, 409, 409, 409]
 
 
-def test_prendre_avant_la_dictee(client):
-    """Ordre de la démo : le service devis prend le dossier, puis le technicien dicte."""
-    pris = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service devis"}).json()
-    assert (pris["responsable"]["nom"], pris["demande_devis"]) == ("Service devis", None)
-    assert pris["responsable"]["depuis"]
-    dossier = confirmer(client)
-    assert (dossier["responsable"]["nom"], dossier["demande_devis"]["etat"]) == ("Service devis", "transmise")
+def test_prendre_le_devis_laisse_le_dossier_a_son_responsable(client):
+    avant = confirmer(client)
+    assert avant["responsable"]["nom"] == "Maxime Rodriguez"
+    pris = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Loïc Riviere"}).json()
+    assert pris["responsable"] == avant["responsable"]
+    assert pris["prochaine_action"] == avant["prochaine_action"]
+    assert pris["demande_devis"]["pris_par"] == "Loïc Riviere"
+    valide = valider(client).json()
+    assert (valide["responsable"]["nom"], valide["demande_devis"]["pris_par"]) == ("Maxime Rodriguez", "Loïc Riviere")
+    assert valide["prochaine_action"] == {"libelle": "Émettre la facture validée", "role": "comptabilite"}
+
+
+def test_prendre_sans_demande_de_devis(client):
+    avant = client.get(f"/api/dossiers/{BON}").json()
+    refus = client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service devis"})
+    assert refus.status_code == 409
+    assert "devis" in refus.json()["detail"]
+    assert client.get(f"/api/dossiers/{BON}").json() == avant
+
+
+def test_prendre_deux_fois_soi_meme_ne_change_rien(client):
+    confirmer(client)
+    premier, second = (client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service devis"}) for _ in range(2))
+    assert second.status_code == 200
+    assert second.json() == premier.json()
+
+
+def devis_en_attente(client):
+    reponse = client.get("/api/devis/en-attente")
+    assert reponse.status_code == 200, reponse.text
+    return reponse.json()
+
+
+def test_file_des_devis_sans_preneur(client):
+    assert devis_en_attente(client) == []
+    demande = confirmer(client)["demande_devis"]
+    confirmer(client, "Contacteur CONTA-UNI-100 remplacé, ça marche. Le client veut un devis pour un four neuf.", "PLAN-2026-0010")
+    premiere, seconde = devis_en_attente(client)
+    assert premiere == {"dossier": BON, "agence": "lyon", "client": {"id": "411LY1880", "nom": "Grand Hôtel Ambre Nord 3", "ville": "Lyon 1er"},
+                        "objet": "Une vitrine neuve", "transmise_le": demande["transmise_le"]}
+    assert (seconde["dossier"], seconde["objet"]) == ("PLAN-2026-0010", "Un four neuf")
+    assert premiere["transmise_le"] < seconde["transmise_le"]
+    client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service devis"})
+    assert [d["dossier"] for d in devis_en_attente(client)] == ["PLAN-2026-0010"]
+
+
+def test_demande_redite_garde_son_rang_dans_la_file(client):
+    transmise_le = confirmer(client)["demande_devis"]["transmise_le"]
+    confirmer(client, DICTEE.replace("une vitrine neuve", "deux vitrines neuves"))
+    assert [(d["objet"], d["transmise_le"]) for d in devis_en_attente(client)] == [("Deux vitrines neuves", transmise_le)]
+    confirmer(client, "J'ai remplacé le compresseur COMP-KAL-100, une heure, ça marche.")
+    assert devis_en_attente(client) == []
 
 
 def test_recherche_suit_l_etat_du_dossier(client):
     confirmer(client)
     client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"})
     assert [d["id"] for d in client.get("/api/dossiers", params={"etat": "facture_validee"}).json()] == [BON]
-
-
-def test_devis_suit_la_facture_validee(client):
-    confirmer(client)
-    dossier = client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).json()
-    assert dossier["prochaine_action"] == {"libelle": "Prendre la demande de devis", "role": "devis"}
 
 
 def test_facture_bloquee_non_validable(client):
@@ -434,9 +475,9 @@ def test_reset_restaure_sans_toucher_la_base_de_depart(client):
 def test_travail_conserve_au_redemarrage(tmp_path, monkeypatch):
     monkeypatch.setenv("RELAIS_DB", str(tmp_path / "travail.sqlite"))
     with TestClient(api.app) as client:
-        client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Service devis"})
+        confirmer(client)
     with TestClient(api.app) as client:
-        assert client.get(f"/api/dossiers/{BON}").json()["responsable"]["nom"] == "Service devis"
+        assert client.get(f"/api/dossiers/{BON}").json()["ticket"]
 
 
 def test_interface_servie_par_l_api(client, tmp_path, monkeypatch):
@@ -450,3 +491,20 @@ def test_interface_servie_par_l_api(client, tmp_path, monkeypatch):
     assert "accueil" in client.get("/..%2f..%2ftravail.sqlite").text
     inconnue = client.get("/api/inconnue")
     assert (inconnue.status_code, inconnue.headers["content-type"]) == (404, "application/json")
+
+
+@pytest.mark.parametrize("agence", ["lyon", "idf"])
+def test_export_de_la_preuve_en_csv(client, agence):
+    choix = {"agence": agence, "mois": "2026-04"}
+    reponse = client.get("/api/preuve/export.csv", params=choix)
+    assert reponse.status_code == 200
+    assert reponse.headers["content-type"] == "text/csv; charset=utf-8"
+    assert reponse.headers["content-disposition"] == f'attachment; filename="relais-{agence}-2026-04.csv"'
+    assert reponse.content.startswith(b"\xef\xbb\xbf") and not reponse.content.startswith(b"\xef\xbb\xbf" * 2)
+    with memoire.lecture() as conn:
+        assert reponse.content.decode() == exporter_mois(conn, **choix)
+
+
+@pytest.mark.parametrize("choix", [{}, {"agence": "lille", "mois": "2026-04"}, {"agence": "lyon", "mois": "2026-13"}])
+def test_export_de_la_preuve_controle_sa_demande(client, choix):
+    assert client.get("/api/preuve/export.csv", params=choix).status_code == 422

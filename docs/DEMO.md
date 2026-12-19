@@ -1,43 +1,93 @@
-# Déroulé de la vidéo (moins de 2 minutes)
+# Déroulé de la démonstration
 
-Un seul dossier, `LY25-0646`, suivi d'un métier à l'autre. Voix en français ; prévoir des sous-titres en anglais.
-Les phrases durent environ 90 secondes, mesurées avec une voix de synthèse : il reste une vingtaine de secondes pour les gestes.
+Deux versions : une vidéo de moins de 2 minutes et une finale de 3 minutes. Même idée : un ancien bon montre le problème, puis
+un dossier **vierge** montre que rien n'est figé. Voix en français ; sous-titres en anglais pour la vidéo.
 
-## Avant de tourner
+## Avant de commencer
 
-- Ouvrir l'application en ligne dans Chrome, en navigation privée. Deux fenêtres : **téléphone** (390 px de large) et **bureau**.
-- Accueil, « Remettre la démonstration à zéro ». À refaire avant chaque prise.
-- Vérifier que l'IA répond. Si le bandeau « Mode secours, sans IA » s'affiche, ne pas dire « l'IA » : corriger la clé d'abord.
-- Autoriser le micro. S'il échoue, taper le texte et dire « il tape ».
-- Faire une prise à blanc et chronométrer. Couper les attentes au montage, sans accélérer l'écran.
+- Application en ligne, dans Chrome, en navigation privée. Deux fenêtres : **téléphone** (390 px de large) et **bureau**.
+- Accueil, « Remettre la démonstration à zéro », avant chaque prise. **Pas pendant le passage du public** : cela efface ses saisies.
+- Vérifier que l'IA répond. Si « Mode secours, sans IA » s'affiche, le dire au lieu de parler d'IA.
+- La dictée est une **simulation** : dire « simulons ». Si le micro échoue, taper le texte.
+- Ne jamais annoncer un montant avant qu'il soit à l'écran. Si le résultat surprend, commenter ce qui s'affiche.
 
-## Plan par plan
+## Les deux issues de `PLAN-2026-0182`
+
+Lave-vaisselle Vulcane sous contrat Confort, dépannage prévu, aucune facture. Montants vérifiés sur l'API le 19/12/2026, en mode
+secours ; **à revérifier avec l'IA** avant de tourner.
+
+| Texte | Facture |
+|---|---:|
+| « Une pompe de vidange Vulcane 107 **remplacée**. Une heure sur place. **Ça marche.** Le client veut un devis pour une machine neuve. » | 126,01 € HT |
+| « Une pompe de vidange Vulcane 107 **à commander**. Une heure sur place. **Panne non résolue.** Le client veut un devis pour une machine neuve. » | 0 € |
+
+Tant que la facture n'est pas validée, on peut dicter à nouveau : le second compte rendu remplace le premier.
+
+## Vidéo : moins de 2 minutes
+
+Les phrases durent environ 87 secondes, mesurées avec une voix de synthèse. Couper les attentes au montage.
 
 | Temps | Écran | Geste | Phrase dite |
 |---|---|---|---|
-| 0:00 | Bureau, accueil | Aucun | « Chez Brévane, à Lyon, 1 111 pièces écrites sur un bon n'ont jamais été saisies. Le travail est fait, la trace se perd entre deux métiers. Relais suit le dossier d'un métier à l'autre. » |
-| 0:13 | Téléphone, `/t?dossier=LY25-0646`, « Technicien » | Appuyer sur « Parler », dicter | « Un compresseur hermétique remplacé, référence COMP-KAL-100, une heure sur place, ça marche. Le client veut un devis pour changer la vitrine. » |
-| 0:25 | Téléphone, « Ce que Relais a compris » | « Comprendre le compte rendu », montrer pièce, durée et devis, puis « Confirmer » | « L'IA a compris la pièce, la durée et la demande de devis. Le technicien relit et confirme. L'IA ne calcule aucun montant. » |
-| 0:36 | Bureau, `/d/LY25-0646`, « Comptabilité » | Ouvrir les trois lignes, puis « Révéler la facture d'origine » | « Déplacement : zéro, c'est un retour. Main-d'œuvre : une heure, 86 euros. Compresseur : 1 158 euros 52, au prix du catalogue. Chaque ligne montre sa règle. Total : 1 244 euros 52. À l'époque, la facture était de 86 euros. » |
-| 0:57 | Même écran | « Valider la facture » | « La comptabilité valide, et c'est signé. Rien ne part tout seul chez le client. » |
-| 1:03 | Même écran, « Service devis » | « Je prends » | « Le service devis clique "Je prends". Le dossier a un responsable, et tout le monde le voit. » |
-| 1:10 | Même écran, puis téléphone | « Lien de suivi pour le client », ouvrir l'adresse sur le téléphone | « Le client suit son dossier sur son téléphone, sans compte et sans montant. » |
-| 1:17 | Bureau, `/preuve`, avril 2026 | Montrer les deux montants, puis descendre jusqu'aux 518 bons | « Pour vérifier, nous avons recalculé tout avril à Lyon : 518 bons. 54 sont à contrôler. 3 507 euros d'écarts potentiels quand la quantité est écrite, 5 752 quand elle est supposée. Des pistes, pas des pertes prouvées. » |
-| 1:36 | Bureau, accueil | Aucun | « Relais coûte 490 euros par mois et par agence. Notre hypothèse pour Brévane : entre 39 000 et 101 000 euros d'écarts par an. C'est une estimation, pas une promesse. Relais : chaque dossier a quelqu'un. » |
-| 1:52 | Fin | | |
+| 0:00 | Bureau, `LY25-0646` | Montrer le compte rendu du 4 mars | « Chez Brévane, la présidente dit : "Je suis sûre qu'on facture tout ce qu'on fait." Le 4 mars, à Lyon, le technicien écrit qu'il a remplacé un compresseur. » |
+| 0:12 | Même écran | « Révéler la facture d'origine » | « La facture est partie à 86 euros. Avec un compresseur, Relais propose 1 244 euros 52. Le bon ne dit pas combien : la quantité reste à confirmer. » |
+| 0:25 | Même écran | Aucun | « Cette facture est déjà réglée. Voilà pourquoi Relais intervient avant l'envoi. » |
+| 0:32 | Téléphone, `/t?dossier=PLAN-2026-0182` | Dicter la variante « à commander » | « Simulons un dépannage, encore sans facture. Une pompe de vidange Vulcane 107 à commander. Une heure sur place. Panne non résolue. Le client veut un devis pour une machine neuve. » |
+| 0:45 | Téléphone | Comprendre, relire, « Confirmer » | « Le technicien relit et confirme. La pompe n'est pas posée : rien à facturer. » |
+| 0:52 | Téléphone, rouvrir la même adresse | Dicter la variante « remplacée » **en entier**, devis compris, puis « Confirmer » (couper au montage) | « Même dossier, autre issue : la pompe est remplacée, ça marche. » |
+| 0:58 | Bureau, `PLAN-2026-0182`, « Comptabilité » | Ouvrir la ligne de la pompe | « 126 euros 01. Le contrat couvre le déplacement et la main-d'œuvre, pas la pièce. L'IA lit le texte, des règles calculent. » |
+| 1:09 | Même écran | « Valider la facture » | « Maxime valide. La validation est datée, au nom du profil choisi. » |
+| 1:16 | Même écran, « Service devis » | « Je prends » | « Loïc prend le devis, Maxime garde le dossier. Le bureau voit les deux noms. » |
+| 1:21 | Bureau, `/preuve`, avril 2026 | Montrer les deux montants | « En avril, à Lyon, sur 518 bons : 54 écarts possibles, 16 trop-facturations possibles, 73 bons à revoir. Sur 9 259 euros d'écarts, 5 752 dépendent de quantités supposées. » |
+| 1:39 | Bureau, accueil | Aucun | « Votre comptable vérifie un mois clos pendant 30 jours gratuits. Ensuite, avec votre accord écrit, 490 euros hors taxes par mois et par agence. » |
+| 1:51 | Fin | | |
+
+## Finale : 3 minutes
+
+Préparer les deux fenêtres sur `PLAN-2026-0182`, dossier libre et non validé. C'est le juré qui choisit l'issue.
+
+| Temps | Écran et geste | Phrase dite |
+|---|---|---|
+| 0:00 | Bureau, `LY25-0646` | « Chez Brévane, la présidente dit : "Je suis sûre qu'on facture tout ce qu'on fait." » |
+| 0:08 | Ligne de temps | « Le 4 mars, à Lyon, le technicien écrit qu'il a remplacé un compresseur. » |
+| 0:16 | Révéler la facture d'origine | « La facture de 86 € HT est partie le 15 mars, le bon a été ressaisi le 18. » |
+| 0:25 | Quantité à vérifier | « Avec un compresseur, Relais propose 1 244,52 € HT, mais le bon ne précise pas la quantité. » |
+| 0:35 | Même écran | « Cette facture est déjà réglée, voilà pourquoi Relais intervient avant l'envoi. » |
+| 0:42 | Téléphone et bureau, `PLAN-2026-0182` | « Simulons le dépannage du lave-vaisselle de cet autre hôtel, encore sans facture. » |
+| 0:51 | Taper « Une pompe de vidange Vulcane 107 » | « À vous de choisir : la pompe est remplacée, ou reste à commander ? » |
+| 1:01 | Ajouter l'état choisi et « Une heure sur place », passer le clavier | « Tapez dans vos mots ce que le client demande en devis. » |
+| 1:15 | Comprendre, relire | « Relais lit le texte, et Romain confirme la pièce, le temps et votre demande de devis. » |
+| 1:25 | Confirmer, ouvrir la règle | « Le calcul suit le contrat Confort, qui couvre le déplacement et la main-d'œuvre. » |
+| 1:34 | Selon l'écran | « Pompe posée, le catalogue donne 126,01 € HT. » **ou** « Pompe à commander, rien à facturer aujourd'hui. » |
+| 1:43 | « Comptabilité » : valider, ou confirmer zéro | « Maxime valide ici et, si une facture est due, il l'émet lui-même dans EBP. » |
+| 1:53 | « Service devis », « Je prends » | « Loïc prend le devis, Maxime garde le dossier, et le bureau voit les deux noms. » |
+| 2:02 | Même écran | « Notre ambition est que Leïla, l'assistante de Lyon, garde le dossier jusqu'au règlement. » |
+| 2:10 | `/preuve`, Lyon, avril 2026 | « Sur 518 bons, Relais signale 54 écarts possibles et retrouve une facture probable pour 52 autres. » |
+| 2:20 | Les deux montants | « Sur 9 259 € à examiner, 5 752 € dépendent de quantités supposées. » |
+| 2:29 | `LY26-1551`, révéler la facture d'origine | « Ici, le client a réglé une facture de 284 € HT pour un dépannage couvert. » |
+| 2:38 | Même écran | « Face aux 660 000 € de perte prévue, commençons par facturer juste, sans recruter. » |
+| 2:47 | Accueil | « Votre comptable choisit un mois clos à Lyon et vérifie les écarts pendant 30 jours gratuits. » |
+| 2:54 | Accueil | « Avec votre accord écrit, 490 € HT par mois et par agence. » |
+| 3:00 | Fin | |
 
 ## D'où vient chaque chiffre
 
 | Chiffre | Source |
 |---|---|
-| 1 111 pièces écrites et jamais saisies | `db/MESURES.md`, « La base ». Toutes sont à Lyon |
-| 518 bons, 54 écarts potentiels, 3 507 € et 5 752 € HT | `db/MESURES.md`, « Le mois de preuve » |
-| 39 à 101 k€ par an | `db/MESURES.md`, « Hypothèse annuelle » : 39 268 € et 100 944 € HT, après décote de 30 % |
-| 86 €, 1 158,52 €, 1 244,52 € HT | **Pas dans `MESURES.md`** : calculés à l'écran, `GET /api/dossiers/LY25-0646` |
-| 490 € HT par mois et par agence | **Pas une mesure** : notre prix, `docs/CONTRAT.md` |
+| 518 bons, 54 écarts (9 259 €, dont 5 752 € à quantité supposée), 16, 73 et 52 | `db/MESURES.md`, « Le mois de preuve » |
+| 86 € et 1 244,52 € HT ; dates du 4, 15 et 18 mars 2025 | `GET /api/dossiers/LY25-0646` |
+| Facture `LY25-0646` déjà réglée, le 27/03/2025 | `data/finance/factures_lyon_ebp.csv`, ligne 895 |
+| 126,01 € et 0 € | `POST /api/dictee`, puis `POST /api/dossiers/PLAN-2026-0182/ticket` |
+| 284 € HT, réglés le 10/06/2026, contrat Confort | `GET /api/dossiers/LY26-1551` ; `data/finance/factures_lyon_ebp.csv`, ligne 6476 |
+| 660 000 € de perte prévue en 2026 | `data/documents/comptes_simplifies_2024-2026.md` |
+| 490 € HT par mois et par agence, 30 jours gratuits | Notre offre : `docs/CONTRAT.md`, `docs/ESSAI-30-JOURS.md` |
 
 ## À ne pas dire
 
-- « Brévane a perdu 1 244 € » : le bon d'origine ne dit pas combien de compresseurs ont été posés. Relais en compte un.
-- « Pertes » ou « oublis » pour les montants d'avril : ce sont des écarts potentiels, à contrôler.
-- Un pourcentage de justesse de l'IA : nous n'en avons pas mesuré de fiable.
+- « Brévane a perdu 1 244 € » ou « 1 244 € dus » : la quantité n'est pas écrite sur le bon.
+- « C'est signé » : le nom est choisi à l'écran. Dire « la validation est datée, au nom du profil choisi ».
+- « 3 507 € à quantité écrite » : ce montant inclut des bons sans pièce. Dire « sans quantité supposée ».
+- « 1 111 pièces perdues » : ce sont 1 111 mentions de pièces absentes du fichier des pièces, sur deux ans à Lyon. Le nombre
+  d'unités est inconnu.
+- « Jusqu'au règlement » au présent : Relais s'arrête à la validation de la facture. La suite est une ambition.
+- Un pourcentage de justesse de l'IA : nous n'en avons pas de fiable.

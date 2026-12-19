@@ -26,7 +26,8 @@ et du tarif, jusqu'à la validation par un salarié du Client.
 4. Le bilan présente séparément les écarts confirmés, les erreurs en faveur du client final, les cas à revoir et les
    signalements à tort.
 
-Sans accord écrit du Client à la fin de l'essai, le contrat s'arrête et rien n'est dû.
+Sans accord écrit du Client à la fin de l'essai, le contrat s'arrête et rien n'est dû. Le contenu du bilan et le seuil
+d'achat conseillé sont décrits dans [`ESSAI-30-JOURS.md`](ESSAI-30-JOURS.md).
 
 ## 5. Durée et arrêt
 Sans engagement : résiliable à tout moment, avec effet à la fin du mois en cours. Le Client reçoit alors ses données, ses
@@ -56,8 +57,10 @@ ses salariés, et consulte ses représentants du personnel si la loi l'exige, av
 
 ## 9. Engagements et limites
 - Le Prestataire corrige une règle fausse dès qu'elle est signalée et indique les dossiers concernés.
-- Aucun gain n'est garanti. L'estimation de 39 à 101 k€ par an est une hypothèse : 101 k€ en comptant une unité
-  pour chaque pièce dont le bon ne dit pas la quantité, 39 k€ sans ces pièces. Le calcul est dans le README.
+- Aucun gain n'est garanti. L'estimation de 33 à 95 k€ par an pour les deux agences, sans les contrôles
+  d'étanchéité, est une hypothèse : 95 k€ en comptant une unité pour chaque pièce dont le bon ne dit pas la quantité, 33 k€
+  sans ces pièces. Le scénario prudent donne 16 à 78 k€. Ni l'abonnement ni le temps de contrôle ne sont déduits. Le calcul est
+  dans [`db/MESURES.md`](../db/MESURES.md).
 - Niveau de service, plafond de responsabilité et assurance : TODO, avec l'avocat.
 
 ## 10. Entrée en vigueur

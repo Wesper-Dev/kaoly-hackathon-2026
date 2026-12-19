@@ -5,6 +5,7 @@
 """Recalcule l'hypothèse annuelle depuis la base et l'écrit dans db/MESURES.md : uv run db/hypothese_annuelle.py"""
 
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date
 
 from build_db import BASE
@@ -14,6 +15,9 @@ from relais.preuve import rejouer_mois
 MESURES = BASE.with_name("MESURES.md")
 TITRE = "## Hypothèse annuelle"
 DECOTE = 0.30
+PART_ENCAISSEE = 0.70
+CONTROLE = "controle_etancheite"
+MOIS_DE_PREUVE = "2026-04"
 AGENCES = ("idf", "lyon")
 POSTES = {
     "bons": "Bons sans facture retrouvée, hors pièces à quantité supposée",
@@ -22,8 +26,8 @@ POSTES = {
 }
 
 
-def montant(euros: float) -> str:
-    return f"{euros:,.0f} €".replace(",", " ")
+def montant(euros: float, decimales: int = 0) -> str:
+    return f"{euros:,.{decimales}f} €".replace(",", " ").replace(".", ",")
 
 
 def douze_derniers_mois(conn) -> list[str]:
@@ -50,36 +54,101 @@ def totaliser(bons: list[dict], avec_doutes: bool) -> dict[str, float]:
     return totaux
 
 
-def section_hypothese(conn) -> list[str]:
+def bons_de_l_annee(conn) -> dict[str, list[dict]]:
     mois = douze_derniers_mois(conn)
-    bons = {agence: [bon for m in mois for bon in rejouer_mois(conn, agence, m)["bons"]] for agence in AGENCES}
-    complet = {agence: totaliser(bons[agence], avec_doutes=True) for agence in AGENCES}
-    sans_doute = {agence: totaliser(bons[agence], avec_doutes=False) for agence in AGENCES}
-    ensemble, strict = (_additionner(totaux) for totaux in (complet, sans_doute))
+    return {agence: [bon for m in mois for bon in rejouer_mois(conn, agence, m)["bons"]] for agence in AGENCES}
+
+
+def sans_controles(bons: list[dict]) -> list[dict]:
+    return [bon for bon in bons if bon["type"] != CONTROLE]
+
+
+def ecarts_recents(bons: list[dict]) -> list[dict]:
+    """Bons déjà facturés, trop récents pour être clos, et pourtant comptés."""
+    return [bon for bon in bons if not bon["clos"] and bon["piste"]["classement"] in ("oublie", "a_tort")]
+
+
+def sans_quantite_supposee(totaux: dict[str, float]) -> dict[str, float]:
+    return totaux | {"pieces": 0}
+
+
+def net(totaux: dict[str, float]) -> float:
+    return sum(totaux.values())
+
+
+def apres_decote(totaux: dict[str, float]) -> float:
+    return (1 - DECOTE) * net(totaux)
+
+
+def prudent(totaux: dict[str, float]) -> float:
+    return PART_ENCAISSEE * (totaux["bons"] + totaux["pieces"]) + totaux["a_tort"]
+
+
+SCENARIOS = {f"Net après décote de {DECOTE:.0%}": apres_decote,
+             f"Prudent : {PART_ENCAISSEE:.0%} des sommes dues encaissées, 100% des trop-perçus rendus": prudent}
+
+
+def section_hypothese(conn) -> list[str]:
+    par_agence = bons_de_l_annee(conn)
+    tous = par_agence["idf"] + par_agence["lyon"]
+    return [TITRE, "", "Section écrite par `uv run db/hypothese_annuelle.py`. **Une hypothèse, pas un résultat.**", "",
+            *_perimetre(conn, tous), *_tableau_par_agence(par_agence, tous), *_fourchette_controles(par_agence, tous),
+            *_limites(par_agence["lyon"])]
+
+
+def _perimetre(conn, bons: list[dict]) -> list[str]:
+    mois, recents = douze_derniers_mois(conn), ecarts_recents(bons)
     return [
-        TITRE, "",
-        "Section écrite par `uv run db/hypothese_annuelle.py`. **Une hypothèse, pas un résultat.**", "",
-        f"Interventions de {mois[0]} à {mois[-1]}, montants HT. Un bon de moins de six semaines à la date de l'export",
-        "n'est jamais compté comme un écart, ce qui sous-estime l'année. À l'inverse, une facture de Lyon peut partir jusqu'à",
-        "85 jours après le passage : quelques écarts d'octobre peuvent encore se résorber.", "",
+        f"Interventions de {mois[0]} à {mois[-1]}, montants HT. Un bon de moins de six semaines à la date de l'export n'est",
+        "pas compté tant qu'il n'a pas de facture : elle peut encore partir. S'il en a déjà une, il est comparé comme les",
+        f"autres ; c'est le cas de {len(recents)} bons en écart. Une facture de Lyon peut aussi partir jusqu'à 85 jours après le",
+        "passage : quelques écarts d'octobre peuvent encore se résorber.", ""]
+
+
+def _tableau_par_agence(par_agence: dict[str, list[dict]], tous: list[dict]) -> list[str]:
+    colonnes = [totaliser(bons, avec_doutes=True) for bons in (par_agence["idf"], par_agence["lyon"], tous)]
+    colonnes.append(totaliser(tous, avec_doutes=False))
+    supposees = [sans_quantite_supposee(totaux) for totaux in colonnes]
+    return [
         "| Écart potentiel | Paris | Lyon | Total | dont sans aucun doute à lever |", "|---|---:|---:|---:|---:|",
-        *[f"| {libelle} | {montant(complet['idf'][poste])} | {montant(complet['lyon'][poste])} "
-          f"| {montant(ensemble[poste])} | {montant(strict[poste])} |" for poste, libelle in POSTES.items()],
-        _ligne_net("Net", ensemble, strict),
-        _ligne_net(f"Net après décote de {DECOTE:.0%}", ensemble, strict, 1 - DECOTE),
-        _ligne_net(f"Net après décote de {DECOTE:.0%}, sans aucune pièce à quantité supposée", ensemble | {"pieces": 0},
-                   strict | {"pieces": 0}, 1 - DECOTE), "",
-        "- Le total garde les bons à vérifier (machine non identifiée, durée impossible, absence) avec leur classement",
-        "  probable. La dernière colonne les retire ; elle retire aussi la moitié des sommes à rendre, d'où un net plus haut.",
-        f"- La décote de {DECOTE:.0%} est un choix, pas une mesure. Aucun poste ne prouve une somme récupérable.", ""]
+        *[_ligne(libelle, [totaux[poste] for totaux in colonnes]) for poste, libelle in POSTES.items()],
+        _ligne("**Net**", map(net, colonnes)),
+        *[ligne for libelle, calcul in SCENARIOS.items() for ligne in (
+            _ligne(f"**{libelle}**", map(calcul, colonnes)),
+            _ligne(f"**{libelle}, sans aucune pièce à quantité supposée**", map(calcul, supposees)))], ""]
 
 
-def _additionner(par_agence: dict[str, dict]) -> dict[str, float]:
-    return {poste: sum(totaux[poste] for totaux in par_agence.values()) for poste in POSTES}
+def _fourchette_controles(par_agence: dict[str, list[dict]], tous: list[dict]) -> list[str]:
+    en_ecart = {agence: [bon for bon in bons if bon["type"] == CONTROLE and bon["piste"]["classement"] == "oublie"]
+                for agence, bons in par_agence.items()}
+    euros = {agence: montant(sum(bon["piste"]["euros"] for bon in bons)) for agence, bons in en_ecart.items()}
+    avec, sans = (totaliser(bons, avec_doutes=True) for bons in (tous, sans_controles(tous)))
+    return [
+        "Les contrôles d'étanchéité sont hors du périmètre de départ du contrat (`docs/CONTRAT.md`), mais comptés ci-dessus :",
+        f"{sum(map(len, en_ecart.values()))} bons sans facture retrouvée, {euros['lyon']} à Lyon et {euros['idf']} à Paris. "
+        "Fourchette, les deux agences réunies :", "",
+        "| Scénario | Contrôles | Sans quantité supposée | Avec une unité par quantité supposée |", "|---|---|---:|---:|",
+        *[f"| {libelle} | {controles} | {montant(calcul(sans_quantite_supposee(totaux)))} | {montant(calcul(totaux))} |"
+          for libelle, calcul in SCENARIOS.items() for controles, totaux in (("comptés", avec), ("exclus", sans))], ""]
 
 
-def _ligne_net(libelle: str, ensemble: dict, strict: dict, part: float = 1) -> str:
-    return f"| **{libelle}** | | | {montant(part * sum(ensemble.values()))} | {montant(part * sum(strict.values()))} |"
+def _limites(bons_de_lyon: list[dict]) -> list[str]:
+    du_mois = [bon for bon in bons_de_lyon if bon["date"].startswith(MOIS_DE_PREUVE)]
+    sur_le_mois, sur_l_annee = (-totaliser(du_mois, avec_doutes)["a_tort"] for avec_doutes in (False, True))
+    return [
+        "- **Le mois affiché et l'année ne comptent pas pareil.** Le mois laisse de côté les bons à vérifier (machine non",
+        "  identifiée, durée impossible, absence). L'année les reprend avec leur classement probable. Pour Lyon en",
+        f"  {MOIS_DE_PREUVE}, les trop-perçus passent ainsi de {montant(sur_le_mois, 2)} (le mois) à "
+        f"{montant(sur_l_annee, 2)} (l'année).",
+        "- La dernière colonne du premier tableau retire ces bons, comme le mois. Elle retire aussi la moitié des sommes à",
+        "  rendre, d'où un net plus haut.",
+        f"- La décote de {DECOTE:.0%} réduit aussi les trop-perçus à rendre. Le scénario prudent ne le fait pas.",
+        "- Ces taux sont des choix, pas des mesures. Aucun poste ne prouve une somme récupérable. L'abonnement et le temps",
+        "  de contrôle ne sont pas déduits.", ""]
+
+
+def _ligne(libelle: str, euros: Iterable[float]) -> str:
+    return f"| {libelle} | " + " | ".join(map(montant, euros)) + " |"
 
 
 if __name__ == "__main__":

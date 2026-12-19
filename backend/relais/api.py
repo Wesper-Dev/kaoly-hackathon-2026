@@ -13,10 +13,11 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from relais import facture_electronique, ia, memoire, paiement, suivi
+from relais.export_preuve import exporter_mois
 from relais.modele import charger_dossier, chercher_dossiers
 from relais.preuve import rejouer_mois
 
@@ -27,6 +28,8 @@ MONTANT_MAX = 100_000
 ecritures_recentes: deque[tuple[float, tuple[str, bool]]] = deque()
 
 Nom = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+Agence = Literal["lyon", "idf"]
+Mois = Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]
 Phrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=ia.TEXTE_MAX)]
 
 
@@ -193,6 +196,12 @@ def qui_dautre(correction_id: int):
         return memoire.qui_dautre(conn, correction_id)
 
 
+@app.get("/api/devis/en-attente")
+def lister_devis_en_attente():
+    with memoire.lecture() as conn:
+        return memoire.lister_devis_en_attente(conn)
+
+
 @app.post("/api/dossiers/{dossier_id}/devis/prendre")
 def prendre_devis(dossier_id: str, corps: Signature):
     with memoire.ecriture_signee(corps.auteur) as conn:
@@ -201,10 +210,18 @@ def prendre_devis(dossier_id: str, corps: Signature):
 
 
 @app.get("/api/preuve")
-def prouver(agence: Literal["lyon", "idf"], mois: Annotated[str, Query(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")]):
+def prouver(agence: Agence, mois: Mois):
     """Sans la liste complète des bons, trop lourde pour un téléphone : les exemples suffisent à l'écran."""
     with memoire.lecture() as conn:
         return {cle: valeur for cle, valeur in rejouer_mois(conn, agence, mois).items() if cle != "bons"}
+
+
+@app.get("/api/preuve/export.csv")
+def exporter_preuve(agence: Agence, mois: Mois):
+    with memoire.lecture() as conn:
+        contenu = exporter_mois(conn, agence, mois)
+    return Response(contenu, media_type="text/csv; charset=utf-8",
+                    headers={"Content-Disposition": f'attachment; filename="relais-{agence}-{mois}.csv"'})
 
 
 @app.post("/api/demo/reset")

@@ -71,13 +71,15 @@ export type ResumeDossier = {
 
 export type Dossier = ResumeDossier & {
   contrat: Contrat | null
-  responsable: { nom: string; role: string; depuis?: string } | null
+  responsable: { nom: string; role: string } | null
   evenements: Evenement[]
   facture_historique: { numero: string; total_ht: number; date: string } | null
   facture_preparee: FacturePreparee | null
   demande_devis: { objet: string; transmise_le: string; pris_par: string | null; pris_le: string | null } | null
   ticket: Ticket | null
 }
+
+export type DevisEnAttente = { dossier: string; agence: string; client: { nom: string; ville: string | null }; objet: string; transmise_le: string }
 
 export type Correction = { ligne_id: number; champ: string; valeur: number | string; raison: string; auteur: string }
 
@@ -165,5 +167,7 @@ export const api = {
   adresseExport: (id: string) => '/api' + cheminDossier(id) + '/facture/export.xml',
   cheminPaiement: (id: string) => cheminDossier(id) + '/paiement',
   creerLienPaiement: (id: string) => appeler<Paiement>(cheminDossier(id) + '/paiement/lien', {}),
+  cheminPreuve: (agence: string, mois: string) => '/preuve?' + new URLSearchParams({ agence, mois }),
+  adresseExportPreuve: (agence: string, mois: string) => '/api/preuve/export.csv?' + new URLSearchParams({ agence, mois }),
   remettreAZero: () => appeler<unknown>('/demo/reset', {}),
 }

@@ -70,7 +70,8 @@ def test_suivi_avance_avec_le_dossier(client):
     assert avant["devis"] == "Demande transmise au service devis"
     client.post(f"/api/dossiers/{BON}/devis/prendre", json={"auteur": "Loïc Riviere"})
     apres = suivre(client)
-    assert (apres["responsable"], apres["devis"]) == ("Loïc Riviere", "Demande suivie par Loïc Riviere")
+    assert (apres["responsable"], apres["devis"]) == ("Maxime Rodriguez", "Demande suivie par Loïc Riviere")
+    assert apres["derniere_etape"]["libelle"] == "Demande de devis prise en charge"
     assert apres["maj"] > avant["maj"]
 
 

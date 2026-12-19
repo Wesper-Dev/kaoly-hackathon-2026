@@ -22,8 +22,8 @@ export function Recherche({ lien }: { lien: (id: string) => string }) {
           onChange={(e) => setTexte(e.target.value)}
         />
         <select aria-label="Agence" className="champ min-h-14 sm:w-48" value={agence} onChange={(e) => setAgence(e.target.value)}>
-          <option value="">Paris et Lyon</option>
-          <option value="idf">Paris</option>
+          <option value="">Toutes les agences</option>
+          <option value="idf">Île-de-France</option>
           <option value="lyon">Lyon</option>
         </select>
       </div>

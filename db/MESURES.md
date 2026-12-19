@@ -71,19 +71,37 @@ après. Au 1er décembre, tout ce qui concerne ce mois est donc arrivé.
 
 Section écrite par `uv run db/hypothese_annuelle.py`. **Une hypothèse, pas un résultat.**
 
-Interventions de 2025-12 à 2026-11, montants HT. Un bon de moins de six semaines à la date de l'export
-n'est jamais compté comme un écart, ce qui sous-estime l'année. À l'inverse, une facture de Lyon peut partir jusqu'à
-85 jours après le passage : quelques écarts d'octobre peuvent encore se résorber.
+Interventions de 2025-12 à 2026-11, montants HT. Un bon de moins de six semaines à la date de l'export n'est
+pas compté tant qu'il n'a pas de facture : elle peut encore partir. S'il en a déjà une, il est comparé comme les
+autres ; c'est le cas de 52 bons en écart. Une facture de Lyon peut aussi partir jusqu'à 85 jours après le
+passage : quelques écarts d'octobre peuvent encore se résorber.
 
 | Écart potentiel | Paris | Lyon | Total | dont sans aucun doute à lever |
 |---|---:|---:|---:|---:|
 | Bons sans facture retrouvée, hors pièces à quantité supposée | 44 434 € | 70 054 € | 114 488 € | 108 049 € |
 | Pièces écrites à Lyon, absentes des montants facturés, quantité supposée à 1 | 0 € | 88 109 € | 88 109 € | 81 273 € |
 | Clients sous contrat facturés comme hors contrat, à rendre | -2 198 € | -56 194 € | -58 391 € | -28 113 € |
-| **Net** | | | 144 206 € | 161 210 € |
-| **Net après décote de 30%** | | | 100 944 € | 112 847 € |
-| **Net après décote de 30%, sans aucune pièce à quantité supposée** | | | 39 268 € | 55 956 € |
+| **Net** | 42 236 € | 101 970 € | 144 206 € | 161 210 € |
+| **Net après décote de 30%** | 29 565 € | 71 379 € | 100 944 € | 112 847 € |
+| **Net après décote de 30%, sans aucune pièce à quantité supposée** | 29 565 € | 9 702 € | 39 268 € | 55 956 € |
+| **Prudent : 70% des sommes dues encaissées, 100% des trop-perçus rendus** | 28 906 € | 54 521 € | 83 427 € | 104 413 € |
+| **Prudent : 70% des sommes dues encaissées, 100% des trop-perçus rendus, sans aucune pièce à quantité supposée** | 28 906 € | -7 156 € | 21 750 € | 47 522 € |
 
-- Le total garde les bons à vérifier (machine non identifiée, durée impossible, absence) avec leur classement
-  probable. La dernière colonne les retire ; elle retire aussi la moitié des sommes à rendre, d'où un net plus haut.
-- La décote de 30% est un choix, pas une mesure. Aucun poste ne prouve une somme récupérable.
+Les contrôles d'étanchéité sont hors du périmètre de départ du contrat (`docs/CONTRAT.md`), mais comptés ci-dessus :
+59 bons sans facture retrouvée, 2 634 € à Lyon et 5 655 € à Paris. Fourchette, les deux agences réunies :
+
+| Scénario | Contrôles | Sans quantité supposée | Avec une unité par quantité supposée |
+|---|---|---:|---:|
+| Net après décote de 30% | comptés | 39 268 € | 100 944 € |
+| Net après décote de 30% | exclus | 33 465 € | 95 142 € |
+| Prudent : 70% des sommes dues encaissées, 100% des trop-perçus rendus | comptés | 21 750 € | 83 427 € |
+| Prudent : 70% des sommes dues encaissées, 100% des trop-perçus rendus | exclus | 15 948 € | 77 625 € |
+
+- **Le mois affiché et l'année ne comptent pas pareil.** Le mois laisse de côté les bons à vérifier (machine non
+  identifiée, durée impossible, absence). L'année les reprend avec leur classement probable. Pour Lyon en
+  2026-04, les trop-perçus passent ainsi de 2 660,11 € (le mois) à 5 208,11 € (l'année).
+- La dernière colonne du premier tableau retire ces bons, comme le mois. Elle retire aussi la moitié des sommes à
+  rendre, d'où un net plus haut.
+- La décote de 30% réduit aussi les trop-perçus à rendre. Le scénario prudent ne le fait pas.
+- Ces taux sont des choix, pas des mesures. Aucun poste ne prouve une somme récupérable. L'abonnement et le temps
+  de contrôle ne sont pas déduits.

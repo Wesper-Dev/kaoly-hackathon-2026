@@ -9,7 +9,10 @@ Lancer depuis la racine de `relais/` : `uv run --project backend uvicorn relais.
 - En plus du § 6 : `dossier.ticket`, `ticket.mode` (`ia` ou `secours`, à afficher), `facture_preparee.etat/validee_par/validee_le`.
 - `contrat`, `facture_historique`, `facture_preparee`, `demande_devis` et `ticket` peuvent être `null`.
 - `ticket.pieces[].choix` : au plus 5 références, les plus posées sur ce genre de machine d'abord, quand `reference` vaut `null`. Pour le reste : `GET /api/catalogue?q=`.
-- `responsable.depuis` : heure du « Je prends ». `ligne.correction` : qui a corrigé, quand, pourquoi, même si la correction vient d'un autre dossier.
+- `responsable` : `{id, nom, role}`, jamais modifié par « Je prends ». Le preneur du devis est dans `demande_devis.pris_par` et `pris_le`.
+- `GET /preuve/export.csv?agence=&mois=` : tous les bons du mois, un par ligne, en téléchargement (`;`, virgule décimale, lisible par Excel) ; mêmes contrôles que `/preuve` (422).
+- `GET /devis/en-attente` : demandes sans preneur, la plus ancienne d'abord : `[{dossier, agence, client: {id, nom, ville}, objet, transmise_le}]`. `POST /devis/prendre` : 409 sans demande ou si un autre l'a prise.
+- `ligne.correction` : qui a corrigé, quand, pourquoi, même si la correction vient d'un autre dossier.
 - `facture_preparee.a_verifier` : doutes du moteur à afficher, à régler avant de valider.
 - `auteur` : salarié en poste (nom exact de l'export RH) ou rôle « Technicien », « Comptabilité », « Service devis », « Service client » ; sinon 422.
 - 60 écritures par minute et par adresse, dictées comprises ; au-delà, 429. `POST /demo/reset` : 403 si `RELAIS_DEMO` ne vaut pas 1 (0 par défaut).
@@ -1030,10 +1033,9 @@ Réponse 200 :
  },
  "contrat": null,
  "responsable": {
-  "id": null,
-  "nom": "Loïc Riviere",
-  "role": "devis",
-  "depuis": "2026-12-19T12:36:54.753+00:00"
+  "id": "E152",
+  "nom": "Maxime Rodriguez",
+  "role": "comptabilite"
  },
  "evenements": [
   {
@@ -1089,7 +1091,7 @@ Réponse 200 :
    "type": "prise_en_charge",
    "date": "2026-12-19T12:36:54.753+00:00",
    "auteur": "Loïc Riviere",
-   "texte": "Loïc Riviere prend le dossier",
+   "texte": "Loïc Riviere prend la demande de devis",
    "source": "Relais"
   }
  ],
@@ -1221,15 +1223,14 @@ Réponse 200 :
   "source": "interventions/interventions_lyon.csv, ligne 1072"
  },
  "prochaine_action": {
-  "libelle": "Rédiger le devis",
-  "role": "devis"
+  "libelle": "Émettre la facture validée",
+  "role": "comptabilite"
  },
  "contrat": null,
  "responsable": {
-  "id": null,
-  "nom": "Loïc Riviere",
-  "role": "devis",
-  "depuis": "2026-12-19T12:36:54.753+00:00"
+  "id": "E152",
+  "nom": "Maxime Rodriguez",
+  "role": "comptabilite"
  },
  "evenements": [
   {
@@ -1285,7 +1286,7 @@ Réponse 200 :
    "type": "prise_en_charge",
    "date": "2026-12-19T12:36:54.753+00:00",
    "auteur": "Loïc Riviere",
-   "texte": "Loïc Riviere prend le dossier",
+   "texte": "Loïc Riviere prend la demande de devis",
    "source": "Relais"
   },
   {
@@ -1430,7 +1431,7 @@ Réponse 200 :
   "date": "2026-12-19T12:36:54.798+00:00"
  },
  "prochaine_etape": "Votre facture est vérifiée : la comptabilité doit l'émettre",
- "responsable": "Loïc Riviere",
+ "responsable": "Maxime Rodriguez",
  "devis": "Demande suivie par Loïc Riviere",
  "maj": "2026-12-19T12:36:54.798+00:00"
 }

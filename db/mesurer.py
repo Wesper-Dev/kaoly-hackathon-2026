@@ -8,16 +8,14 @@ import random
 from collections import Counter
 
 from build_db import BASE, montants_possibles
-from hypothese_annuelle import montant, section_hypothese
+from hypothese_annuelle import MOIS_DE_PREUVE, montant, section_hypothese
 from relais.connecteurs.rapprochement import Bon, FactureSansReference, rapprocher
 from relais.modele import ouvrir
-from relais.preuve import CLASSES, TOLERANCE_EUROS, rejouer_mois
+from relais.preuve import CLASSES, LIBELLES, TOLERANCE_EUROS, rejouer_mois
 from relais.regles.tarif import TAUX_TVA
 
-MOIS_DE_PREUVE = "2026-04"
 MOIS_CLOS = ["2025-12"] + [f"2026-{mois:02d}" for mois in range(1, 10)]
 TIRAGES = 3
-LIBELLES = {"juste": "juste", "oublie": "écart potentiel", "a_tort": "facturé à tort", "a_revoir": "à revoir"}
 
 
 def pourcentage(nombre: int, sur: int) -> str:

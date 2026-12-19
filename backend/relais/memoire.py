@@ -22,7 +22,7 @@ POSTES_DE_FACTURATION = ("Assistante facturation", "Comptable", "Comptable (agen
 
 TABLES = """
 CREATE TABLE IF NOT EXISTS dossier (
-  id TEXT PRIMARY KEY REFERENCES intervention(id), responsable_nom TEXT, responsable_depuis TEXT, maj TEXT NOT NULL
+  id TEXT PRIMARY KEY REFERENCES intervention(id), maj TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS evenement (
   id INTEGER PRIMARY KEY, dossier_id TEXT NOT NULL REFERENCES intervention(id), type TEXT NOT NULL, date TEXT NOT NULL,
@@ -157,21 +157,14 @@ def lire_dossier(conn, dossier_id: str) -> dict:
     exiger_dossier(conn, dossier_id)
     dossier = charger_dossier(conn, dossier_id)
     ecrit = conn.execute("SELECT * FROM dossier WHERE id = ?", (dossier_id,)).fetchone()
-    devis = lire_devis(conn, dossier_id)
     dossier |= {
         "evenements": dossier["evenements"] + lire_evenements(conn, dossier_id),
         "facture_preparee": lire_facture(conn, dossier_id),
-        "demande_devis": devis,
+        "demande_devis": lire_devis(conn, dossier_id),
         "ticket": lire_ticket(conn, dossier_id),
     }
     if ecrit:
         dossier["maj"] = ecrit["maj"]
-    if ecrit and ecrit["responsable_nom"]:
-        dossier["responsable"] = {"id": None, "nom": ecrit["responsable_nom"], "role": "devis",
-                                  "depuis": ecrit["responsable_depuis"]}
-    if devis and dossier["etat"] in ("facture_validee", "paye"):
-        libelle = "Rédiger le devis" if devis["pris_par"] else "Prendre la demande de devis"
-        dossier["prochaine_action"] = {"libelle": libelle, "role": "devis"}
     return dossier
 
 
@@ -194,6 +187,17 @@ def lire_devis(conn, dossier_id: str) -> dict | None:
     ligne = conn.execute("SELECT * FROM demande_devis WHERE dossier_id = ?", (dossier_id,)).fetchone()
     return ligne and {"objet": ligne["objet"], "etat": "prise" if ligne["pris_par"] else "transmise",
                       **{cle: ligne[cle] for cle in ("transmise_le", "pris_par", "pris_le")}}
+
+
+def lister_devis_en_attente(conn) -> list[dict]:
+    """Demandes que personne n'a prises, la plus ancienne d'abord."""
+    lignes = conn.execute(
+        """SELECT d.dossier_id, i.agence, d.objet, d.transmise_le, c.id, c.nom, c.ville
+           FROM demande_devis d JOIN intervention i ON i.id = d.dossier_id JOIN client c ON c.id = i.client_id
+           WHERE d.pris_par IS NULL ORDER BY d.transmise_le, d.dossier_id""")
+    return [{"dossier": ligne["dossier_id"], "agence": ligne["agence"],
+             "client": {cle: ligne[cle] for cle in ("id", "nom", "ville")},
+             "objet": ligne["objet"], "transmise_le": ligne["transmise_le"]} for ligne in lignes]
 
 
 def lire_facture(conn, dossier_id: str) -> dict:
@@ -256,9 +260,10 @@ def enregistrer_ticket(conn, dossier_id: str, ticket: dict, auteur: str) -> None
     date = noter(conn, dossier_id, "compte_rendu", auteur, resumer_ticket(ticket) + sans_facture)
     conn.execute("UPDATE ticket SET date = ? WHERE id = ?", (date, numero))
     avancer_apres_ticket(conn, dossier_id, facture)
-    conn.execute("DELETE FROM demande_devis WHERE dossier_id = ? AND pris_par IS NULL", (dossier_id,))
     if ticket["demande_devis"]:
         transmettre_devis(conn, dossier_id, ticket["demande_devis"]["objet"], auteur)
+    else:
+        conn.execute("DELETE FROM demande_devis WHERE dossier_id = ? AND pris_par IS NULL", (dossier_id,))
 
 
 def avancer_apres_ticket(conn, dossier_id: str, facture: dict) -> None:
@@ -337,18 +342,16 @@ def valider_facture(conn, dossier_id: str, auteur: str, points_regles: list[str]
 
 
 def prendre(conn, dossier_id: str, auteur: str) -> None:
-    """Le premier qui clique devient responsable du dossier et de sa demande de devis."""
+    """Le premier qui clique prend la demande de devis ; le dossier garde son responsable."""
     exiger_dossier(conn, dossier_id)
-    ecrit = conn.execute("SELECT responsable_nom FROM dossier WHERE id = ?", (dossier_id,)).fetchone()
-    deja = ecrit and ecrit["responsable_nom"]
     devis = lire_devis(conn, dossier_id)
-    if deja and deja != auteur:
-        raise Conflit(f"Déjà pris par {deja}")
-    if deja and not (devis and devis["pris_par"] is None):
+    if devis is None:
+        raise Conflit("Aucune demande de devis à prendre sur ce dossier")
+    if devis["pris_par"] == auteur:
         return
-    date = noter(conn, dossier_id, "prise_en_charge", auteur, f"{auteur} prend le dossier")
-    conn.execute("UPDATE dossier SET responsable_nom = ?, responsable_depuis = coalesce(responsable_depuis, ?) WHERE id = ?",
-                 (auteur, date, dossier_id))
+    if devis["pris_par"]:
+        raise Conflit(f"Déjà pris par {devis['pris_par']}")
+    date = noter(conn, dossier_id, "prise_en_charge", auteur, f"{auteur} prend la demande de devis")
     conn.execute("UPDATE demande_devis SET pris_par = ?, pris_le = ? WHERE dossier_id = ?", (auteur, date, dossier_id))
 
 

@@ -14,6 +14,8 @@ DELAI_DE_CLOTURE = timedelta(weeks=6)
 DOUTES_A_REVOIR = {"DUREE_INVALIDE", "MACHINE_NON_IDENTIFIEE", "ABSENCE_HORS_DEPANNAGE"}
 EXEMPLES_PAR_CLASSE = 5
 CLASSES = ("juste", "oublie", "a_tort", "a_revoir")
+LIBELLES = {"juste": "juste", "oublie": "écart potentiel", "a_tort": "facturé à tort", "a_revoir": "à revoir",
+            "exclus": "hors calcul"}
 
 
 @dataclass(frozen=True)
@@ -59,9 +61,14 @@ def _classer_sans_facture(du: float, clos: bool) -> Classement:
     return Classement("oublie", "écart potentiel : aucune facture retrouvée", du)
 
 
-def rejouer_mois(conn, agence: str, mois: str) -> dict:
+def rejouer_bons(conn, agence: str, mois: str) -> list[dict]:
+    """Tous les bons du mois avec leur verdict, y compris les exclus."""
     export = date.fromisoformat(conn.execute("SELECT valeur FROM meta WHERE cle = 'date_export'").fetchone()[0])
-    bons = [_rejouer_bon(conn, ligne, export) for ligne in _interventions_faites(conn, agence, mois)]
+    return [_rejouer_bon(conn, ligne, export) for ligne in _interventions_faites(conn, agence, mois)]
+
+
+def rejouer_mois(conn, agence: str, mois: str) -> dict:
+    bons = rejouer_bons(conn, agence, mois)
     retenus = [bon for bon in bons if bon["classement"] != "exclus"]
     return {
         "agence": agence, "mois": mois, "total": len(bons), "exclus": _compter_exclus(bons),
@@ -92,7 +99,8 @@ def _rejouer_bon(conn, ligne, export: date) -> dict:
     calcul = etablir_facture(passage)
     doutes = [doute["texte"] for doute in calcul["a_verifier"] if doute["code"] in DOUTES_A_REVOIR]
     du, du_saisi = calcul["total_ht"], etablir_facture(_sans_pieces_ecrites(passage))["total_ht"]
-    piste = _classer_passage(conn, passage, du, du_saisi, facture, clos=export - passage.jour > DELAI_DE_CLOTURE)
+    clos = export - passage.jour > DELAI_DE_CLOTURE
+    piste = _classer_passage(conn, passage, du, du_saisi, facture, clos)
     resultat = Classement("a_revoir", doutes[0], facture.montant if facture else du) if doutes else piste
     return {
         "id": passage.id, "client": ligne["client"], "type": passage.type, "date": passage.jour.isoformat(),
@@ -100,7 +108,7 @@ def _rejouer_bon(conn, ligne, export: date) -> dict:
         "montant_du_saisi": du_saisi, "part_supposee": arrondir(du - du_saisi), "piste": asdict(piste),
         "montant_facture": facture.montant if facture else None,
         "facture": facture.numero if facture else None,
-        "rapprochement": facture.rapprochement if facture else None, "calculable": not doutes,
+        "rapprochement": facture.rapprochement if facture else None, "calculable": not doutes, "clos": clos,
         "sous_contrat": est_en_vigueur(passage.contrat, passage.jour), "compte_rendu": ligne["compte_rendu"],
     }
 

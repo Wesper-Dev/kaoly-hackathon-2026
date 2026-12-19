@@ -149,7 +149,7 @@ def test_paiement_recu_une_seule_fois(client, stripe, horloge):
     dossier = client.get(f"/api/dossiers/{BON}").json()
     assert dossier["etat"] == "paye"
     assert [e["texte"] for e in dossier["evenements"] if e["type"] == "paiement"] == ["Paiement reçu (mode test)"]
-    assert dossier["prochaine_action"]["libelle"] == "Prendre la demande de devis"
+    assert dossier["prochaine_action"]["libelle"] == "Aucune : facture réglée"
     assert client.post(LIEN).status_code == 409
 
 

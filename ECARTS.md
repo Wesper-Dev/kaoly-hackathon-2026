@@ -14,7 +14,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   `data/documents/`, jamais recopiés dans le code.
 - **`planning`** contient les passages planifiés. Les présences des techniciens ne sont pas chargées : rien ne les utilise.
 - **Fichiers ajoutés** : `backend/relais/passage.py` (données d'un passage et leur lecture, pour garder `regles/` sans accès
-  à la base hors du point d'entrée du § 13), `connecteurs/commun.py`, `connecteurs/rapprochement.py`, `db/mesurer.py`.
+  à la base hors du point d'entrée du § 13), `connecteurs/commun.py`, `connecteurs/rapprochement.py`, `db/mesurer.py`,
+  `db/hypothese_annuelle.py`, `backend/relais/export_preuve.py` (tous les bons d'un mois en CSV, pour la comptable).
 - **Facture préparée** : champ `a_verifier` en plus, et lignes à 0 € pour montrer ce que le contrat inclut.
 - **Rejeu** : « toutes les interventions terminées » inclut les clients absents, qui peuvent être facturés. Les
   passages annulés sont exclus.
@@ -42,9 +43,11 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   jour des corrections.
 - **`intervention.etat` est mis à jour dans la copie de travail** (`facture_a_valider`, puis `facture_validee`) : la
   recherche, le responsable et la prochaine action restent justes sans règle en double.
-- **`dossier.responsable_nom` remplace `responsable_id`** : sans compte utilisateur, « Je prends » signe d'un nom libre.
-- **« Je prends » fonctionne sans demande de devis** : la démo (§ 2) commence par ce geste, avant la dictée. Une demande
-  transmise ensuite reste à prendre.
+- **« Je prends » ne change pas le responsable du dossier** : il ne prend que la demande de devis (`demande_devis.pris_par`). Le
+  dossier garde son responsable (technicien, puis comptabilité), calculé depuis son état ; `dossier.responsable_id` n'existe
+  donc pas. Sans demande de devis, « Je prends » répond 409, contrairement au § 2 qui commence par ce geste.
+- **Route ajoutée : `GET /api/devis/en-attente`**, demandes sans preneur, la plus ancienne d'abord. Une demande redite garde sa
+  date ; elle disparaît si un nouveau compte rendu ne la contient plus.
 - **Portée d'une correction** : une quantité ne vaut que dans son dossier ; un prix de pièce vaut pour la même ligne du
   catalogue, partout ; un autre prix vaut chez le même client. `qui-dautre` ne compte que les dossiers encore à valider.
 - **Route ajoutée : `GET /api/catalogue?q=`**, demandée par la session pilote. Le ticket porte aussi `mode`,

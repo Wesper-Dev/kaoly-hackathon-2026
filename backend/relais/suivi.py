@@ -35,7 +35,7 @@ ETAPES = {
     "facture": "Facture émise",
     "compte_rendu": "Compte rendu du technicien enregistré",
     "devis": "Demande de devis transmise",
-    "prise_en_charge": "Dossier pris en charge",
+    "prise_en_charge": "Demande de devis prise en charge",
     "validation": "Facture vérifiée",
     "paiement": "Paiement reçu",
 }

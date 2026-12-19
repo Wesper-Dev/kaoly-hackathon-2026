@@ -43,19 +43,26 @@ function DossierOuvert({ id }: { id: string }) {
   )
 }
 
-function Temoin({ dossier: { responsable, prochaine_action, maj } }: { dossier: Dossier }) {
+function Temoin({ dossier: { responsable, prochaine_action, demande_devis, maj } }: { dossier: Dossier }) {
   return (
-    <dl className="grid gap-x-8 gap-y-4 rounded-xl bg-relais p-5 text-white sm:grid-cols-[1fr_1fr_auto] sm:p-6">
+    <dl className="grid gap-x-8 gap-y-4 rounded-xl bg-relais p-5 text-white sm:grid-cols-2 sm:p-6 lg:flex lg:justify-between">
       <div>
         <dt className="text-sm text-white/80">Responsable du dossier</dt>
         <dd className="text-2xl font-bold">{responsable?.nom ?? 'Personne pour le moment'}</dd>
-        {responsable && <dd className="text-white/80">{libelle(responsable.role)}{responsable.depuis && `, depuis le ${enDate(responsable.depuis)}`}</dd>}
+        {responsable && <dd className="text-white/80">{libelle(responsable.role)}</dd>}
       </div>
       <div>
         <dt className="text-sm text-white/80">Prochaine action</dt>
         <dd className="text-2xl font-bold">{prochaine_action?.libelle ?? 'Aucune, le dossier est à jour'}</dd>
         {prochaine_action && <dd className="text-white/80">{libelle(prochaine_action.role)}</dd>}
       </div>
+      {demande_devis && (
+        <div>
+          <dt className="text-sm text-white/80">Preneur du devis</dt>
+          <dd className="text-2xl font-bold">{demande_devis.pris_par ?? 'Personne pour le moment'}</dd>
+          {demande_devis.pris_le && <dd className="text-white/80">depuis le {enDate(demande_devis.pris_le)}</dd>}
+        </div>
+      )}
       <div>
         <dt className="text-sm text-white/80">Mis à jour</dt>
         <dd className="tabular-nums">{enDate(maj)}</dd>

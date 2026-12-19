@@ -29,8 +29,8 @@ did 14 browser tests run against the Docker image.
 | "Missed" was too strong for the closed month. Out of €9,259, €5,751.73 rests on a quantity we assumed to be one. The exports hold invoice totals, not lines, so a missing part is inferred | README: now "potential gaps to check", with the assumed share stated |
 | Agreement with past invoices was measured on the parts already typed in, and the README did not say so | README: scope stated, with the lower figure that includes parts read from the text |
 | "Coverage" includes some jobs that still end up in review | README: wording corrected |
-| The yearly €116k, €89k and €60k came from an earlier analysis whose scripts were not in this repository | Recomputed by a script in the repository, `db/hypothese_annuelle.py`: €114k, €88k and €58k. Our single figure of €100k is now a range, €39k to €101k, because most of it depends on assumed quantities |
-| A quote request is recorded on the job. No separate queue or notification exists | README: wording corrected |
+| The yearly €116k, €89k and €60k came from an earlier analysis whose scripts were not in this repository | Recomputed by a script in the repository, `db/hypothese_annuelle.py`: €114k, €88k and €58k. Our single figure of €100k is now a range, €33k to €95k without leak checks, because most of it depends on assumed quantities |
+| A quote request is recorded on the job. No separate queue or notification exists | **Partly fixed.** The home page now lists requests nobody has taken. There is still no notification |
 | A price corrected on another job is applied while the screen still cites the catalogue | **Partly fixed.** The line now shows who corrected it, when, why and the former price. A job already invoiced still reads "matches the calculation" after such a correction, which is wrong |
 | The tracking page says the invoice "will be sent to you", even when nothing is due. Relais does not send invoices | **Fixed.** The page now says accounting has to issue it |
 | The CI file existed but was not committed | **Open** |

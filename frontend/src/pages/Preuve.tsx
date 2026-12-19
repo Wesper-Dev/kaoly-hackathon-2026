@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import type { BonRejoue, Classe, Preuve, Sante, Taux } from '../api.ts'
+import { api, type BonRejoue, type Classe, type Preuve, type Sante, type Taux } from '../api.ts'
 import { useLecture } from '../donnees.ts'
 import { enEuros, enJour, enMois, enNombre, enPourcent, libelle } from '../libelles.ts'
 import { Alerte, Chargement, Titre } from '../ui.tsx'
@@ -10,6 +10,7 @@ const CLOTURE_JOURS = 42
 const MOIS_PROPOSES = 12
 /** Mois retenu pour la démonstration : les bons de Lyon saisis avec retard y sont arrivés. */
 const MOIS_PAR_DEFAUT = '2026-04'
+const AGENCES = ['lyon', 'idf']
 
 function moisClos(dateBase: string): string[] {
   const limite = new Date(dateBase.slice(0, 10) + 'T00:00:00Z')
@@ -23,60 +24,67 @@ export function PagePreuve() {
   const { donnees: sante, erreur } = useLecture<Sante>('/sante')
   const proposes = sante ? moisClos(sante.date_base) : []
   const mois = parametres.get('mois') ?? MOIS_PAR_DEFAUT
+  const agence = parametres.get('agence') ?? AGENCES[0]
   return (
     <>
       <Titre aide="Toutes les interventions terminées du mois sont recalculées, puis comparées aux factures réellement émises.">
-        Un mois clos à Lyon, refait en entier
+        Un mois clos, refait en entier
       </Titre>
       {erreur && <Alerte>{erreur.message}</Alerte>}
       {!sante && !erreur && <Chargement quoi="des mois clos" />}
       {sante && (
         <>
-          <label className="flex flex-wrap items-center gap-3 font-semibold">
-            Mois
-            <select className="champ w-auto" value={mois} onChange={(e) => setParametres({ mois: e.target.value })}>
-              {[...new Set([mois, ...proposes])].sort().reverse().map((m) => <option key={m} value={m}>{enMois(m)}</option>)}
-            </select>
-          </label>
-          <p className="mt-2 mb-8 text-gris">Les mois récents ne sont pas définitifs : des bons de Lyon sont saisis avec retard.</p>
-          <MoisRejoue key={mois} mois={mois} />
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            <label className="flex items-center gap-3 font-semibold">
+              Agence
+              <select className="champ w-auto" value={agence} onChange={(e) => setParametres({ agence: e.target.value, mois })}>
+                {AGENCES.map((a) => <option key={a} value={a}>{libelle(a)}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-3 font-semibold">
+              Mois
+              <select className="champ w-auto" value={mois} onChange={(e) => setParametres({ agence, mois: e.target.value })}>
+                {[...new Set([mois, ...proposes])].sort().reverse().map((m) => <option key={m} value={m}>{enMois(m)}</option>)}
+              </select>
+            </label>
+          </div>
+          {agence === 'lyon' && <p className="mt-2 text-gris">Les mois récents ne sont pas définitifs : des bons de Lyon sont saisis avec retard.</p>}
+          <MoisRejoue key={agence + mois} agence={agence} mois={mois} />
         </>
       )}
     </>
   )
 }
 
-function MoisRejoue({ mois }: { mois: string }) {
-  const { donnees: preuve, erreur } = useLecture<Preuve>('/preuve?' + new URLSearchParams({ agence: 'lyon', mois }))
+function MoisRejoue({ agence, mois }: { agence: string; mois: string }) {
+  const { donnees: preuve, erreur } = useLecture<Preuve>(api.cheminPreuve(agence, mois))
   if (erreur) return <Alerte>{erreur.message}</Alerte>
   if (!preuve) return <Chargement quoi="du mois recalculé" />
   if (preuve.total === 0) return <p className="text-gris">Aucune intervention terminée ce mois-là.</p>
-  return <Resultat preuve={preuve} />
+  return (
+    <div className="mt-8 space-y-12">
+      <Resultat preuve={preuve} />
+      <a className="bouton-clair" href={api.adresseExportPreuve(agence, mois)} download>Télécharger la liste complète (CSV)</a>
+      <Exemples exemples={preuve.exemples} />
+    </div>
+  )
 }
 
 const CLASSES: Classe[] = ['juste', 'oublie', 'a_tort', 'a_revoir']
 
 function Resultat({ preuve }: { preuve: Preuve }) {
-  const { couverture, justesse, euros, oublie } = preuve
+  const { couverture, justesse } = preuve
   return (
-    <div className="space-y-12">
-      <dl className="grid gap-8 md:grid-cols-3">
+    <>
+      <dl className="grid gap-8 md:grid-cols-2">
         <Mesure nom="Couverture" {...couverture}>bons relevant de la grille, calculés sans revue humaine</Mesure>
         <Mesure nom="Justesse" {...justesse.ensemble}>factures émises retrouvées à 1 € près, avec les seules pièces saisies à l'époque</Mesure>
-        <div className="border-t-4 border-alerte pt-3">
-          <dt className="font-semibold">Écarts potentiels</dt>
-          <dd className="text-3xl font-bold tabular-nums">{enEuros(euros.oublie_quantite_ecrite)} <span className="block text-base font-normal text-gris">à quantité écrite</span></dd>
-          <dd className="mt-2 text-3xl font-bold tabular-nums">{enEuros(euros.oublie_quantite_supposee)} <span className="block text-base font-normal text-gris">à quantité supposée : le bon cite la pièce sans dire combien, une seule est comptée</span></dd>
-          <dd className="mt-3 text-gris">
-            {enNombre(oublie)} bons à contrôler : {enEuros(euros.oublie_bons)} sans facture retrouvée, {enEuros(euros.oublie_pieces)} de pièces écrites mais absentes du total facturé
-          </dd>
-        </div>
       </dl>
+      <AControler preuve={preuve} />
       <JustesseParContrat justesse={justesse} />
       <Classement preuve={preuve} />
       <FauxPositifs {...preuve.faux_positifs_ecartes} />
-      <Exemples exemples={preuve.exemples} />
-    </div>
+    </>
   )
 }
 
@@ -88,6 +96,41 @@ function Mesure({ nom, nombre, sur, taux, children }: Taux & { nom: string; chil
       <dd className="mt-2 text-gris">{enNombre(nombre)} sur {enNombre(sur)} {children}</dd>
     </div>
   )
+}
+
+function AControler({ preuve: { euros, oublie, a_tort, a_revoir } }: { preuve: Preuve }) {
+  return (
+    <section>
+      <h2 className="text-xl font-bold">À contrôler par la comptabilité</h2>
+      <dl className="mt-4 grid gap-8 md:grid-cols-3">
+        <Alertes nom="Écarts potentiels" bons={oublie}>
+          <Montant euros={euros.oublie_quantite_ecrite}>sans quantité supposée</Montant>
+          <Montant euros={euros.oublie_quantite_supposee}>à quantité supposée : le bon cite la pièce sans dire combien, une seule est comptée</Montant>
+          <dd className="text-gris">{enEuros(euros.oublie_bons)} sans facture retrouvée, {enEuros(euros.oublie_pieces)} de pièces écrites mais absentes du total facturé</dd>
+        </Alertes>
+        <Alertes nom="Trop-facturations possibles" bons={a_tort}>
+          <Montant euros={euros.a_tort}>facturés comme hors contrat à des clients sous contrat</Montant>
+        </Alertes>
+        <Alertes nom="À revoir" bons={a_revoir}>
+          <Montant euros={euros.a_revoir}>sur ces bons, que Relais ne sait pas trancher seul</Montant>
+        </Alertes>
+      </dl>
+    </section>
+  )
+}
+
+function Alertes({ nom, bons, children }: { nom: string; bons: number; children: ReactNode }) {
+  return (
+    <div className="space-y-3 border-t-4 border-alerte pt-3">
+      <dt className="font-semibold">{nom}</dt>
+      <dd className="text-5xl font-bold tabular-nums">{enNombre(bons)} <span className="text-base font-normal text-gris">{bons > 1 ? 'bons' : 'bon'}</span></dd>
+      {children}
+    </div>
+  )
+}
+
+function Montant({ euros, children }: { euros: number; children: ReactNode }) {
+  return <dd className="text-2xl font-bold tabular-nums">{enEuros(euros)} <span className="block text-base font-normal text-gris">{children}</span></dd>
 }
 
 function JustesseParContrat({ justesse: { hors_contrat, sous_contrat } }: { justesse: Preuve['justesse'] }) {

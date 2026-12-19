@@ -1,5 +1,5 @@
 const LIBELLES: Record<string, string> = {
-  idf: 'Paris',
+  idf: 'Île-de-France',
   comptabilite: 'Comptabilité',
   devis: 'Service devis',
   planifie: 'Planifié',
@@ -11,7 +11,7 @@ const LIBELLES: Record<string, string> = {
   quantite: 'Quantité',
   prix_unitaire: 'Prix unitaire HT',
   oublie: 'Écart potentiel',
-  a_tort: 'Facturé à tort',
+  a_tort: 'Trop-facturation possible',
   a_revoir: 'À revoir',
   faux_positif_ecarte: 'Faux positif écarté',
   preventive: 'Visite préventive',

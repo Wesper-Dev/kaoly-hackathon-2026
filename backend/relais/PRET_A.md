@@ -8,6 +8,7 @@ Construire la base : `uv run db/build_db.py` (environ 3 s, résultat identique �
 | `relais.modele.charger_dossier(conn, id)` | prête ; `LookupError` si le dossier n'existe pas |
 | `relais.modele.chercher_dossiers(conn, q, agence, etat, limite)` | prête ; sans accent ni casse, tous les mots exigés |
 | `relais.regles.calculer_facture(conn, id, ticket, corrections)` | prête |
+| `relais.export_preuve.exporter_mois(conn, agence, mois)` | prête ; texte CSV de tous les bons du mois, hors calcul compris |
 | `relais.preuve.rejouer_mois(conn, agence, mois)` | prête ; mois conseillé pour `/preuve` : `lyon`, `2026-04` |
 
 ## À savoir

@@ -1,7 +1,7 @@
 # Relais — Brévane 2.0
 
-> **Every customer job at Brévane crosses eight departments and belongs to nobody. Relais gives each job one owner and
-> carries it to an approved invoice.**
+> **Who checks that the part on the work order is on the invoice? Relais gives each Brévane job one owner and carries it to an
+> approved invoice.**
 
 | | |
 |---|---|
@@ -70,7 +70,7 @@ flowchart TD
   model family does not share the first one's blind spots.
 - **Parallelism.** Four build agents work at the same time in separate folders, from one written contract:
   [`SPEC.md`](SPEC.md).
-- **Verification.** Tests come before code, and the oracle is the set of invoices Brévane really issued in the exports.
+- **Verification.** Tests come before code, and we compare each calculation with the amount issued in the exports.
   One agent's only job was to prove our findings wrong.
 
 ## The problem
@@ -95,29 +95,30 @@ A dashboard would show the loss a month later. Relais acts when the technician c
 
 ## The product
 
-1. **One job, one owner.** Everyone opens the same page: customer, machine, contract, timeline, next action, owner. When
-   someone clicks "Je prends", the others see it without reloading.
-2. **The technician talks for 30 seconds.** Relais turns the French dictation into parts fitted, parts to order and
-   duration. Anything uncertain is sent back as a question. The technician confirms.
+1. **One job, one owner.** Everyone opens the same page: customer, machine, contract, timeline, next action, owner. A quote request
+   has its own taker: when someone clicks "Je prends", the others see that name without reloading, and the job keeps its owner.
+2. **The technician describes the job, reviews and confirms.** Relais turns the French dictation into parts fitted, parts to order and
+   duration. Anything uncertain is sent back as a question.
 3. **Relais prepares the invoice.** Every line shows its rule and its source: the machine, the dated contract, the rate card.
-4. **Accounting approves or corrects.** A correction is signed and dated. A corrected price is
+4. **Accounting approves or corrects.** Each entry is dated, under the name of the profile picked on screen. A corrected price is
    reused on the next jobs; a corrected quantity stays in its own job.
-5. **A quote request in the dictation is recorded on the job at once**, ready for the quotes desk to take. There is no separate
-   queue or notification yet.
+5. **A quote request in the dictation is recorded on the job at once**, ready for the quotes desk to take. The home page
+   lists requests nobody has taken, oldest first. Nobody is notified yet.
 
 **The AI understands and writes. It never computes an amount.** Amounts come from Python rules. Nothing goes to a customer
 without a human approving it.
 
 ## Try it in 60 seconds
 
-1. Open the live app (TODO: URL) and search for `LY25-0646`. Relais shows the invoice it prepares, with the rule behind each
-   line. Reveal the original invoice: €86.
-2. On the technician screen, pick « Technicien » under « Je suis » and type or dictate: *« Un compresseur hermétique
-   remplacé, référence COMP-KAL-100, une heure sur place, ça marche. Le client veut un devis pour changer la vitrine. »*
-3. Read what Relais understood, tick any point it asks you to check, then confirm. Leave out a detail, such as the quantity,
-   and Relais asks for it.
-4. Open the job in two windows. In one, pick « Service devis » and click « Je prends ». The other updates by itself.
-5. Pick « Comptabilité », then approve or correct the invoice.
+1. Open the live app (TODO: URL) and search for `LY25-0646`. Relais proposes €1,244.52, with the rule behind each line, and asks
+   you to check the quantity. Reveal the original invoice: €86. It was paid long ago, so this only shows the gap.
+2. Now a job with no invoice yet: `PLAN-2026-0182`, a dishwasher under contract. On the technician screen, type or dictate a
+   made-up visit: *« Une pompe de vidange Vulcane 107 à commander. Une heure sur place. Panne non résolue. Le client veut un devis
+   pour une machine neuve. »* Review and confirm: nothing to bill.
+3. Dictate again on the same job, this time with *« remplacée »* and *« Ça marche »*. The invoice becomes €126.01: the contract
+   covers the visit and the labour, not the part. Use your own words if you prefer.
+4. Pick « Comptabilité », then approve or correct the invoice.
+5. Open the job in two windows. In one, pick « Service devis » and click « Je prends ». The other updates by itself.
 6. Open `/preuve`: Lyon, April 2026, replayed from every completed job.
 
 If the AI provider is unreachable, Relais falls back to a rule-based parser and says so on screen (« mode secours »).
@@ -135,7 +136,7 @@ come from `GET /api/preuve?agence=lyon&mois=2026-04`; the `/preuve` page compute
 | Left for a person to review | 73 | 7,248 |
 | Excluded: preventive visits, installations, nothing to bill | 115 | |
 
-- **These are gaps to check, not proven losses.** Of the €9,258.87, €3,507.14 rests on what is written and €5,751.73
+- **These are gaps to check, not proven losses.** Of the €9,258.87, €3,507.14 does not depend on an assumed quantity and €5,751.73
   (35 jobs) assumes a quantity of one, because the work order gives none. The exports hold invoice totals, not invoice lines, so a missing part is inferred from the amount.
 - **False alarms ruled out: 52 jobs, €11,115.** Their invoice exists but carries no work-order reference. A plain join would
   have flagged them. Example: `LY26-5876`, found on invoice `LY-F2026-01086`.
@@ -154,11 +155,13 @@ All measurements, and how the matching was tested by hiding known references: [`
 | On `LY25-0646`, the work order says the compressor was replaced, and the €86 invoice only covers one hour of labour | `backend/relais/regles/facture.py` | `test_regles_cas_reels.py` | `GET /api/dossiers/LY25-0646` |
 | Every line carries its rule and its source | `backend/relais/regles/registre.py` | `test_regles.py` | `GET /api/dossiers/LY25-0646/facture` |
 | A closed month is replayed from all completed jobs | `backend/relais/preuve.py` | `test_preuve.py` | `GET /api/preuve?agence=lyon&mois=2026-04` |
+| Accounting can download every job of the month as CSV, with its verdict and reason | `backend/relais/export_preuve.py` | `test_preuve_export.py` | `GET /api/preuve/export.csv?agence=lyon&mois=2026-04` |
+| Quote requests nobody has taken are listed, oldest first | `backend/relais/memoire.py` | `test_api.py` | `GET /api/devis/en-attente` |
 | Parts to order are never billed | `backend/relais/ia.py` | `test_ia.py` | `POST /api/dictee` |
 | The AI cannot put an amount on a ticket | `backend/relais/ia.py` | `test_ia.py`, `test_api.py` | `POST /api/dossiers/{id}/ticket` |
 | Without an AI key the app still works, and says so | `backend/relais/ia.py` | `test_ia.py` | `GET /api/sante`, field `mode_ia` |
-| A correction is signed and dated, and a corrected price is reused on other jobs | `backend/relais/memoire.py` | `test_memoire.py` | `POST /api/dossiers/{id}/facture/corriger` |
-| If two people click « Je prends » together, only one gets the job | `backend/relais/memoire.py` | `test_api.py` | `POST /api/dossiers/{id}/devis/prendre` |
+| A correction is dated under the chosen profile's name, and a corrected price is reused on other jobs | `backend/relais/memoire.py` | `test_memoire.py` | `POST /api/dossiers/{id}/facture/corriger` |
+| If two people click « Je prends » together, only one gets the quote request | `backend/relais/memoire.py` | `test_api.py` | `POST /api/dossiers/{id}/devis/prendre` |
 | Paris and Lyon feed one model through two connectors | `backend/relais/connecteurs/` | `test_modele.py` | `make db` |
 | The whole journey works in a browser, with a second window on the same job | `frontend/src/pages/` | `frontend/e2e/parcours.spec.ts` | Steps above |
 | A customer can follow their job on a signed public page, with no amount on it | `backend/relais/suivi.py` | `test_suivi.py` | `POST /api/dossiers/{id}/suivi/lien`, then `GET /api/suivi/{token}` |
@@ -202,29 +205,42 @@ replayed each one before and after its fix. Findings and status, including what 
 ## Business case
 
 **Offer.** €490 excl. VAT per month and per branch, after 30 free days, cancellable monthly. Both Brévane branches cost
-€11,760 over twelve paid months. A draft agreement, in French, is in [`docs/CONTRAT.md`](docs/CONTRAT.md).
+€11,760 over twelve paid months. The draft agreement is in
+[`docs/CONTRAT.md`](docs/CONTRAT.md). What the customer gets after 30 days, and when the trial should stop, is in
+[`docs/ESSAI-30-JOURS.md`](docs/ESSAI-30-JOURS.md). Both are in French.
 
-**Expected value: between €39k and €101k a year. This is a hypothesis, not a result.**
+**Expected value: between €33k and €95k a year. This is a hypothesis, not a result.**
 
 | Potential gaps over twelve months, December 2025 to November 2026 | € thousand |
 |---|---:|
 | Jobs with no invoice found, leaving out parts with an assumed quantity | +114 |
 | Parts written on Lyon work orders, not in the amounts billed, counted as one unit each | +88 |
 | Contract customers billed as if they had no contract, to give back | −58 |
-| **Net** | **144** |
-| **After a 30% discount** | **101** |
-| **Same, without any part whose quantity we assumed** | **39** |
+| Leak checks, which the draft contract leaves out, removed from the first line | −8 |
+| **Net** | **136** |
+| **After a 30% discount** | **95** |
+| **Same, without any part whose quantity we assumed** | **33** |
 
-The gap between 39 and 101 is the weak point of this estimate: the Lyon work orders often name the part without saying how many. The
-30% discount is our choice, not a measurement, and no line proves that the money can be recovered. Recompute the table with
+With leak checks counted, the range would be €39k to €101k. The gap between the two ends is the weak point of this estimate: Lyon
+work orders often name the part without saying how many.
+
+- **Cautious case: €16k to €78k.** It assumes 70% of missed billing is collected and every overcharge is paid back.
+- **Lyon depends on quantities.** Without assumed quantities, and with leak checks counted, Paris brings €29.6k and Lyon €9.7k. In the
+  cautious case, Lyon alone falls to −€7.2k. For past jobs, someone has to confirm how many parts were fitted. For new jobs,
+  Relais asks the technician when the dictation leaves the quantity out.
+- **Not deducted:** the subscription and the time spent checking.
+
+The 30% and 70% rates are our choices, not measurements, and no line proves that the money can be recovered. Recompute the table with
 `uv run db/hypothese_annuelle.py`; the detail is in [`db/MESURES.md`](db/MESURES.md).
 
 **It will not save Brévane on its own.** The safeguard plan asks for roughly €1M a year. Missed billing is a symptom; the
-accounts show costs growing faster than sales. We start here because the money is already earned and nobody has to be
-hired to collect it.
+accounts show costs growing faster than sales. We start here because these are gaps that accounting can check, and nobody has to
+be hired to do it.
 
 **Beyond Brévane.** Lift, heating, plumbing and kitchen maintenance firms share the same chain: a visit, a contract, a rate
-card, an invoice. Connecting another company means writing one connector and one set of rules.
+card, an invoice. Our architecture audit budgets
+15 to 26 person-days for another trade, as a separate pilot, without writing into accounting software
+([details](docs/PASSAGE-A-L-ECHELLE.md)).
 
 ## Architecture
 

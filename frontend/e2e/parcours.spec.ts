@@ -55,6 +55,11 @@ test('de la dictée à la facture validée, avec un second navigateur sur le mê
   expect(rechargements).toBe(0)
   await autre.close()
 
+  // Prendre le devis ne change pas le responsable du dossier.
+  const nomme = (titre: string) => page.getByRole('term').filter({ hasText: titre }).locator('..')
+  await expect(nomme('Responsable du dossier')).toContainText('Maxime Rodriguez')
+  await expect(nomme('Preneur du devis')).toContainText(nom)
+
   // La comptabilité ouvre une règle, révèle la facture d'origine, corrige puis valide.
   await jeSuis(page, 'Comptabilité')
   const ligne = page.getByRole('listitem').filter({ hasText: 'Compresseur' }).filter({ has: page.getByRole('button') }).first()
@@ -180,9 +185,14 @@ test('la preuve sépare couverture, justesse et écarts potentiels, et montre un
   for (const mesure of ['Couverture', 'Justesse', 'Écarts potentiels']) {
     await expect(page.getByRole('term').filter({ hasText: mesure })).toBeVisible()
   }
-  await expect(page.getByText('à quantité écrite')).toBeVisible()
+  await expect(page.getByText('sans quantité supposée')).toBeVisible()
   await expect(page.getByText(/^à quantité supposée/)).toBeVisible()
   await expect(page.locator('main')).not.toContainText(/oubli/i)
+  for (const nom of ['Trop-facturations possibles', 'À revoir']) await expect(page.getByRole('term').filter({ hasText: nom })).toBeVisible()
+  const telechargement = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Télécharger la liste complète (CSV)' }).click()
+  const liste = readFileSync(await (await telechargement).path(), 'utf8')
+  expect(liste.trim().split('\n').length).toBeGreaterThan(54 + 16 + 73)
   const ecartes = page.getByRole('heading', { name: 'Faux positif écarté' })
   await expect(ecartes).toBeVisible()
   await page.getByLabel('Mois').selectOption('2026-09')
@@ -190,6 +200,34 @@ test('la preuve sépare couverture, justesse et écarts potentiels, et montre un
   await expect(ecartes).toBeVisible()
   await page.getByRole('link', { name: /^LY26-/ }).first().click()
   await expect(page.getByRole('heading', { name: 'Facture préparée' })).toBeVisible()
+})
+
+test('la preuve se rejoue aussi en Île-de-France, sur le même mois', async ({ page }) => {
+  await page.goto('/preuve')
+  await page.getByLabel('Agence').selectOption({ label: 'Île-de-France' })
+  await expect(page).toHaveURL(/agence=idf&mois=2026-04/)
+  await expect(page.getByRole('term').filter({ hasText: 'Écarts potentiels' })).toBeVisible()
+  await expect(page.getByRole('link', { name: /^INT-IDF-/ }).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: /CSV/ })).toHaveAttribute('href', /agence=idf&mois=2026-04/)
+})
+
+test('l’accueil liste les devis sans preneur, et la prise en charge les en retire', async ({ page, request }) => {
+  await page.goto('/')
+  const bloc = page.getByRole('region', { name: 'Devis sans preneur' })
+  await expect(bloc.getByText("Aucune demande n'attend")).toBeVisible()
+  for (const dossier of [BON, 'PLAN-2026-0010']) {
+    const dictee = await request.post('/api/dictee', { data: { intervention_id: dossier, texte: 'Le client veut un devis pour une machine neuve.' } })
+    const envoi = await request.post('/api/dossiers/' + dossier + '/ticket', { data: { ticket: { ...(await dictee.json()), a_confirmer: [] }, auteur: 'Romain Maillard' } })
+    expect(envoi.ok()).toBeTruthy()
+  }
+  await page.reload()
+  await expect(bloc.getByRole('link')).toHaveText([new RegExp(BON), /PLAN-2026-0010/])
+  await bloc.getByRole('link').first().click()
+  await jeSuis(page, 'Service devis')
+  await page.getByRole('button', { name: 'Je prends' }).click()
+  await expect(page.getByText(/Pris par Loïc Riviere/)).toBeVisible()
+  await page.goto('/')
+  await expect(bloc.getByRole('link')).toHaveText([/PLAN-2026-0010/])
 })
 
 test('un client sous contrat ne paie rien, et la comptabilité le confirme', async ({ page }) => {
