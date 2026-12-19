@@ -7,8 +7,8 @@
 
 | | |
 |---|---|
-| **Team** | TODO: team name |
-| **Builders** | TODO: teammate 1 · TODO: teammate 2 |
+| **Team** | ARN&SAM |
+| **Builders** | Arnaud · Samy |
 | **Live app** | <https://box-node-32ded083df3fbd11-8765.on.boat.dev> |
 | **Demo** | TODO: demo link |
 | **Access** | No login, no account. The interface is in French, because its users are |

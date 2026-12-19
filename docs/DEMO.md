@@ -61,7 +61,7 @@ question si le texte dit « à commander » et « Ça marche ». Si elle s'affic
 | Temps | Écran et geste | Phrase dite |
 |---|---|---|
 | 0:00 | Bureau, `LY25-0646` | « Chez Brévane, la présidente dit : "Je suis sûre qu'on facture tout ce qu'on fait." » |
-| 0:08 | Ligne de temps | « Le 4 mars, à Lyon, le technicien écrit qu'il a remplacé un compresseur. » |
+| 0:08 | Historique du dossier | « Le 4 mars, à Lyon, le technicien écrit qu'il a remplacé un compresseur. » |
 | 0:16 | Révéler la facture d'origine | « La facture de 86 € HT est datée du 15 mars, le bon a été ressaisi le 18. » |
 | 0:25 | Quantité à vérifier | « Avec un compresseur, Relais propose 1 244,52 € HT, mais le bon ne précise pas la quantité. » |
 | 0:35 | Même écran | « Cette facture est déjà réglée, voilà pourquoi Relais intervient avant l'envoi. » |
