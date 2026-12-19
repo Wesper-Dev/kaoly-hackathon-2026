@@ -4,7 +4,7 @@ import csv
 from pathlib import Path
 
 import pytest
-from relais.modele import ouvrir
+from relais.modele import charger_dossier, ouvrir
 from relais.regles import calculer_facture
 from relais.regles.registre import REGLES
 
@@ -100,6 +100,27 @@ def test_une_correction_ne_touche_que_sa_reference(conn, champ, valeur, ecart):
     apres = calculer_facture(conn, "LY25-0646", DEUX_JOINTS, [correction])
     assert apres["lignes"][-1] == voisin
     assert apres["total_ht"] == pytest.approx(avant["total_ht"] + ecart)
+
+
+def prix_corrige_sur(facture, dossier_id, prix):
+    piece = next(ligne for ligne in facture["lignes"] if ligne["reference"])
+    return {"dossier_id": dossier_id, "regle_code": piece["regle"]["code"], "regle_source": piece["regle"]["source"],
+            "champ": "prix_unitaire", "valeur": prix}
+
+
+def test_une_correction_venue_d_ailleurs_ne_rejuge_pas_une_facture_conforme(conn):
+    dossier = charger_dossier(conn, "LY26-3635")
+    assert dossier["etat"] == "facture" and "conforme" in dossier["prochaine_action"]["libelle"]
+    correction = prix_corrige_sur(dossier["facture_preparee"], "LY26-1346", 12)
+    facture = calculer_facture(conn, "LY26-3635", corrections=[correction])
+    assert facture == dossier["facture_preparee"]
+    assert facture["total_ht"] == pytest.approx(dossier["facture_historique"]["total_ht"], abs=1)
+
+
+def test_une_correction_venue_d_ailleurs_sert_aux_dossiers_a_valider(conn):
+    avant = calculer_facture(conn, "LY25-0646")
+    correction = prix_corrige_sur(avant, "LY26-5932", 1000)
+    assert calculer_facture(conn, "LY25-0646", corrections=[correction])["total_ht"] == pytest.approx(1086)
 
 
 def test_la_source_d_une_piece_designe_une_seule_reference(conn):

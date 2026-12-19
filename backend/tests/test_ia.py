@@ -204,6 +204,21 @@ def test_duree(texte, heures):
     assert any("urée" in question for question in ticket.a_confirmer) is (heures is None)
 
 
+@pytest.mark.parametrize("texte, resolu", [
+    ("compresseur changé, tout refonctionne", True), ("joint changé, ça remarche", True), ("remis en route", True),
+    ("remise en service", True), ("contrôle OK", True), ("la vitrine fonctionne à nouveau", True), ("panne résolue", True),
+    ("ça redémarre", True), ("ne démarrait pas, contacteur changé, tout refonctionne", True),
+    ("toujours en panne", False), ("joint changé, ne redémarre pas", False), ("à revoir", False),
+    ("contrôle OK mais toujours en panne", False), ("ça remarche pas", False), ("ça ne refonctionne toujours pas", False),
+    ("panne non résolue", False), ("la machine n'est pas repartie", False),
+    ("ça marche pas", None), ("ne fonctionne plus", None),
+])
+def test_resultat_de_la_visite(texte, resolu):
+    ticket = comprendre(texte)
+    assert ticket.resolu is resolu
+    assert ("Panne résolue ou non ?" in ticket.a_confirmer) is (resolu is None)
+
+
 def test_demande_de_devis():
     ticket = comprendre("Compresseur COMP-KAL-100 remplacé. Le client veut un devis pour remplacer la vitrine et son compresseur.")
     assert ticket.demande_devis.objet == "Remplacer la vitrine et son compresseur"

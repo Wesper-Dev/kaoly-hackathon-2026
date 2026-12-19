@@ -17,6 +17,7 @@ Construire la base : `uv run db/build_db.py` (environ 3 s, résultat identique �
   `demande_devis` vaut toujours `None`.
 - **Corrections** : une correction s'applique à la ligne de même `regle_code` et de même `regle_source`, jamais par
   libellé (70 références partagent 8 libellés). Champ ou valeur invalide : `ValueError`.
+- **Dossier à l'état `facture`** : les corrections venues d'un autre `dossier_id` sont ignorées (clé obligatoire).
 - **`reference`** est ajoutée à chaque ligne de facture (`null` hors pièces).
 - **État réel** : un ticket termine un passage à venir. Il ne change ni une annulation (facture vide, bloquée) ni un
   client absent (déplacement seul).

@@ -290,7 +290,8 @@ def transmettre_devis(conn, dossier_id: str, objet: str, auteur: str) -> None:
            ON CONFLICT(dossier_id) DO UPDATE SET objet = excluded.objet""", (dossier_id, objet, date))
 
 
-def valider_facture(conn, dossier_id: str, auteur: str) -> None:
+def valider_facture(conn, dossier_id: str, auteur: str, points_regles: list[str]) -> None:
+    """`points_regles` : codes de `a_verifier` que la personne qui signe déclare avoir vérifiés."""
     exiger_facture_ouverte(conn, dossier_id)
     etat = conn.execute("SELECT etat FROM intervention WHERE id = ?", (dossier_id,)).fetchone()["etat"]
     facture = calculer(conn, dossier_id)
@@ -301,7 +302,11 @@ def valider_facture(conn, dossier_id: str, auteur: str) -> None:
     rien_a_facturer = facture["total_ht"] == 0
     if facture["bloquee"] and not rien_a_facturer:
         raise Conflit(f"Facture bloquée : {facture['motif']}")
+    restants = [doute["texte"] for doute in facture["a_verifier"] if doute["code"] not in points_regles]
+    if restants:
+        raise Conflit(f"Points à vérifier d'abord : {' ; '.join(restants)}")
     texte = "Rien à facturer, confirmé" if rien_a_facturer else f"Facture validée : {facture['total_ht']:.2f} € HT"
+    texte += "".join(f". Vérifié : {doute['texte']}" for doute in facture["a_verifier"])
     date = noter(conn, dossier_id, "validation", auteur, texte)
     conn.execute("INSERT INTO facture_preparee VALUES (?, ?, ?, ?)",
                  (dossier_id, json.dumps(facture, ensure_ascii=False), auteur, date))

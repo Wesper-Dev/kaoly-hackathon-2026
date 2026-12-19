@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from test_api import BON, client, confirmer  # noqa: F401
+from test_api import BON, client, confirmer, valider  # noqa: F401
 
 from relais import memoire
 
@@ -40,7 +40,7 @@ def test_ni_montant_ni_note_interne(client):
         "ligne_id": ligne["id"], "champ": "prix_unitaire", "valeur": 777, "raison": "geste pour client pénible",
         "auteur": "Comptabilité"})
     confirmer(client)
-    client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"})
+    valider(client)
     visible = json.dumps(suivre(client), ensure_ascii=False)
     for interne in ("777", "863", "1035", "86", "€", "pénible", "COMP-KAL-100", "PIECE_CATALOGUE", "vitrine neuve"):
         assert interne not in visible
@@ -79,7 +79,7 @@ def test_ni_facture_ni_envoi_promis_quand_rien_n_est_a_regler(client):
     for numero in [x["id"] for x in client.get(f"/api/dossiers/{BON}/facture").json()["lignes"]]:
         client.post(f"/api/dossiers/{BON}/facture/corriger", json=ligne | {"ligne_id": numero})
     assert "facture" not in suivre(client)["prochaine_etape"].lower()
-    client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"})
+    valider(client)
     suivi = suivre(client)
     assert (suivi["etat"], suivi["prochaine_etape"]) == ("Intervention vérifiée, rien à régler", None)
     assert suivi["derniere_etape"]["libelle"] == "Intervention vérifiée"
@@ -87,7 +87,7 @@ def test_ni_facture_ni_envoi_promis_quand_rien_n_est_a_regler(client):
 
 def test_aucun_envoi_promis(client):
     confirmer(client)
-    client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"})
+    valider(client)
     assert "envoy" not in suivre(client)["prochaine_etape"]
 
 

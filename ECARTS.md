@@ -25,6 +25,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
   Si l'état saisi est faux, il faut le changer dans le système source ; Relais ne propose pas de réouverture.
 - **Une correction se rattache à la source de la ligne**, qui nomme la ligne du catalogue, donc la référence exacte.
   Une même référence dictée deux fois fait une seule ligne.
+- **Une facture déjà émise et conforme reste jugée au prix de l'époque** : une correction de prix venue d'un autre dossier
+  ne sert qu'aux dossiers encore à valider.
 - **« Écart potentiel » à l'écran, `oublie` dans l'API** : la clé du § 13 est gardée pour ne pas casser les écrans.
 - **Rapprochement limité à 75 jours** après le passage : 3 factures de Lyon à référence connue, sur 24 mois, sont parties
   plus tard.
@@ -63,6 +65,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **Correction rattachée à la référence exacte** : deux joints de même libellé ne se corrigent plus ensemble.
 - **Points à confirmer** : ticket et facture refusés (409) tant qu'il en reste dans `a_confirmer`. L'écran retire ceux que
   le technicien coche ; le serveur ne vérifie pas comment ils ont été réglés.
+- **Points à vérifier** : la validation attend les codes réglés (`points_regles`), sinon 409. Le serveur contrôle qu'ils sont
+  tous déclarés, pas qu'ils ont vraiment été vérifiés ; ils sont notés dans la ligne de temps.
 - **Le texte prime sur l'IA** : négation, futur, commande ou quantité impossible lus par les règles sortent la pièce de
   `pieces`, même si le modèle la dit posée. Une tournure que les règles ne connaissent pas leur échappe encore.
 - **Bon annulé** : un ticket est gardé, mais le dossier reste clos, sans facture. **Client absent déjà facturé** : ni
@@ -88,8 +92,8 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **Bon de démonstration** : `LY25-0646` est le seul identifiant écrit dans l'interface (deux liens de l'accueil). Aucun montant n'y est écrit.
 - **Machine et contrat** : l'API ne donne pas de date par information. L'écran affiche la source et la date de l'export.
 - **`127.0.0.1` dans `vite.config.ts` et `playwright.config.ts`** (§ 10, critère 7) : outils de développement seulement. `src/` n'appelle que `/api`.
-- **Points à vérifier** : Confirmer et Valider restent désactivés tant qu'un point n'est pas coché. L'API n'impose (409) que
-  les points du compte rendu ; ceux de la facture (`a_verifier`) sont bloqués par l'écran seul, et les cases cochées n'y sont pas enregistrées.
+- **Points à vérifier** : Confirmer et Valider restent désactivés tant qu'un point n'est pas coché. L'écran
+  envoie à l'API les codes des points de facture cochés (`points_regles`).
 - **Paiement** : écran testé avec des réponses simulées, jamais avec une vraie clé de test Stripe.
 - **Facture structurée** : l'écran ajoute à la mention demandée que le SIREN et le numéro de TVA de Brévane restent à compléter.
 - **« Qui d'autre ? »** : la route existe, pas l'écran. Décision prévue à 15h00 (§ 11).

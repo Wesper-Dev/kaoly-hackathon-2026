@@ -44,6 +44,10 @@ class Signature(BaseModel):
     auteur: Nom
 
 
+class Validation(Signature):
+    points_regles: list[Nom] = Field(default=[], max_length=20)
+
+
 class DemandeCorrection(Signature):
     ligne_id: int
     champ: Literal["quantite", "prix_unitaire"]
@@ -160,9 +164,9 @@ def lire_facture(dossier_id: str):
 
 
 @app.post("/api/dossiers/{dossier_id}/facture/valider")
-def valider_facture(dossier_id: str, corps: Signature):
+def valider_facture(dossier_id: str, corps: Validation):
     with memoire.ecriture_signee(corps.auteur) as conn:
-        memoire.valider_facture(conn, dossier_id, corps.auteur)
+        memoire.valider_facture(conn, dossier_id, corps.auteur, corps.points_regles)
         return memoire.lire_dossier(conn, dossier_id)
 
 

@@ -86,11 +86,12 @@ function Validation({ dossier, surChangement }: Props) {
   if (!estValidable(dossier)) return null
   const points = facture.a_verifier.map((doute) => doute.texte)
   const aVerifier = !tousVerifies(points, verifies)
+  const codesRegles = facture.a_verifier.filter((doute) => verifies.includes(doute.texte)).map((doute) => doute.code)
   return (
     <div className="mt-5 space-y-3">
       {points.length > 0 && <PointsAVerifier points={points} verifies={verifies} changer={setVerifies} />}
       {aVerifier && <p className="text-alerte">Coche chaque point à vérifier pour valider.</p>}
-      <button type="button" className="bouton-plein w-full" disabled={enCours || aVerifier} onClick={() => envoyer(async () => surChangement(await api.valider(dossier.id, auteur)))}>
+      <button type="button" className="bouton-plein w-full" disabled={enCours || aVerifier} onClick={() => envoyer(async () => surChangement(await api.valider(dossier.id, auteur, codesRegles)))}>
         {rienAFacturer(facture) ? 'Confirmer : rien à facturer' : 'Valider la facture'}
       </button>
       <p className="text-sm text-gris">Signé {auteur}. Rien n'est envoyé au client.</p>

@@ -59,6 +59,11 @@ def lire_passage(conn, dossier_id: str) -> Passage:
     )
 
 
+def est_facture_conforme(conn, dossier_id: str) -> bool:
+    """Facture déjà émise et jugée conforme, sans compte rendu ni correction depuis dans ce dossier."""
+    return conn.execute("SELECT etat FROM intervention WHERE id = ?", (dossier_id,)).fetchone()["etat"] == "facture"
+
+
 def lire_contrat(conn, contrat_id: str | None, via: str | None) -> ContratApplicable | None:
     if contrat_id is None:
         return None

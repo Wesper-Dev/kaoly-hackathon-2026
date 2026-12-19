@@ -38,6 +38,12 @@ def confirmer(client, texte=DICTEE, bon=BON):
     return reponse.json()
 
 
+def valider(client, bon=BON, auteur="Comptabilité"):
+    """La comptabilité a réglé tous les points à vérifier."""
+    points = [doute["code"] for doute in client.get(f"/api/dossiers/{bon}/facture").json()["a_verifier"]]
+    return client.post(f"/api/dossiers/{bon}/facture/valider", json={"auteur": auteur, "points_regles": points})
+
+
 def ligne_piece(facture):
     return next(ligne for ligne in facture["lignes"] if ligne["regle"]["code"].startswith("PIECE"))
 
@@ -179,6 +185,20 @@ def test_point_a_confirmer_non_regle_bloque_la_confirmation_et_la_validation(cli
         conn.execute("INSERT INTO ticket (dossier_id, contenu, auteur, date) VALUES (?, ?, 'Technicien', '2026-12-19')",
                      (BON, json.dumps(ticket)))
     assert client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).status_code == 409
+
+
+def test_point_a_verifier_non_regle_bloque_la_validation(client):
+    route = f"/api/dossiers/{BON}/facture/valider"
+    doutes = client.get(f"/api/dossiers/{BON}/facture").json()["a_verifier"]
+    assert [d["code"] for d in doutes] == ["QUANTITE_SUPPOSEE"]
+    for corps in ({}, {"points_regles": []}, {"points_regles": ["AUTRE"]}):
+        refus = client.post(route, json={"auteur": "Comptabilité"} | corps)
+        assert refus.status_code == 409
+        assert doutes[0]["texte"] in refus.json()["detail"]
+    assert client.get(f"/api/dossiers/{BON}").json()["etat"] == "facture_a_valider"
+    dossier = client.post(route, json={"auteur": "Comptabilité", "points_regles": ["QUANTITE_SUPPOSEE"]}).json()
+    assert dossier["etat"] == "facture_validee"
+    assert f"Vérifié : {doutes[0]['texte']}" in dossier["evenements"][-1]["texte"]
 
 
 def bon_au_statut(condition):

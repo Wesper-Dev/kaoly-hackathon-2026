@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from relais.passage import Passage, PiecePosee, lire_passage, piece_au_catalogue
+from relais.passage import Passage, PiecePosee, est_facture_conforme, lire_passage, piece_au_catalogue
 from relais.regles.facture import STATUTS_A_VENIR, appliquer_corrections, etablir_facture
 
 
@@ -10,7 +10,14 @@ def calculer_facture(conn, dossier_id: str, ticket: dict | None = None, correcti
     passage = lire_passage(conn, dossier_id)
     if ticket is not None:
         passage = _appliquer_ticket(conn, passage, ticket)
+    if est_facture_conforme(conn, dossier_id):
+        corrections = _corrections_du_dossier(corrections, dossier_id)
     return appliquer_corrections(etablir_facture(passage), corrections)
+
+
+def _corrections_du_dossier(corrections: list[dict], dossier_id: str) -> list[dict]:
+    """Une facture conforme reste jugée au prix de l'époque : les corrections d'autres dossiers ne la touchent pas."""
+    return [correction for correction in corrections if correction["dossier_id"] == dossier_id]
 
 
 def _appliquer_ticket(conn, passage: Passage, ticket: dict) -> Passage:

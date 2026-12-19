@@ -179,7 +179,11 @@ test('un point à vérifier non coché bloque la confirmation puis la validation
   await expect(page.getByRole('checkbox', { name: /Quantité de pièce non écrite/ })).toBeVisible()
   await expect(valider).toBeDisabled()
   await cocherLesPoints(page)
-  await expect(valider).toBeEnabled()
+  const envoi = page.waitForRequest('**/facture/valider')
+  await valider.click()
+  expect((await envoi).postDataJSON().points_regles).toEqual(['QUANTITE_SUPPOSEE'])
+  await expect(page.getByText(/Facture validée par/)).toBeVisible()
+  await page.request.post('/api/demo/reset')
 
   await page.goto('/t?dossier=' + BON)
   await page.getByLabel('Compte rendu').fill('Compresseur remplacé, référence COMP-KAL-100.')

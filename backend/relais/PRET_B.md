@@ -10,7 +10,7 @@ Lancer depuis la racine de `relais/` : `uv run --project backend uvicorn relais.
 - `contrat`, `facture_historique`, `facture_preparee`, `demande_devis` et `ticket` peuvent être `null`.
 - `ticket.pieces[].choix` : au plus 5 références, les plus posées sur ce genre de machine d'abord, quand `reference` vaut `null`. Pour le reste : `GET /api/catalogue?q=`.
 - `responsable.depuis` : heure du « Je prends ». `ligne.correction` : qui a corrigé, quand, pourquoi, même si la correction vient d'un autre dossier.
-- `facture_preparee.a_verifier` : doutes du moteur à afficher, non bloquants.
+- `facture_preparee.a_verifier` : doutes du moteur à afficher, à régler avant de valider.
 - `auteur` : salarié en poste (nom exact de l'export RH) ou rôle « Technicien », « Comptabilité », « Service devis », « Service client » ; sinon 422.
 - 60 écritures par minute et par adresse, dictées comprises ; au-delà, 429. `POST /demo/reset` : 403 si `RELAIS_DEMO` ne vaut pas 1.
 - **Suivi client** : `POST /dossiers/{id}/suivi/lien` (sans corps) renvoie `adresse`, à ouvrir telle quelle ; la page lit `GET /api/suivi/{jeton}`. `derniere_etape`, `prochaine_etape`, `machine` et `devis` peuvent être `null`. Jeton faux : 404.
@@ -19,6 +19,7 @@ Lancer depuis la racine de `relais/` : `uv run --project backend uvicorn relais.
 - Après paiement, Stripe renvoie le client sur sa page de suivi. Le dossier ne passe à `paye` que lorsqu'un écran appelle `GET /dossiers/{id}/paiement`.
 - `GET /sante` : `paiement` vaut `inactif` ou `actif (mode test)` ; `suivi` vaut `secret de démonstration` ou `secret configuré`.
 - **Points à confirmer** : `POST /ticket` et `/facture/valider` répondent 409 tant que `ticket.a_confirmer` n'est pas vide ; l'écran renvoie la liste sans les points réglés. Une quantité nulle, négative ou de plus de 1 000 retire la pièce du ticket et devient un point à confirmer.
+- **Points à vérifier** : `POST /facture/valider` attend aussi `points_regles`, la liste des `code` de `facture_preparee.a_verifier` que la personne a vérifiés ; 409 s'il en manque un. Ces points sont notés dans l'événement de validation.
 - Ticket sur un bon annulé, une visite préventive ou une installation : enregistré, dossier `clos`, motif dans `facture_preparee.motif`. Client absent déjà facturé : correction et validation refusées (409).
 - `GET /dossiers/{id}/paiement` : 60 lectures par minute et par adresse (429), état relu chez Stripe toutes les 5 secondes au plus.
 - Erreurs : 403, 404, 409, 422, 429, 502 ou 503 avec `{"detail": "texte français"}`. Dates écrites par Relais en ISO avec fuseau (UTC).

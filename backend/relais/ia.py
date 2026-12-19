@@ -353,12 +353,13 @@ POSEE = re.compile(
     r"\b(?:remplace(?:e?s?|ment)|change(?:e?s?|ment)|pose(?:e?s?)|monte(?:e?s?)|installe(?:e?s?)|remis(?:e?s?)"
     r"|mis (?:un|une|des|deux))\b")
 ENTRETIEN = re.compile(r"\b(?:reglage|regle|nettoy\w*|resserr\w*|controle\w*|ok|conformes?)\b")
-A_REVOIR = re.compile(r"\b(?:repasser|revenir|revisite|incomplet|toujours pas|a revoir|pas (?:trouve|resolu|repare)"
+A_REVOIR = re.compile(r"\b(?:repasser|revenir|revisite|incomplet|toujours (?:pas|en panne)|a revoir"
+    r"|(?:pas|non) (?:trouve|resolu|repare|repart|redemarr)|(?:redemarre|remarche|refonctionne|repart) (?:toujours |encore )?(?:pas|plus)\b"
     r"|fin de vie|non rentable|plus fabrique|hs sur appareil)")
 VISITE_PREVENTIVE = re.compile(r"\b(?:vp|prev|preventives?)\b")
-SYMPTOME = re.compile(r"\bne \w+ (?:plus|pas)\b")
-REPARE = re.compile(r"\b(?:ok|fonctionne|marche|resolu|repart\w*|tourne|refroidit|remise? en route|en service|ras|c'est bon|nickel"
-    r"|pas de fuite|probleme d'utilisation)\b")
+SYMPTOME = re.compile(r"\b(?:ne \w+|marche|fonctionne|tourne|refroidit) (?:plus|pas)\b|\bpas ok\b")
+REPARE = re.compile(r"\b(?:ok|(?:re)?fonctionne|(?:re)?marche|redemarre|resolue?|repart\w*|tourne|refroidit|remise? en route|en service|ras"
+    r"|c'est bon|nickel|pas de fuite|probleme d'utilisation)\b")
 MARQUE_ET_NUMERO = re.compile(r"^\W*([a-z]{4,}) (\d{3})\b")
 SEPARATEUR = re.compile(r"[,;+]|->|\bet\b(?! (?:demie?|quart))|\bmais\b|\bpuis\b")
 
