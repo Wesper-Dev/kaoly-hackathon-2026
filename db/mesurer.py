@@ -8,6 +8,7 @@ import random
 from collections import Counter
 
 from build_db import BASE, montants_possibles
+from hypothese_annuelle import montant, section_hypothese
 from relais.connecteurs.rapprochement import Bon, FactureSansReference, rapprocher
 from relais.modele import ouvrir
 from relais.preuve import CLASSES, TOLERANCE_EUROS, rejouer_mois
@@ -16,10 +17,7 @@ from relais.regles.tarif import TAUX_TVA
 MOIS_DE_PREUVE = "2026-04"
 MOIS_CLOS = ["2025-12"] + [f"2026-{mois:02d}" for mois in range(1, 10)]
 TIRAGES = 3
-
-
-def montant(euros: float) -> str:
-    return f"{euros:,.0f} €".replace(",", " ")
+LIBELLES = {"juste": "juste", "oublie": "écart potentiel", "a_tort": "facturé à tort", "a_revoir": "à revoir"}
 
 
 def pourcentage(nombre: int, sur: int) -> str:
@@ -54,14 +52,18 @@ def section_base(conn) -> list[str]:
 def section_agences(conn) -> list[str]:
     lignes = [f"## Couverture et justesse, {MOIS_CLOS[0]} à {MOIS_CLOS[-1]}", "",
               "Couverture : part des bons relevant de la grille calculée sans demander de revue.",
-              "Justesse : accord à 1 € près avec la facture émise, sur les seules pièces saisies et les seules factures",
-              "qui citent leur bon.", "",
-              "| Agence | Couverture | Justesse hors contrat | Justesse sous contrat |", "|---|---|---|---|"]
+              "Justesse : accord à 1 € près avec la facture émise, sur les seules factures qui citent leur bon. Deux versions :",
+              "avec les seules pièces saisies à l'époque, puis avec les pièces retrouvées dans le texte du bon. La seconde est",
+              "la facture que Relais prépare ; elle s'écarte de l'émis chaque fois qu'une pièce écrite n'a pas été facturée.", "",
+              "| Agence | Couverture | Hors contrat, pièces saisies | Hors contrat, pièces retrouvées "
+              "| Sous contrat, pièces saisies | Sous contrat, pièces retrouvées |", "|---|---|---|---|---|---|"]
     rejeux_par_agence = {agence: [rejouer_mois(conn, agence, mois) for mois in MOIS_CLOS] for agence in ("idf", "lyon")}
     for agence, rejeux in rejeux_par_agence.items():
         lignes.append(f"| {agence} | {additionner(rejeux, 'couverture')} "
                       f"| {additionner(rejeux, 'justesse', 'hors_contrat')} "
-                      f"| {additionner(rejeux, 'justesse', 'sous_contrat')} |")
+                      f"| {additionner(rejeux, 'justesse_avec_pieces_retrouvees', 'hors_contrat')} "
+                      f"| {additionner(rejeux, 'justesse', 'sous_contrat')} "
+                      f"| {additionner(rejeux, 'justesse_avec_pieces_retrouvees', 'sous_contrat')} |")
     return lignes + ["", desaccords_sous_contrat(rejeux_par_agence["lyon"]), ""]
 
 
@@ -83,7 +85,7 @@ def section_mois(conn) -> list[str]:
         WHERE agence = 'lyon'""").fetchone()[0]
     euros, ecartes = preuve["euros"], preuve["faux_positifs_ecartes"]
     motifs = Counter(bon["motif"] for bon in preuve["bons"] if bon["classement"] == "a_revoir")
-    motif_faux_positifs = "que la jointure par référence aurait déclarés oubliés"
+    motif_faux_positifs = "que la jointure par référence aurait comptés comme écarts"
     entiers = sum(bon["classement"] == "oublie" and bon["facture"] is None for bon in preuve["bons"])
     return [
         f"## Le mois de preuve : Lyon, {MOIS_DE_PREUVE}", "",
@@ -91,13 +93,25 @@ def section_mois(conn) -> list[str]:
         "après. Au 1er décembre, tout ce qui concerne ce mois est donc arrivé.", "",
         f"{preuve['total']} interventions faites (client absent compris, annulées exclues).", "",
         "| Classement | Bons | Euros HT |", "|---|---:|---:|",
-        *[f"| {classe} | {preuve[classe]} | {montant(euros[classe])} |" for classe in CLASSES],
+        *[f"| {LIBELLES[classe]} | {preuve[classe]} | {montant(euros[classe])} |" for classe in CLASSES],
         *[f"| exclu : {motif} | {nombre} | |" for motif, nombre in preuve["exclus"].items()], "",
-        f"- Bons jamais facturés : {entiers} ({montant(euros['oublie_bons'])}).",
-        f"- Factures parties sans la pièce : {preuve['oublie'] - entiers} ({montant(euros['oublie_pieces'])}, à une pièce par bon).",
+        f"- Écarts potentiels à quantité écrite ou sans pièce : {montant(euros['oublie_quantite_ecrite'])}.",
+        f"- Écarts potentiels à quantité supposée : {montant(euros['oublie_quantite_supposee'])}, "
+        f"sur {preuve['oublie_quantite_supposee']} bons, dont {montant(fluide_sans_poids(conn, preuve['bons']))} de fluide "
+        "compté 1 kg sans poids écrit.",
+        f"- Bons sans facture retrouvée : {entiers} ({montant(euros['oublie_bons'])}).",
+        f"- Factures dont le total n'inclut pas la pièce écrite : {preuve['oublie'] - entiers} ({montant(euros['oublie_pieces'])}, à une pièce par bon).",
         f"- Faux positifs écartés : {ecartes['nombre']} bons ({montant(ecartes['euros'])}) {motif_faux_positifs}.",
-        "- Euros « a_tort » : trop facturé, à rendre. Euros « a_revoir » : montants en jeu, pas des pertes.",
+        "- Euros « facturé à tort » : trop facturé, à rendre. Euros « à revoir » : montants en jeu, pas des pertes.",
         *[f"- À revoir, {nombre} bons : {motif}" for motif, nombre in motifs.most_common()], ""]
+
+
+def fluide_sans_poids(conn, bons: list[dict]) -> float:
+    lignes = conn.execute("""SELECT p.intervention_id, p.quantite * c.prix_vente AS montant FROM piece_posee p
+        JOIN catalogue_piece c ON c.reference = p.reference
+        WHERE c.famille = 'FLUID' AND p.provenance = 'compte_rendu'""")
+    ecarts = {bon["id"] for bon in bons if bon["classement"] == "oublie" and bon["part_supposee"]}
+    return sum(ligne["montant"] for ligne in lignes if ligne["intervention_id"] in ecarts)
 
 
 def bons_de_lyon(conn) -> dict[str, Bon]:
@@ -123,7 +137,7 @@ def section_rapprochement(conn) -> list[str]:
         f"- Contrôle : on masque {len(sans_reference)} références connues, puis on les cherche de la même façon.",
         "  Bon exact retrouvé : " + " ; ".join(pourcentage(*resultat) for resultat in taux) + ".",
         "- Limite : deux bons du même client au même montant peuvent être confondus. Un bon sans facture qui pourrait",
-        "  correspondre à une facture ainsi rapprochée passe « à revoir », jamais « oublié ».", ""]
+        "  correspondre à une facture ainsi rapprochée passe « à revoir », jamais en écart potentiel.", ""]
 
 
 def _references_retrouvees(bons: dict, connues: list, sans_reference: list, graine: int) -> tuple[int, int]:
@@ -142,7 +156,7 @@ def mesurer() -> str:
     entete = ["# Mesures du lot A", "", "Fichier écrit par `uv run db/mesurer.py`. Ne pas modifier à la main.",
               "Données 100 % synthétiques. Montants HT.", ""]
     return "\n".join(entete + section_base(conn) + section_agences(conn) + section_mois(conn)
-                     + section_rapprochement(conn))
+                     + section_rapprochement(conn) + section_hypothese(conn))
 
 
 if __name__ == "__main__":

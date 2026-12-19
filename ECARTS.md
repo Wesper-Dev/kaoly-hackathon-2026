@@ -21,6 +21,11 @@ Une section par lot. Pour chaque écart : ce que dit la spec, ce qui a été fai
 - **Client absent lors d'un retour ou d'un contrôle** : les conditions prévoient le seul déplacement, les factures
   passées comptent davantage. Le moteur suit les conditions et classe ces bons « à revoir ».
 - **Majoration de 50 % (samedi, astreinte)** non appliquée : la grille dit qu'elle n'est pas suivie dans les exports.
+- **Compte rendu sur un passage annulé ou client absent** : le moteur garde l'état réel (rien, ou le seul déplacement).
+  Si l'état saisi est faux, il faut le changer dans le système source ; Relais ne propose pas de réouverture.
+- **Une correction se rattache à la source de la ligne**, qui nomme la ligne du catalogue, donc la référence exacte.
+  Une même référence dictée deux fois fait une seule ligne.
+- **« Écart potentiel » à l'écran, `oublie` dans l'API** : la clé du § 13 est gardée pour ne pas casser les écrans.
 - **Rapprochement limité à 75 jours** après le passage : 3 factures de Lyon à référence connue, sur 24 mois, sont parties
   plus tard.
 - **Index et recherche** : seuls les index utilisés par une requête sont gardés, pour tenir sous 25 Mo. La recherche par

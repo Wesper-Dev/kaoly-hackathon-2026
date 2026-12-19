@@ -31,7 +31,9 @@ def dicter(client, texte=DICTEE, bon=BON):
 
 
 def confirmer(client, texte=DICTEE, bon=BON):
-    reponse = client.post(f"/api/dossiers/{bon}/ticket", json={"ticket": dicter(client, texte, bon), "auteur": "Technicien"})
+    """Le technicien a réglé tous les points à confirmer."""
+    ticket = dicter(client, texte, bon) | {"a_confirmer": []}
+    reponse = client.post(f"/api/dossiers/{bon}/ticket", json={"ticket": ticket, "auteur": "Technicien"})
     assert reponse.status_code == 200, reponse.text
     return reponse.json()
 
@@ -164,6 +166,19 @@ def test_limite_insensible_a_une_adresse_falsifiee(client, monkeypatch):
     codes = [client.post("/api/demo/reset", headers=[("x-forwarded-for", f"9.9.9.{n}"), ("x-forwarded-for", f"8.8.8.{n}, 1.1.1.1")])
              .status_code for n in range(3)]
     assert codes == [200, 200, 429]
+
+
+def test_point_a_confirmer_non_regle_bloque_la_confirmation_et_la_validation(client):
+    ticket = dicter(client, "COMP-KAL-100 remplacé 0 JOINT-UNI-100")
+    assert ticket["a_confirmer"]
+    refus = client.post(f"/api/dossiers/{BON}/ticket", json={"ticket": ticket, "auteur": "Technicien"})
+    assert refus.status_code == 409
+    assert ticket["a_confirmer"][0] in refus.json()["detail"]
+    assert client.get(f"/api/dossiers/{BON}").json()["ticket"] is None
+    with memoire.ecriture() as conn:
+        conn.execute("INSERT INTO ticket (dossier_id, contenu, auteur, date) VALUES (?, ?, 'Technicien', '2026-12-19')",
+                     (BON, json.dumps(ticket)))
+    assert client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"}).status_code == 409
 
 
 def test_reset_reserve_a_la_demonstration(client, monkeypatch):

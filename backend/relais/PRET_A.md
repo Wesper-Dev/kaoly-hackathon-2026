@@ -15,8 +15,11 @@ Construire la base : `uv run db/build_db.py` (environ 3 s, résultat identique �
 - **États** : `planifie`, `en_cours`, `en_attente_piece`, `facture_a_valider`, `facture_validee` et `paye` (posés par l'API, jamais par la base), `facture`, `clos`.
 - **Tables d'écriture** : créées par le lot B, absentes de la base versionnée. `charger_dossier` ne les lit pas ;
   `demande_devis` vaut toujours `None`.
-- **Corrections** : les clés proposées par le lot B sont acceptées telles quelles. Une correction s'applique aux
-  lignes de même `regle_code` et de même `libelle`. Champ ou valeur invalide : `ValueError`.
+- **Corrections** : une correction s'applique à la ligne de même `regle_code` et de même `regle_source`, jamais par
+  libellé (70 références partagent 8 libellés). Champ ou valeur invalide : `ValueError`.
+- **`reference`** est ajoutée à chaque ligne de facture (`null` hors pièces).
+- **État réel** : un ticket termine un passage à venir. Il ne change ni une annulation (facture vide, bloquée) ni un
+  client absent (déplacement seul).
 - **Ticket** : seules `pieces` et `duree_heures` changent la facture. Référence hors catalogue : `ValueError`.
   Durée absente : on garde celle de l'export. Les pièces du ticket remplacent celles de l'export.
 - **`bloquee`** : durée impossible, intervention pas encore faite, ou rien à facturer (`motif` l'explique).
@@ -32,8 +35,9 @@ Ne montrer comme preuve qu'un mois ancien : une facture de Lyon peut partir jusq
 les oublis des mois d'octobre et novembre 2026 ne sont pas définitifs.
 
 `total`, `exclus` {motif: nombre}, `juste`, `oublie`, `a_tort`, `a_revoir`,
-`euros` {juste, oublie, a_tort, a_revoir, oublie_bons, oublie_pieces},
+`euros` {juste, oublie, a_tort, a_revoir, oublie_bons, oublie_pieces, oublie_quantite_ecrite, oublie_quantite_supposee},
+`oublie_quantite_supposee` (nombre de bons), `justesse_avec_pieces_retrouvees` (même forme que `justesse`),
 `couverture` {nombre, sur, taux}, `justesse` {ensemble, hors_contrat, sous_contrat} de même forme,
 `faux_positifs_ecartes` {nombre, euros}, `exemples` (5 au plus par classe, dont `faux_positif_ecarte`),
 `bons` (tous les bons classés, pour vérification ; à retirer de la réponse web si elle est trop lourde).
-Chaque bon porte `id, client, date, classement, motif, ecart, montant_du, montant_facture, facture, compte_rendu`.
+À l'écran, dire « écart potentiel », pas « oublié ». Chaque bon porte `id, client, date, classement, motif, ecart, montant_du, montant_facture, facture, compte_rendu`.

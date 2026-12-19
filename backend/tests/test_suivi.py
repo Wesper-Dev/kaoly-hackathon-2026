@@ -74,6 +74,23 @@ def test_suivi_avance_avec_le_dossier(client):
     assert apres["maj"] > avant["maj"]
 
 
+def test_ni_facture_ni_envoi_promis_quand_rien_n_est_a_regler(client):
+    ligne = {"auteur": "Comptabilité", "champ": "prix_unitaire", "valeur": 0, "raison": "geste commercial"}
+    for numero in [x["id"] for x in client.get(f"/api/dossiers/{BON}/facture").json()["lignes"]]:
+        client.post(f"/api/dossiers/{BON}/facture/corriger", json=ligne | {"ligne_id": numero})
+    assert "facture" not in suivre(client)["prochaine_etape"].lower()
+    client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"})
+    suivi = suivre(client)
+    assert (suivi["etat"], suivi["prochaine_etape"]) == ("Intervention vérifiée, rien à régler", None)
+    assert suivi["derniere_etape"]["libelle"] == "Intervention vérifiée"
+
+
+def test_aucun_envoi_promis(client):
+    confirmer(client)
+    client.post(f"/api/dossiers/{BON}/facture/valider", json={"auteur": "Comptabilité"})
+    assert "envoy" not in suivre(client)["prochaine_etape"]
+
+
 def test_piece_a_commander_annoncee(client):
     confirmer(client, "Compresseur COMP-KAL-100 HS, pas en stock, à commander. Une heure sur place.")
     assert "pièce" in suivre(client)["prochaine_etape"]

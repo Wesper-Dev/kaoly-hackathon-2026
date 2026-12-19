@@ -130,10 +130,46 @@ def test_quantite_non_dite():
     assert any("uantité" in question for question in ticket.a_confirmer)
 
 
-def test_quantite_absurde_a_confirmer():
-    ticket = comprendre("J'ai posé 5000 joints JOINT-UNI-100")
-    assert ticket.pieces[0].quantite == 1
-    assert any("uantité" in question for question in ticket.a_confirmer)
+@pytest.mark.parametrize("texte", [
+    "remplacé 0 COMP-POL-100", "remplacé zéro COMP-POL-100", "posé -3 COMP-POL-100", "posé moins trois COMP-POL-100",
+    "remplacé 9999999 COMP-POL-100", "remplacé 9 999 999 COMP-POL-100", "remplacé 1001 COMP-POL-100",
+    "remplacé 0 COMP-POL-100 à commander",
+])
+def test_quantite_invalide_jamais_corrigee_en_silence(texte):
+    ticket = comprendre(texte)
+    assert ticket.pieces == ticket.pieces_a_commander == []
+    assert any("Quantité" in question and "COMP-POL-100" in question for question in ticket.a_confirmer)
+
+
+@pytest.mark.parametrize("texte", [
+    "Au labo du bas, un COMP-POL-100 non posé, à commander demain au dépôt. 1h12 sur place.",
+    "Le COMP-POL-100 sera remplacé lundi. À commander ce soir, faut revenir. 1h12.",
+    "on posera le COMP-POL-100 demain", "je poserai le COMP-POL-100 la semaine prochaine",
+    "COMP-POL-100 à prévoir", "le COMP-POL-100 va être remplacé", "on va remplacer le COMP-POL-100, posé dans le camion",
+    "COMP-POL-100 pas encore posé", "je n'ai pas pu remplacer le COMP-POL-100", "COMP-POL-100 jamais posé",
+    "aucun COMP-POL-100 posé", "COMP-POL-100 à poser", "reste à monter le COMP-POL-100", "il manque le COMP-POL-100",
+    "COMP-POL-100 plus en stock", "COMP-POL-100 en rupture", "COMP-POL-100 doit être changé", "demain on pose le COMP-POL-100",
+    "COMP-POL-100 remplacé, non, pas posé", "COMP-POL-100 posé, pièce à commander", "si on change le COMP-POL-100 ça repart",
+    "COMP-POL-100 remplacé. En fait le COMP-POL-100 n'a pas été posé.", "impossible de poser le COMP-POL-100",
+    "COMP-POL-100 commandé, sera posé mardi", "le COMP-POL-100 devra être remplacé", "COMP-POL-100 non remplacé",
+])
+def test_negation_futur_ou_commande_jamais_posee(texte):
+    ticket = comprendre(texte)
+    assert ticket.pieces == []
+    assert refs(ticket.pieces_a_commander) == ["COMP-POL-100"] or any("COMP-POL-100" in q for q in ticket.a_confirmer)
+
+
+def test_non_posee_a_commander_est_une_commande():
+    assert refs(comprendre("un COMP-POL-100 non posé, à commander demain au dépôt").pieces_a_commander) == ["COMP-POL-100"]
+
+
+def test_piece_posee_n_herite_pas_de_la_reference_a_commander():
+    ticket = comprendre("J'ai changé le joint du haut, il faut commander un JOINT-UNI-100 pour le bas")
+    assert refs(ticket.pieces_a_commander) == ["JOINT-UNI-100"]
+    assert ticket.pieces[0].extrait == "J'ai changé le joint du haut"
+    catalogue = CATALOGUE + [{"reference": "JOINT-UNI-107", "libelle": "Joint", "famille": "JOINT", "marque": None}]
+    posee = ia.comprendre("J'ai changé le joint du haut, il faut commander un JOINT-UNI-100 pour le bas", KALDA, catalogue).pieces[0]
+    assert posee.reference is None
 
 
 def test_fluide_au_kilo():
@@ -219,6 +255,33 @@ def test_extrait_invente_jamais_facture(monkeypatch):
     ticket = comprendre("compresseur remplacé")
     assert ticket.pieces == []
     assert ticket.a_confirmer
+
+
+@pytest.mark.parametrize("texte, piece", [
+    ("un COMP-POL-100 non posé, à commander demain", {"extrait": "un COMP-POL-100 non posé", "reference_dite": "COMP-POL-100"}),
+    ("un COMP-POL-100 non posé, à commander demain", {"extrait": "COMP-POL-100"}),
+    ("le compresseur sera remplacé lundi", {"extrait": "le compresseur"}),
+    ("la platine, pas posée, à commander", {"extrait": "la platine", "famille": "REGUL"}),
+    ("JOINT-UNI-100 posé, COMP-POL-100 à commander", {"extrait": "COMP-POL-100", "reference_dite": "COMP-POL-100"}),
+    ("posé 0 COMP-POL-100", {"extrait": "COMP-POL-100"}),
+    ("posé -3 COMP-POL-100", {"extrait": "COMP-POL-100", "quantite": 3}),
+    ("compresseur remplacé", {"quantite": 0}),
+    ("compresseur remplacé", {"quantite": -3}),
+    ("compresseur remplacé", {"quantite": 9999999}),
+])
+def test_le_texte_prime_sur_le_modele(monkeypatch, texte, piece):
+    lecture = {**LECTURE, "pieces": [{**LECTURE["pieces"][0], "marque_dite": None, **piece}]}
+    brancher(monkeypatch, "openrouter", lambda r: httpx.Response(200, json=reponse("openrouter", json.dumps(lecture))))
+    ticket = comprendre(texte)
+    assert ticket.mode == "ia"
+    assert ticket.pieces == []
+    assert ticket.a_confirmer
+
+
+def test_tournure_inconnue_des_regles_laissee_au_modele(monkeypatch):
+    lecture = {**LECTURE, "pieces": [{**LECTURE["pieces"][0], "extrait": "le compresseur est neuf"}]}
+    brancher(monkeypatch, "openrouter", lambda r: httpx.Response(200, json=reponse("openrouter", json.dumps(lecture))))
+    assert refs(comprendre("le compresseur est neuf, ça tourne").pieces) == ["COMP-KAL-107"]
 
 
 def expirer(requete):
