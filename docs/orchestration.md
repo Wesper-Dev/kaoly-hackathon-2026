@@ -10,7 +10,7 @@ flowchart LR
     F --> G["<b>7. Public URL</b><br/>on Boat,<br/>verified"]
 ```
 
-The same diagram as an image: [`orchestration.png`](orchestration.png).
+The same diagram as an image: [`orchestration-product-only.png`](orchestration-product-only.png). The full two-page chart is [`AI-ARCHITECTURE-FLOW.pdf`](AI-ARCHITECTURE-FLOW.pdf); [`orchestration.png`](orchestration.png) is its first page.
 
 Inside the product, a report follows this path:
 

@@ -19,6 +19,14 @@ All data is synthetic. Brévane Froid & Cuisine, its customers and its staff do 
 
 ## How we worked with AI agents
 
+**AI architecture flow** ([PDF](docs/AI-ARCHITECTURE-FLOW.pdf), [text version](docs/AI-ARCHITECTURE-FLOW.md)). Page A: how we built Relais in one day. Page B: the AI inside the product.
+
+![AI architecture flow, page A: how we built Relais in one day with 40+ agent sessions](docs/ai-architecture-flow-1.png)
+
+![AI architecture flow, page B: AI understands, rules calculate, a human approves](docs/ai-architecture-flow-2.png)
+
+The build pipeline, step by step:
+
 ```mermaid
 flowchart LR
     A["<b>1. Humans</b><br/>and a Claude<br/>pilot session<br/>in Herdr"] --> B["<b>2. Raw exports</b><br/>then counter-check<br/>no invoice found:<br/>1,019 → 333 jobs"]
