@@ -12,16 +12,16 @@ export function Trace({ dossier }: { dossier: Dossier }) {
   if (!facture || facture.lignes.length === 0) return null
   const ticket: TicketConfirme | null = dossier.ticket
   return (
-    <section className="feuille" aria-labelledby="trace">
+    <section className="grid min-w-0 grid-cols-1 border-t border-filet pb-1 md:grid-cols-[auto_minmax(0,1fr)] md:items-center md:gap-x-6 md:pt-2" aria-labelledby="trace">
       <h2 id="trace" className="titre-section">
-        <button type="button" aria-expanded={ouverte} onClick={() => setOuverte(!ouverte)} className="flex min-h-11 w-full items-center gap-3 text-left">
+        <button type="button" aria-expanded={ouverte} onClick={() => setOuverte(!ouverte)} className="flex min-h-cible w-full items-center gap-2 text-left text-relais hover:text-relais-fonce">
           <svg aria-hidden="true" viewBox="0 0 12 12" className={'size-3 shrink-0 text-relais transition-transform ' + (ouverte ? 'rotate-90' : '')}><path d="M3 1l6 5-6 5z" fill="currentColor" /></svg>
           Qui a décidé du prix ?
         </button>
       </h2>
-      <p className="mt-1 text-gris">L'IA lit le texte. Des règles calculent chaque montant. Un humain valide.</p>
+      <p className="note">L'IA lit le texte. Des règles calculent chaque montant. Un humain valide.</p>
       {ouverte && (
-        <ol className="mt-5 list-inside list-decimal space-y-6 marker:font-semibold marker:text-relais">
+        <ol className="col-span-full mt-4 list-inside list-decimal space-y-6 bg-feuille p-4 marker:font-semibold marker:text-relais md:p-6">
           <Etape titre="Le texte du technicien"><Texte ticket={ticket} evenements={dossier.evenements} /></Etape>
           {ticket && <Etape titre="La lecture du texte"><Lecture ticket={ticket} /></Etape>}
           <Etape titre="Les règles et les montants"><Regles lignes={facture.lignes} aCommander={ticket?.pieces_a_commander ?? []} total={facture.total_ht} /></Etape>
@@ -78,7 +78,7 @@ function Lecture({ ticket }: { ticket: TicketConfirme }) {
 function PieceLue({ piece, sort }: { piece: Piece; sort: string }) {
   return (
     <li>
-      {piece.extrait && <>« {piece.extrait} » : </>}<strong className="break-words">{piece.reference ?? 'référence non choisie'}</strong>, {sort}
+      {piece.extrait && <>« {piece.extrait} » : </>}<strong className="inline-block max-w-full">{piece.reference ?? 'référence non choisie'}</strong>, {sort}
     </li>
   )
 }
@@ -102,16 +102,16 @@ function Regles({ lignes, aCommander, total }: { lignes: LigneFacture[]; aComman
           </Montant>
         ))}
       </ul>
-      <p className="font-semibold tabular-nums">Total : {enEuros(total)} HT</p>
+      <p className="solde pb-3 text-right text-lg font-bold">Total : {enEuros(total)} HT</p>
     </>
   )
 }
 
 function Montant({ nom, montant, children }: { nom: string; montant: number; children: ReactNode }) {
   return (
-    <li className="flex items-start gap-3 py-3 first:pt-0">
-      <div className="min-w-0 flex-1"><p className="font-semibold">{nom}</p>{children}</div>
-      <p className="shrink-0 font-semibold tabular-nums">{enEuros(montant)}</p>
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 py-3 first:pt-0 md:flex">
+      <div className="contents md:block md:min-w-0 md:flex-1 [&>p:not(:first-child)]:col-span-full"><p className="font-semibold">{nom}</p>{children}</div>
+      <p className="col-start-2 row-start-1 shrink-0 text-right font-semibold whitespace-nowrap">{enEuros(montant)}</p>
     </li>
   )
 }

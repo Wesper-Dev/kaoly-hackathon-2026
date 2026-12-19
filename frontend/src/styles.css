@@ -3,47 +3,138 @@
 
 @theme {
   --font-sans: 'Public Sans Variable', system-ui, sans-serif;
-  --color-papier: #f5f6f4;
-  --color-encre: #1b2422;
-  --color-gris: #56615e;
-  --color-filet: #dcdfda;
-  --shadow-feuille: 0 1px 2px rgb(27 36 34 / 0.05);
-  --color-relais: #0f4c4a;
-  --color-relais-fonce: #0a3836;
-  --color-relais-clair: #e2eeec;
-  --color-alerte: #7a4b00;
-  --color-alerte-clair: #fcf0d6;
-  --color-serie-idf: #1c6fb5;
-  --color-serie-lyon: #c26a12;
-  --color-refus: #98291b;
-  --color-refus-clair: #fbe9e5;
+  --font-titre: Georgia, 'Times New Roman', serif;
+  --text-titre: clamp(34px, 4vw, 54px);
+  --text-section: clamp(22px, 2vw, 28px);
+  --text-marque: 32px;
+  --text-chiffre: clamp(26px, 3vw, 42px);
+  --text-total: clamp(36px, 4vw, 56px);
+  --text-note: 14px;
+  --text-corps: 16px;
+  --spacing: 4px;
+  --spacing-cible: 44px;
+  --spacing-marge: clamp(16px, 3vw, 32px);
+  --container-releve: 1200px;
+  --radius-lg: 4px;
+  --radius-xl: 0px;
+  --radius-etiquette: 2px;
+
+  --color-papier: #f7f5ee;
+  --color-feuille: #fff;
+  --color-encre: #1c2028;
+  --color-gris: #555a61;
+  --color-filet: #d5d4cd;
+  --color-contour: #777a7f;
+  --color-relais: #1845b8;
+  --color-relais-fonce: #11338b;
+  --color-relais-clair: #e9eefc;
+  --color-serie-idf: var(--color-encre);
+  --color-serie-lyon: var(--color-relais);
+  --color-posee: #d7e3ff;
+  --color-commande: #dddbd3;
+  --color-alerte: var(--color-encre);
+  --color-alerte-clair: #e9e7df;
+  --color-refus: var(--color-encre);
+  --color-refus-clair: #dddbd3;
+
+  --trait: 1px solid var(--color-filet);
+  --regle: 2px solid var(--color-encre);
+  --solde: 4px double var(--color-encre);
 }
 
 @layer base {
-  html { font-size: 17px; -webkit-font-smoothing: antialiased; }
-  body { background: var(--color-papier); color: var(--color-encre); font-family: var(--font-sans); }
-  button, select, summary { cursor: pointer; }
+  html { -webkit-font-smoothing: antialiased; }
+  body {
+    background: var(--color-papier);
+    color: var(--color-encre);
+    font-family: var(--font-sans);
+    font-size: var(--text-corps);
+    line-height: 1.5;
+    font-variant-numeric: lining-nums tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  button, select, summary, label:has(input:is([type=checkbox], [type=radio])) { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  button { touch-action: manipulation; }
+  a, button, input, select, textarea, summary { touch-action: manipulation; }
+  button, select, summary, a.lien { min-height: var(--spacing-cible); }
+  a.lien { display: inline-flex; align-items: center; }
+  ::placeholder { color: var(--color-gris); opacity: 1; }
+  ::selection { color: var(--color-encre); background: var(--color-relais-clair); }
   :focus-visible { outline: 3px solid var(--color-relais); outline-offset: 2px; }
+  nav a:focus-visible { outline-offset: -3px; }
   h1, h2, h3 { text-wrap: balance; letter-spacing: -0.015em; }
-  h1 { line-height: 1.12; }
   p, li { text-wrap: pretty; }
+  table { background: var(--color-feuille); border-top: var(--regle); }
+  thead { font-size: var(--text-note); color: var(--color-gris); }
+  td, th { padding-block: 12px; }
+  th:first-child { padding-left: 12px; }
+  :is(th, td):last-child { padding-right: 12px; }
+  tbody tr { border-bottom: var(--trait); }
+  footer { padding-bottom: max(24px, env(safe-area-inset-bottom)); }
 }
 
-@utility bouton { @apply inline-flex min-h-12 items-center justify-center rounded-lg px-5 font-semibold transition-colors disabled:opacity-50; }
-@utility bouton-plein { @apply bouton bg-relais text-white enabled:hover:bg-relais-fonce; }
-@utility bouton-clair { @apply bouton border border-relais bg-white text-relais enabled:hover:bg-relais-clair; }
-@utility champ { @apply min-h-12 w-full rounded-lg border border-gris/60 bg-white px-3 text-encre; }
-@utility feuille { @apply rounded-xl border border-filet bg-white p-5 shadow-feuille sm:p-6; }
-@utility liste { @apply divide-y divide-filet overflow-hidden rounded-xl border border-filet bg-white shadow-feuille; }
-@utility titre-section { @apply text-xl font-bold; }
-@utility pastille { @apply inline-flex items-center rounded-full px-3 py-0.5 text-sm font-semibold whitespace-nowrap; }
-/** Sur téléphone, le bord droit s'estompe : le menu continue. */
-@utility defile { @apply max-sm:mask-r-from-85%; scrollbar-width: none; }
-@utility lien { @apply font-semibold text-relais underline underline-offset-4; }
+/* WebKit limite la hauteur de son menu natif, même avec min-height. */
+select:not([multiple]) {
+  appearance: none;
+  padding-inline-end: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%231c2028' stroke-width='1.75'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 16px;
+}
+
+@media (forced-colors: active) {
+  select:not([multiple]) { appearance: auto; background-image: none; }
+}
+
+@utility cadre {
+  @apply mx-auto w-full max-w-releve px-marge;
+  /* Le suivi client, sans en-tête, aligne son pied sur la colonne de lecture. */
+  &:is(main:first-child, main:first-child + footer) {
+    max-width: calc(38rem + 2 * var(--spacing-marge));
+  }
+}
+@utility solde { border-bottom: var(--solde); }
+@utility regle { border-top: var(--regle); }
+@utility note { @apply text-note leading-snug text-gris; }
+@utility avertissement { @apply border-l-4 border-relais bg-alerte-clair px-4 py-3 text-alerte; }
+@utility bouton {
+  @apply inline-flex min-h-12 max-w-full items-center justify-center rounded-lg px-5 py-2 text-center text-corps leading-snug font-semibold transition-colors;
+  &:disabled { @apply border-filet bg-alerte-clair text-gris; }
+}
+@utility bouton-plein { @apply bouton bg-relais text-white hover:bg-relais-fonce; }
+@utility bouton-clair { @apply bouton border border-relais bg-feuille text-relais hover:bg-relais-clair; }
+@utility champ { @apply min-h-12 min-w-0 w-full max-w-full rounded-lg border border-contour bg-feuille px-3 text-corps text-encre; }
+@utility filtres { @apply grid grid-cols-1 gap-2 md:flex md:flex-wrap md:gap-6; }
+@utility filtre { @apply grid min-w-0 grid-cols-[68px_minmax(0,1fr)] items-center gap-2 font-semibold md:flex md:gap-3; }
+@utility feuille { @apply regle min-w-0 bg-feuille p-4 md:p-6; }
+@utility indicateurs { @apply grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6; }
+@utility indicateur {
+  @apply feuille md:row-span-3 md:grid md:grid-rows-subgrid md:gap-y-0;
+  & > dt { @apply font-semibold; }
+  & > dd:first-of-type { @apply chiffre mt-2 whitespace-nowrap; }
+  &:first-child > dd:first-of-type { @apply text-relais; }
+  & > dd:last-child { @apply note mt-1; }
+}
+@utility liste { @apply regle min-w-0 divide-y divide-filet border-b border-b-filet bg-feuille; }
+@utility ligne-dossier { @apply grid min-w-0 gap-x-6 gap-y-2 px-4 py-3 transition-colors hover:bg-relais-clair md:grid-cols-[minmax(0,1fr)_auto] md:px-6; }
+@utility titre-page { @apply font-titre text-titre leading-[1.08] font-normal tracking-[-0.03em]; }
+@utility titre-section { @apply font-titre text-section leading-[1.12] font-normal tracking-[-0.03em]; }
+@utility chiffre { @apply text-chiffre leading-[1.1] font-bold tracking-[-0.03em] tabular-nums; }
+@utility total { @apply text-total leading-[1.1] font-bold tracking-[-0.03em] tabular-nums; }
+@utility pastille { @apply inline-flex max-w-full items-center rounded-etiquette px-2 py-1 text-sm leading-tight font-semibold; }
+@utility menu-pages {
+  @apply solde order-last col-span-full grid min-w-0 grid-cols-12 border-t border-t-filet sm:flex sm:flex-wrap sm:gap-x-4 md:mt-1 md:gap-x-8;
+  & > a { @apply col-span-3 justify-center sm:justify-start; }
+  & > a:nth-child(n+5) { @apply col-span-4; }
+}
+@utility lien { @apply font-semibold text-relais underline decoration-1 underline-offset-4 hover:text-relais-fonce hover:decoration-2; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0s !important; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .ecoute { animation: ecoute 1.6s ease-in-out infinite; }
-  @keyframes ecoute { 50% { box-shadow: 0 0 0 18px rgb(152 41 27 / 0.15); } }
+  @keyframes ecoute { 50% { box-shadow: 0 0 0 12px var(--color-refus-clair); } }
 }

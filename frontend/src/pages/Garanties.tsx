@@ -42,7 +42,7 @@ export function PageGaranties() {
   return (
     <>
       <Formule nom="Premium">Suivi des garanties fabricants</Formule>
-      <Titre aide="Des pièces posées sur des machines encore garanties, sans demande déposée au fabricant.">
+      <Titre aide="Aucune demande enregistrée pour ces pièces. Le service achats vérifie et envoie le texte préparé par Relais.">
         Garanties constructeur à réclamer
       </Titre>
       {erreur && <Alerte>{erreur.message}</Alerte>}
@@ -55,16 +55,16 @@ export function PageGaranties() {
 function Contenu({ garanties }: { garanties: Garanties }) {
   const { date, regle, reclamables, douze_mois, acceptation, pieces, a_confirmer } = garanties
   return (
-    <div className="space-y-8">
-      <dl className="grid gap-4 md:grid-cols-3">
-        <Chiffre nom="Encore réclamables" valeur={enEuros(reclamables.montant)}>
+    <div className="space-y-8 md:space-y-10">
+      <dl className="indicateurs">
+        <Chiffre nom="Avoirs potentiels dans les délais" valeur={enEuros(reclamables.montant)}>
           Potentiel sur {enNombre(reclamables.nombre)} pièces, au {enJour(date)}, date des données.
         </Chiffre>
-        <Chiffre nom="Sur douze mois" valeur={enEuros(douze_mois.non_reclamees.montant)}>
+        <Chiffre nom="Sur douze mois, délais dépassés inclus" valeur={enEuros(douze_mois.non_reclamees.montant)}>
           Potentiel sur {enNombre(douze_mois.non_reclamees.nombre)} pièces sans demande, parmi {enNombre(douze_mois.eligibles)} sous
           garantie. Comprend celles dont le délai est passé.
         </Chiffre>
-        <Chiffre nom="Acceptation passée" valeur={acceptation.taux === null ? 'non mesurable' : enPourcent(acceptation.taux)}>
+        <Chiffre nom="Taux d'acceptation des demandes déposées à temps" valeur={acceptation.taux === null ? 'non mesurable' : enPourcent(acceptation.taux)}>
           {enNombre(acceptation.acceptees)} demandes acceptées sur {enNombre(acceptation.tranchees)} tranchées, sans
           compter {enNombre(acceptation.hors_delai)} refus pour retard. {enNombre(acceptation.en_attente)} attendent une réponse.
         </Chiffre>
@@ -72,7 +72,7 @@ function Contenu({ garanties }: { garanties: Garanties }) {
 
       <section aria-labelledby="a-reclamer">
         <h2 id="a-reclamer" className="titre-section">Par urgence</h2>
-        <p className="mt-1 mb-4 text-gris">
+        <p className="mt-2 mb-4 max-w-prose text-gris">
           Demande à faire dans les {regle.delai_jours} jours après la pose. Montant HT : prix d'achat et forfait
           de {enEuros(regle.forfait)}. Source : {regle.source}.
         </p>
@@ -87,7 +87,7 @@ function Contenu({ garanties }: { garanties: Garanties }) {
           <ul>
             {a_confirmer.map((piece) => (
               <li key={piece.dossier + piece.reference}>
-                <Link to={'/d/' + piece.dossier} className="inline-flex min-h-11 items-center underline underline-offset-4">{piece.dossier}</Link> : {piece.libelle}, {enEuros(piece.montant)}
+                <Link to={'/d/' + piece.dossier} className="lien">{piece.dossier}</Link> : {piece.libelle}, {enEuros(piece.montant)}
               </li>
             ))}
           </ul>
@@ -99,10 +99,10 @@ function Contenu({ garanties }: { garanties: Garanties }) {
 
 function Chiffre({ nom, valeur, children }: { nom: string; valeur: string; children: ReactNode }) {
   return (
-    <div className="feuille">
-      <dt className="text-sm text-gris">{nom}</dt>
-      <dd className="mt-1 text-3xl font-bold tracking-tight">{valeur}</dd>
-      <dd className="mt-2 text-sm text-gris">{children}</dd>
+    <div className="indicateur">
+      <dt>{nom}</dt>
+      <dd>{valeur}</dd>
+      <dd>{children}</dd>
     </div>
   )
 }
@@ -110,26 +110,26 @@ function Chiffre({ nom, valeur, children }: { nom: string; valeur: string; child
 function Ligne({ piece }: { piece: Piece }) {
   const { dossier, jours_restants: jours } = piece
   return (
-    <li className="p-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+    <li className="px-4 py-3 md:px-6">
+      <div className="grid gap-x-6 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0">
-          <p className="font-semibold">{piece.libelle}</p>
-          <p className="text-sm text-gris">
+          <p className="font-bold">{piece.libelle}</p>
+          <p className="note mt-1">
             {piece.machine} {piece.fabricant}, {piece.client}, {libelle(piece.agence)}
           </p>
-          <p className="text-sm text-gris">
+          <p className="note mt-1">
             Posée le {enJour(piece.posee_le)}, machine garantie jusqu'au {enJour(piece.fin_garantie)}
           </p>
-          <Link to={'/d/' + dossier} className="lien inline-flex min-h-11 items-center">{dossier}</Link>
+          <Link to={'/d/' + dossier} className="lien text-note">{dossier}</Link>
         </div>
-        <div className="sm:text-right">
-          <p className="text-xl font-bold">{enEuros(piece.montant)}</p>
-          <p className={'pastille mt-1 ' + (jours <= URGENT ? 'bg-alerte-clair text-alerte' : 'bg-papier text-gris')}>{enDelai(jours)}</p>
-          <p className="mt-1 text-sm text-gris">limite le {enJour(piece.limite)}</p>
+        <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 md:block md:space-y-1 md:text-right">
+          <p className="text-xl font-bold whitespace-nowrap">{enEuros(piece.montant)}</p>
+          <p className={'pastille font-bold ' + (jours <= URGENT ? 'bg-relais-clair text-relais' : 'bg-papier text-gris')}>{enDelai(jours)}</p>
+          <p className="note col-span-full">limite le {enJour(piece.limite)}</p>
         </div>
       </div>
-      <details className="mt-2">
-        <summary className="lien min-h-11 content-center">Préparer la demande</summary>
+      <details className="mt-1">
+        <summary className="lien min-h-cible content-center">Préparer la demande</summary>
         <Demande piece={piece} />
       </details>
     </li>
@@ -154,15 +154,15 @@ function Demande({ piece }: { piece: Piece }) {
   }
 
   return (
-    <div className="mt-2 space-y-3">
-      <p className="text-sm text-gris">{piece.fabricant} : {piece.demarche}. À relire et à compléter avant l'envoi.</p>
+    <div className="mt-2 space-y-3 bg-papier p-3 md:p-4">
+      <p className="note mt-1">{piece.fabricant} : {piece.demarche}. À relire et à compléter avant l'envoi.</p>
       <textarea
-        aria-label={'Demande pour ' + piece.dossier} readOnly rows={18} className="champ py-3 text-base"
+        aria-label={'Demande pour ' + piece.dossier} readOnly rows={18} className="champ block py-3"
         value={piece.texte} onFocus={(e) => e.target.select()}
       />
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className="bouton-clair" onClick={copier}>Copier la demande</button>
-        <p role="status" className="text-sm text-gris">{resultat}</p>
+        <p role="status" className="note mt-1">{resultat}</p>
       </div>
     </div>
   )

@@ -15,10 +15,10 @@ export function AutreContrat({ id }: { id: string }) {
   const variante = donnees?.variantes.find((v) => v.nom === choisie) ?? reelle
   if (!donnees || !reelle || !variante || variante.lignes.length === 0) return null
   return (
-    <section className="mt-6 border-t border-filet pt-5" aria-labelledby="autre-contrat">
+    <section className="mt-6 border-t border-filet bg-papier p-3 sm:p-5" aria-labelledby="autre-contrat">
       <h3 id="autre-contrat" className="titre-section">Et avec un autre contrat ?</h3>
-      <p className="mt-1 text-gris">La même intervention, recalculée par les mêmes règles. Simulation : rien n'est enregistré.</p>
-      <div role="group" aria-label="Contrat simulé" className="mt-3 grid gap-2 sm:grid-cols-2">
+      <p className="note mt-2">La même intervention, recalculée par les mêmes règles. Simulation : rien n'est enregistré.</p>
+      <div role="group" aria-label="Contrat simulé" className="mt-4 grid gap-2 sm:grid-cols-2 [&>button]:px-3 [&>button]:text-balance">
         {donnees.variantes.map((v) => (
           <button key={v.nom} type="button" aria-pressed={v === variante} className={v === variante ? 'bouton-plein' : 'bouton-clair'} onClick={() => setChoisie(v.nom)}>
             {v.nom}{v.actuelle && ' (ce dossier)'}
@@ -29,13 +29,13 @@ export function AutreContrat({ id }: { id: string }) {
         {variante.lignes.map((ligne, rang) => {
           const avant = reelle.lignes[rang]?.montant
           return (
-            <li key={ligne.id} className="flex items-start gap-3 py-3">
+            <li key={ligne.id} className="grid min-w-0 gap-x-3 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_auto]">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{ligne.libelle}</p>
                 <p className="text-sm text-gris tabular-nums">{enNombre(ligne.quantite)} × {enEuros(ligne.prix_unitaire)}</p>
                 <p className="text-sm wrap-anywhere text-gris">{ligne.regle.source}</p>
               </div>
-              <p className="shrink-0 text-right text-lg font-semibold tabular-nums">
+              <p className="text-right text-lg font-bold whitespace-nowrap">
                 {enEuros(ligne.montant)}
                 {avant !== undefined && avant !== ligne.montant && <span className="block text-sm font-normal text-gris">ce dossier : {enEuros(avant)}</span>}
               </p>
@@ -43,9 +43,9 @@ export function AutreContrat({ id }: { id: string }) {
           )
         })}
       </ul>
-      <p aria-live="polite" className="mt-4 flex flex-wrap items-baseline justify-between gap-x-6">
+      <p aria-live="polite" className="solde flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 py-4">
         <span>{variante.nom}{variante.total_ht === 0 && ' : rien à facturer'}</span>
-        <span className="text-3xl font-bold tabular-nums">{enEuros(variante.total_ht)} <span className="text-base font-normal">HT</span></span>
+        <span className="chiffre ml-auto whitespace-nowrap">{enEuros(variante.total_ht)} <span className="text-base font-normal">HT</span></span>
       </p>
     </section>
   )

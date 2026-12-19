@@ -12,12 +12,11 @@ et du tarif, jusqu'à la validation par un salarié du Client.
 ## 2. Périmètre
 - Agences : Île-de-France et Lyon. **Chaque agence décide séparément** : essai, formule, arrêt.
 - Lecture des exports des logiciels en place. **Relais n'écrit ni dans Sellsy, ni dans Sage, ni dans EBP.**
-- Non compris : envoi des factures, relances, encaissement, chantiers et acomptes, contrôles d'étanchéité, reprise de bons papier en
-  photo.
+- Non compris : envoi des factures, relances, encaissement, chantiers et acomptes, contrôles d'étanchéité.
 
 | | Essai, 30 jours | Essential | Premium |
 |---|---|---|---|
-| Comptes rendus dictés ou tapés, lus par l'IA | Oui | Oui | Oui |
+| Comptes rendus dictés, tapés ou photographiés, lus par l'IA | Oui | Oui | Oui |
 | Contrôle du contrat et du prix, préparation de la facture | Oui | Oui | Oui |
 | Alertes sur les informations manquantes | Oui | Oui | Oui |
 | Indicateurs de facturation sur les nouveaux dossiers | Oui | Oui | Oui |
@@ -74,8 +73,10 @@ ses salariés, et consulte ses représentants du personnel si la loi l'exige, av
   catalogue ; et, si la marque de la machine est inconnue, la liste des marques du catalogue. Relais n'ajoute aucun nom de
   salarié ou de contact, aucun autre client et aucun montant. Le texte dicté n'est pas filtré : ce que dit le technicien est
   transmis tel quel.
+- Si le technicien photographie un bon papier, l'image entière est transmise à ce fournisseur, avec tout ce qui y est écrit : noms,
+  téléphones, signature. Relais ne garde pas la photo.
 - Le fournisseur : son nom, son pays et ses conditions figurent
-  dans l'annexe. Le Client peut refuser : Relais fonctionne alors sans IA, par règles.
+  dans l'annexe. Le Client peut refuser : Relais fonctionne alors sans IA, par règles, et sans lecture de photo.
 
 ## 9. Engagements et limites
 - Le Prestataire corrige une règle fausse dès qu'elle est signalée et indique les dossiers concernés.

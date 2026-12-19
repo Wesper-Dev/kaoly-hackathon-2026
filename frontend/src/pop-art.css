@@ -1,0 +1,74 @@
+.relais-bd, .relais-trame {
+  --pop-bleu: var(--color-relais, #1845b8);
+  --pop-rouge: #e4002b;
+  --pop-jaune: #ffd400;
+  --pop-noir: #000;
+  --pop-blanc: #fff;
+  color: var(--pop-noir);
+}
+
+.relais-bd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  max-width: 550px;
+  margin: 0 auto 24px;
+}
+
+.relais-bd > svg {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 400 / 260;
+  overflow: hidden;
+  border: 3px solid currentColor;
+  background: var(--pop-blanc);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.relais-bd text {
+  fill: var(--pop-noir);
+  stroke: var(--pop-noir);
+  stroke-width: .5;
+  font-family: "Public Sans Variable", Arial, sans-serif;
+  font-weight: 850;
+  font-style: italic;
+  letter-spacing: -.025em;
+  text-anchor: middle;
+}
+
+.relais-bd .bang {
+  fill: var(--pop-jaune);
+  stroke-width: 5;
+  paint-order: stroke fill;
+  font-weight: 950;
+  letter-spacing: -.055em;
+}
+
+@media (min-width: 820px) {
+  .relais-bd {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(8px, 1vw, 16px);
+    max-width: none;
+    margin-bottom: 32px;
+  }
+}
+
+.relais-trame {
+  height: 12px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  background: radial-gradient(circle, var(--pop-bleu) 1px, transparent 1.15px) 0 0 / 6px 6px;
+}
+
+.relais-trame::before {
+  content: "";
+  display: block;
+  width: 92px;
+  height: 100%;
+  transform: skewX(-26deg) translateX(-6px);
+  border-left: 46px solid var(--pop-bleu);
+  border-right: 14px solid var(--pop-rouge);
+  background: var(--pop-jaune);
+}

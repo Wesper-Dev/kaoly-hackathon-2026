@@ -41,7 +41,7 @@ export function Courbe({ nom, points, enTexte }: Props) {
 
   const point = points[survole]
   return (
-    <figure className="mt-4">
+    <figure className="border-t border-filet pt-4">
       <svg
         role="img" aria-label={`${nom}, de ${enMois(points[0].mois)} à ${enMois(points[points.length - 1].mois)}`}
         viewBox={`0 0 ${LARGEUR} ${HAUTEUR}`} preserveAspectRatio="none" className="h-20 w-full touch-pan-y"
@@ -56,21 +56,21 @@ export function Courbe({ nom, points, enTexte }: Props) {
           </g>
         ))}
       </svg>
-      <figcaption className="mt-2 text-sm text-gris">
-        <span className="block">{enMois(point.mois)}{point.partiel && ' (mois incomplet)'}</span>
+      <figcaption className="note mt-2 flex flex-wrap gap-x-4 gap-y-1">
+        <span className="w-full font-semibold text-encre">{enMois(point.mois)}{point.partiel && ' (mois incomplet)'}</span>
         {SERIES.map(({ agence, fond }) => (
-          <span key={agence} className="mr-4 inline-flex items-center gap-2 tabular-nums">
+          <span key={agence} className="inline-flex items-center gap-2 text-encre last:text-relais">
             <span aria-hidden="true" className={'h-0.5 w-4 ' + fond} />{libelle(agence)} {enTexte(point[agence])}
           </span>
         ))}
       </figcaption>
       <details className="mt-1 text-sm">
-        <summary className="flex min-h-11 items-center text-gris underline underline-offset-4">Voir les {points.length} mois</summary>
+        <summary className="lien flex min-h-cible items-center">Voir les {points.length} mois</summary>
         <table className="w-full tabular-nums">
-          <thead className="text-gris"><tr><th className="py-1 text-left font-normal">Mois</th>{SERIES.map(({ agence }) => <th key={agence} className="text-right font-normal">{libelle(agence)}</th>)}</tr></thead>
+          <thead className="text-gris"><tr><th className="text-left font-semibold">Mois</th>{SERIES.map(({ agence }) => <th key={agence} className="text-right font-semibold last:text-relais">{libelle(agence)}</th>)}</tr></thead>
           <tbody className="divide-y divide-filet border-t border-filet">
             {points.map((p) => (
-              <tr key={p.mois}><th scope="row" className="py-1 text-left font-normal">{enMois(p.mois)}{p.partiel && ' (incomplet)'}</th>{SERIES.map(({ agence }) => <td key={agence} className="text-right">{enTexte(p[agence])}</td>)}</tr>
+              <tr key={p.mois}><th scope="row" className="text-left font-normal">{enMois(p.mois)}{p.partiel && ' (incomplet)'}</th>{SERIES.map(({ agence }) => <td key={agence} className="pl-3 text-right wrap-normal last:text-relais">{enTexte(p[agence])}</td>)}</tr>
             ))}
           </tbody>
         </table>

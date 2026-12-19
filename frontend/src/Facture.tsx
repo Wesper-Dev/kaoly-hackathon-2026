@@ -23,7 +23,7 @@ export function Facture({ dossier, surChangement: remplacer, paiementActif }: Pr
   }
 
   return (
-    <section className="feuille" aria-labelledby="facture">
+    <section className="feuille @container" aria-labelledby="facture">
       <h2 id="facture" className="titre-section">Facture préparée</h2>
       {dossier.ticket?.mode === 'secours' && <div className="mt-3"><ModeSecours motif={dossier.ticket.motif_secours} /></div>}
       {facture?.bloquee && <div className="mt-3"><Attention>{!rienAFacturer(facture) && <strong>Facture bloquée. </strong>}{facture.motif}</Attention></div>}
@@ -35,7 +35,7 @@ export function Facture({ dossier, surChangement: remplacer, paiementActif }: Pr
       )}
       {facture && preparee && (
         <>
-          <p className="mt-1 text-gris">Ouvre une ligne pour voir sa règle.</p>
+          <p className="note mt-2">Ouvre une ligne pour vérifier le tarif et ce que couvre le contrat.</p>
           <ul className="mt-3 divide-y divide-filet border-y border-filet">
             {facture.lignes.map((ligne) => (
               <Ligne key={ligne.id + (ligne.reference ?? ligne.libelle)} ligne={ligne} dossier={dossier} corrigeable={dossier.etat === 'facture_a_valider'} surChangement={surChangement} />
@@ -68,8 +68,8 @@ function Doutes({ doutes }: { doutes: Doute[] }) {
 
 function Totaux({ total_ht, tva, total_ttc }: { total_ht: number; tva: number; total_ttc: number }) {
   return (
-    <dl className="ml-auto mt-4 grid w-fit grid-cols-[auto_auto] items-baseline gap-x-8 gap-y-1 text-right tabular-nums">
-      <dt>Total HT</dt><dd className="text-3xl font-bold">{enEuros(total_ht)}</dd>
+    <dl className="solde grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-1 py-4 text-right sm:gap-x-6 [&>dt]:text-left [&>dt:first-child]:font-bold">
+      <dt>Total HT</dt><dd className="total text-[length:min(var(--text-total),10.75cqi)] whitespace-nowrap">{enEuros(total_ht)}</dd>
       <dt className="text-gris">TVA</dt><dd className="text-gris">{enEuros(tva)}</dd>
       <dt className="text-gris">Total TTC</dt><dd className="text-gris">{enEuros(total_ttc)}</dd>
     </dl>
@@ -92,7 +92,7 @@ function Validation({ dossier, surChangement }: Props) {
   const facture = dossier.facture_preparee!
   if (facture.validee_par) {
     return (
-      <p className="mt-5 rounded-lg bg-relais-clair px-4 py-3 font-semibold text-relais">
+      <p className="mt-4 border-l-4 border-relais bg-relais-clair px-4 py-3 font-semibold text-relais">
         Facture validée par {facture.validee_par}{facture.validee_le && `, le ${enDate(facture.validee_le)}`}
       </p>
     )
@@ -114,7 +114,7 @@ function Validation({ dossier, surChangement }: Props) {
   }
 
   return (
-    <div className="mt-5 space-y-3">
+    <div className="mt-4 space-y-3">
       {points.length > 0 && <PointsAVerifier points={points} verifies={verifies} changer={setVerifies} />}
       {!estComptable && <ReserveComptabilite />}
       {estComptable && aVerifier && <p className="text-alerte">Coche chaque point à vérifier pour valider.</p>}
@@ -123,7 +123,7 @@ function Validation({ dossier, surChangement }: Props) {
           <button type="button" className="bouton-plein w-full" disabled={enCours || aVerifier} onClick={() => envoyer(valider)}>
             {rienAFacturer(facture) ? 'Confirmer : rien à facturer' : 'Valider la facture'}
           </button>
-          <p className="text-sm text-gris">Signé {auteur}. Rien n'est envoyé au client.</p>
+          <p className="text-sm text-gris">La validation sera enregistrée au nom de {auteur}. Aucun envoi au client.</p>
         </>
       )}
       {erreur && <Alerte>{erreur}</Alerte>}
@@ -133,7 +133,7 @@ function Validation({ dossier, surChangement }: Props) {
 
 function FactureChangee({ total_ht, surRelecture }: { total_ht: number; surRelecture: () => void }) {
   return (
-    <div className="mt-5 space-y-3" role="alert">
+    <div className="mt-4 space-y-3" role="alert">
       <Attention><strong>La facture a changé pendant ta lecture.</strong> Son total est maintenant de {enEuros(total_ht)} HT. Relis les lignes avant de valider.</Attention>
       <button type="button" className="bouton-clair w-full" onClick={surRelecture}>J'ai relu la facture</button>
     </div>
@@ -156,9 +156,9 @@ function FactureDOrigine({ numero, total_ht, date }: NonNullable<Dossier['factur
     return <button type="button" className="bouton-clair mt-5 w-full" onClick={() => setVisible(true)}>Révéler la facture d'origine</button>
   }
   return (
-    <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-6 rounded-lg bg-papier px-4 py-3">
+    <div className="solde mt-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 py-4">
       <p>Réellement facturé à l'époque <span className="block text-sm text-gris">{numero}, le {enJour(date)}</span></p>
-      <p className="text-3xl font-bold tabular-nums">{enEuros(total_ht)} <span className="text-base font-normal">HT</span></p>
+      <p className="chiffre ml-auto whitespace-nowrap">{enEuros(total_ht)} <span className="text-base font-normal">HT</span></p>
     </div>
   )
 }
@@ -171,16 +171,16 @@ function Ligne({ ligne, dossier, corrigeable, surChangement }: PropsLigne) {
   const [correction, setCorrection] = useState(false)
   return (
     <li>
-      <button type="button" aria-expanded={ouverte} onClick={() => setOuverte(!ouverte)} className="flex min-h-14 w-full items-center gap-3 py-3 text-left hover:bg-papier">
+      <button type="button" aria-expanded={ouverte} onClick={() => setOuverte(!ouverte)} className="flex min-h-14 w-full items-center gap-2 py-3 text-left hover:bg-relais-clair aria-expanded:text-relais sm:gap-3">
         <svg aria-hidden="true" viewBox="0 0 12 12" className={'size-3 shrink-0 text-relais transition-transform ' + (ouverte ? 'rotate-90' : '')}><path d="M3 1l6 5-6 5z" fill="currentColor" /></svg>
         <span className="min-w-0 flex-1">
           <span className="block font-semibold">{ligne.libelle}</span>
           <span className="block text-sm text-gris tabular-nums">{enNombre(ligne.quantite)} × {enEuros(ligne.prix_unitaire)}</span>
         </span>
-        <span className="shrink-0 text-lg font-semibold tabular-nums">{enEuros(ligne.montant)}</span>
+        <span className="shrink-0 text-right text-lg font-bold whitespace-nowrap">{enEuros(ligne.montant)}</span>
       </button>
       {ouverte && (
-        <div className="pb-5 pl-6">
+        <div className="border-l-2 border-relais bg-papier px-3 py-4 sm:px-5">
           <ReglePourquoi ligne={ligne} dossier={dossier} />
           {ligne.correction && (
             <p className="mt-3 rounded-lg bg-papier px-4 py-3">
@@ -207,11 +207,11 @@ function ReglePourquoi({ ligne, dossier: { machine, contrat } }: { ligne: LigneF
     { nom: 'Compte rendu', texte: ligne.extrait_dictee ? `« ${ligne.extrait_dictee} »` : 'Pas de mention particulière' },
   ]
   return (
-    <dl className="grid gap-x-5 gap-y-2 sm:grid-cols-[8rem_1fr]">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-y-2 [&_dt]:text-note [&_dt]:font-semibold">
       {raisons.map(({ nom, texte, source }) => (
         <div key={nom} className="contents">
           <dt className="text-gris">{nom}</dt>
-          <dd className="mb-1 min-w-0">{texte}{source && <span className="block text-sm break-words text-gris">{source}</span>}</dd>
+          <dd className="mb-2 min-w-0 last:mb-0">{texte}{source && <span className="note mt-1 block">{source}</span>}</dd>
         </div>
       ))}
     </dl>
@@ -247,7 +247,7 @@ function Correction({ ligne, dossierId, surAbandon, surEnregistrement }: PropsCo
   }
 
   return (
-    <form onChange={() => setPortee(null)} onSubmit={(e) => { e.preventDefault(); envoyer(enregistrer) }} className="mt-4 space-y-4 rounded-lg bg-papier p-4">
+    <form onChange={() => setPortee(null)} onSubmit={(e) => { e.preventDefault(); envoyer(enregistrer) }} className="mt-4 space-y-4 border-t border-filet pt-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="font-semibold">
           Ce qui change

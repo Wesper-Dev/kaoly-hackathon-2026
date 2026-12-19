@@ -23,20 +23,20 @@ function DossierOuvert({ id }: { id: string }) {
   if (!dossier && erreur) return <Alerte>{erreur.statut === 404 ? `Dossier ${id} introuvable.` : erreur.message} <Link className="lien" to="/">Chercher un dossier</Link></Alerte>
   if (!dossier) return <Chargement quoi="du dossier" />
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 md:space-y-6">
       <ConnexionPerdue erreur={erreur} />
       <header>
-        <h1 className="text-3xl font-bold sm:text-4xl">{dossier.client.nom}</h1>
-        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-gris">
+        <h1 className="titre-page">{dossier.client.nom}</h1>
+        <p className="note mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
           <Etat code={dossier.etat} />
           {[dossier.id, dossier.client.ville, libelle(dossier.agence)].filter(Boolean).join(' · ')}
         </p>
       </header>
       <Temoin dossier={dossier} />
       <Trace dossier={dossier} />
-      <div className="grid items-start gap-6 lg:grid-rows-[auto_1fr] lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 md:gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
         <Facture dossier={dossier} surChangement={remplacer} paiementActif={sante?.paiement.startsWith('actif') ?? false} />
-        <aside className="space-y-6 lg:row-span-2">
+        <aside className="min-w-0 space-y-4 md:space-y-6 lg:row-span-2">
           <DemandeDevis dossier={dossier} surChangement={remplacer} />
           <SuiviClient id={dossier.id} />
           <Connu dossier={dossier} dateExport={sante?.date_base ?? null} />
@@ -49,27 +49,27 @@ function DossierOuvert({ id }: { id: string }) {
 
 function Temoin({ dossier: { responsable, prochaine_action, demande_devis, maj } }: { dossier: Dossier }) {
   return (
-    <dl className="grid gap-x-8 gap-y-4 rounded-xl bg-relais p-5 text-white sm:grid-cols-2 sm:p-6 lg:flex lg:justify-between">
+    <dl className="regle grid grid-cols-2 gap-x-4 gap-y-2 pt-3 md:flex md:justify-between md:gap-x-6 md:pt-4 [&>div]:min-w-0">
       <div>
-        <dt className="text-sm text-white/80">Responsable du dossier</dt>
-        <dd className="text-2xl font-bold">{responsable?.nom ?? 'Personne pour le moment'}</dd>
-        {responsable && <dd className="text-white/80">{libelle(responsable.role)}</dd>}
+        <dt className="note">Responsable du dossier</dt>
+        <dd className="text-lg leading-snug font-bold">{responsable?.nom ?? 'Personne pour le moment'}</dd>
+        {responsable && <dd className="note">{libelle(responsable.role)}</dd>}
       </div>
       <div>
-        <dt className="text-sm text-white/80">Prochaine action</dt>
-        <dd className="text-2xl font-bold">{prochaine_action?.libelle ?? 'Aucune, le dossier est à jour'}</dd>
-        {prochaine_action && <dd className="text-white/80">{libelle(prochaine_action.role)}</dd>}
+        <dt className="note">Prochaine action</dt>
+        <dd className="text-lg leading-snug font-bold">{prochaine_action?.libelle ?? 'Aucune, le dossier est à jour'}</dd>
+        {prochaine_action && <dd className="note">{libelle(prochaine_action.role)}</dd>}
       </div>
       {demande_devis && (
         <div>
-          <dt className="text-sm text-white/80">Preneur du devis</dt>
-          <dd className="text-2xl font-bold">{demande_devis.pris_par ?? 'Personne pour le moment'}</dd>
-          {demande_devis.pris_le && <dd className="text-white/80">depuis le {enDate(demande_devis.pris_le)}</dd>}
+          <dt className="note">Preneur du devis</dt>
+          <dd className="text-lg leading-snug font-bold">{demande_devis.pris_par ?? 'Personne pour le moment'}</dd>
+          {demande_devis.pris_le && <dd className="note">depuis le {enDate(demande_devis.pris_le)}</dd>}
         </div>
       )}
       <div>
-        <dt className="text-sm text-white/80">Mis à jour</dt>
-        <dd className="tabular-nums">{enDate(maj)}</dd>
+        <dt className="note">Mis à jour</dt>
+        <dd className="note font-semibold">{enDate(maj)}</dd>
       </div>
     </dl>
   )
@@ -85,11 +85,11 @@ function DemandeDevis({ dossier, surChangement }: PropsAction) {
     <section className="feuille" aria-labelledby="devis">
       <h2 id="devis" className="titre-section">Demande de devis</h2>
       {demande
-        ? <><p className="mt-2 text-lg">{demande.objet}</p><p className="text-gris">Transmise au service devis le {enDate(demande.transmise_le)}</p></>
-        : <p className="mt-2 text-gris">Aucune demande sur ce dossier.</p>}
+        ? <><p className="mt-2 font-semibold">{demande.objet}</p><p className="note mt-1">Transmise au service devis le {enDate(demande.transmise_le)}</p></>
+        : <p className="note mt-2">Aucune demande sur ce dossier.</p>}
       <div aria-live="polite">
         {demande?.pris_par && (
-          <p className="mt-3 rounded-lg bg-relais-clair px-4 py-3 font-semibold text-relais">
+          <p className="mt-3 border-l-4 border-relais bg-relais-clair px-4 py-3 font-semibold text-relais">
             Pris par {demande.pris_par}{demande.pris_le && `, le ${enDate(demande.pris_le)}`}
           </p>
         )}
@@ -110,7 +110,7 @@ function SuiviClient({ id }: { id: string }) {
   return (
     <section className="feuille" aria-labelledby="suivi">
       <h2 id="suivi" className="titre-section">Suivi client</h2>
-      <p className="mt-2 text-gris">Une page sans montant, que le client ouvre sur son téléphone.</p>
+      <p className="note mt-2">Une page sans montant, que le client ouvre sur son téléphone.</p>
       {adresse
         ? <LienACopier nom="Adresse de suivi" adresse={window.location.origin + adresse} />
         : <button type="button" className="bouton-clair mt-4 w-full" disabled={enCours} onClick={() => envoyer(async () => setAdresse((await api.creerLienSuivi(id)).adresse))}>Lien de suivi pour le client</button>}
@@ -126,13 +126,13 @@ function Connu({ dossier: { machine, contrat }, dateExport }: { dossier: Dossier
       <h2 id="connu" className="titre-section">Machine et contrat</h2>
       <div className="mt-3 divide-y divide-filet">
         <div className="pb-4">
-          <h3 className="text-sm text-gris">Machine</h3>
+          <h3 className="note mb-1">Machine</h3>
           <p className="font-semibold">{[machine?.type, machine?.marque, machine?.modele].filter(Boolean).join(', ') || 'Non identifiée'}</p>
           {machine?.id && <p className="text-sm">{machine.id}</p>}
           {machine && <p className="mt-1 text-sm break-words text-gris">{provenance(machine.source)}</p>}
         </div>
         <div className="pt-4">
-          <h3 className="text-sm text-gris">Contrat</h3>
+          <h3 className="note mb-1">Contrat</h3>
           {contrat ? <ResumeContrat contrat={contrat} provenance={provenance(contrat.source)} /> : <p className="font-semibold">Aucun contrat à la date de l'intervention</p>}
         </div>
       </div>
@@ -163,13 +163,13 @@ function LigneDeTemps({ evenements }: { evenements: Evenement[] }) {
   const recentsDAbord = [...evenements].sort((a, b) => b.date.localeCompare(a.date))
   return (
     <section className="feuille" aria-labelledby="temps">
-      <h2 id="temps" className="titre-section">Ligne de temps</h2>
-      {evenements.length === 0 && <p className="mt-2 text-gris">Rien n'est encore arrivé sur ce dossier.</p>}
-      <ol className="mt-5">
+      <h2 id="temps" className="titre-section">Historique du dossier</h2>
+      {evenements.length === 0 && <p className="note mt-2">Rien n'est encore arrivé sur ce dossier.</p>}
+      <ol className="mt-4">
         {recentsDAbord.map((e) => (
-          <li key={e.date + e.type + e.texte} className="relative ml-1.5 border-l-2 border-filet pb-6 pl-6 last:border-transparent last:pb-0">
-            <span aria-hidden="true" className="absolute top-1.5 -left-[7px] size-3 rounded-full border-2 border-white bg-relais" />
-            <time className="text-sm tabular-nums text-gris" dateTime={e.date}>{enDate(e.date)}</time>
+          <li key={e.date + e.type + e.texte} className="relative ml-1 border-l border-filet pb-6 pl-4 last:border-transparent last:pb-0">
+            <span aria-hidden="true" className="absolute top-2 -left-[4.5px] size-2 bg-relais" />
+            <time className="note" dateTime={e.date}>{enDate(e.date)}</time>
             <div className="min-w-0">
               <p className="font-semibold">{[libelleEvenement(e.type), e.auteur].filter(Boolean).join(' · ')}</p>
               <p>{e.texte}</p>

@@ -43,16 +43,16 @@ export function PageAFacturer() {
   const [agence, setAgence] = useState('')
   return (
     <>
-      <Titre aide="Des bons terminés, sans facture rattachée, à vérifier. Passé six semaines, Brévane ne les facture plus (règle de clôture de la comptabilité).">
-        À facturer avant la limite
+      <Titre aide="Brévane fixe un délai de six semaines pour facturer. Pour chaque bon, vérifie d'abord si une facture existe déjà.">
+        Bons à vérifier avant la clôture
       </Titre>
-      <label className="flex items-center gap-3 font-semibold">
+      <label className="filtre">
         Agence
-        <select className="champ w-auto" value={agence} onChange={(e) => setAgence(e.target.value)}>
+        <select className="champ md:w-auto" value={agence} onChange={(e) => setAgence(e.target.value)}>
           {AGENCES.map((a) => <option key={a} value={a}>{a ? libelle(a) : 'Les deux agences'}</option>)}
         </select>
       </label>
-      <div key={agence} className="mt-6 space-y-12">
+      <div key={agence} className="mt-6 space-y-8 md:space-y-10">
         <SansFacture agence={agence} />
         <TropFactures agence={agence} />
       </div>
@@ -69,12 +69,12 @@ function SansFacture({ agence }: { agence: string }) {
   return (
     <>
       <div>
-        <dl className="grid gap-4 md:grid-cols-3">
+        <dl className="indicateurs">
           <Chiffre nom={`À ${file.urgence_jours} jours ou moins`} {...file.urgent}>à traiter d'abord</Chiffre>
-          <Chiffre nom="Encore dans le délai" {...file.total}>sans facture rattachée, à vérifier</Chiffre>
+          <Chiffre nom="Potentiel total, urgences comprises" {...file.total}>sans facture rattachée, à vérifier</Chiffre>
           <Chiffre nom="Dont à confirmer" {...file.a_confirmer}>un point reste à régler sur ces bons avant de facturer</Chiffre>
         </dl>
-        <p className="mt-3 text-sm text-gris">
+        <p className="note mt-3">
           Montants hors taxes, calculés par les règles. Délais comptés au {enJour(file.aujourdhui)}, date des données. Limite : {file.delai_jours} jours après l'intervention.
         </p>
       </div>
@@ -86,10 +86,10 @@ function SansFacture({ agence }: { agence: string }) {
 
 function Chiffre({ nom, nombre, montant, children }: Total & { nom: string; children: ReactNode }) {
   return (
-    <div className="feuille">
-      <dt className="font-semibold">{nom}</dt>
-      <dd className="mt-1 text-3xl font-bold tracking-tight tabular-nums">{enEuros(montant)}</dd>
-      <dd className="mt-2 text-gris">{enBons(nombre)}, {children}</dd>
+    <div className="indicateur">
+      <dt>{nom}</dt>
+      <dd>{enEuros(montant)}</dd>
+      <dd>{enBons(nombre)}, {children}</dd>
     </div>
   )
 }
@@ -118,9 +118,9 @@ function Liste({ lignes }: { lignes: ReactNode[] }) {
 function Ligne({ id, droite, children }: { id: string; droite: ReactNode; children: ReactNode }) {
   return (
     <li>
-      <Link to={'/d/' + encodeURIComponent(id)} className="grid gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-relais-clair sm:grid-cols-[1fr_auto]">
+      <Link to={'/d/' + encodeURIComponent(id)} className="ligne-dossier">
         <span className="min-w-0 break-words">{children}</span>
-        <span className="tabular-nums sm:text-right">{droite}</span>
+        <span className="flex flex-wrap items-baseline justify-between gap-x-4 md:block md:text-right">{droite}</span>
       </Link>
     </li>
   )
@@ -129,13 +129,13 @@ function Ligne({ id, droite, children }: { id: string; droite: ReactNode; childr
 function LigneBon({ bon, urgent }: { bon: Bon; urgent: boolean }) {
   return (
     <Ligne id={bon.id} droite={<>
-      <span className="block font-semibold">{enEuros(bon.montant)} HT</span>
-      <span className={'pastille mt-1 ' + (urgent ? 'bg-alerte-clair text-alerte' : 'bg-papier text-gris')}>{enDelai(bon.jours_restants)}</span>
+      <span className="block font-bold">{enEuros(bon.montant)} HT</span>
+      <span className={'pastille mt-1 font-bold ' + (urgent ? 'bg-relais-clair text-relais' : 'bg-papier text-gris')}>{enDelai(bon.jours_restants)}</span>
     </>}>
-      <span className="block font-semibold">{bon.client.nom}</span>
-      <span className="block text-sm text-gris">{[bon.id, libelle(bon.agence), libelle(bon.type)].join(' · ')}</span>
-      <span className="block text-sm text-gris">Passage du {enJour(bon.date)}, à facturer avant le {enJour(bon.echeance)} inclus. Responsable : {bon.responsable.nom}</span>
-      {bon.points.map((point) => <span key={point} className="mt-1 block text-sm text-alerte">À confirmer : {point}</span>)}
+      <span className="block font-bold">{bon.client.nom}</span>
+      <span className="note mt-1 block">{[bon.id, libelle(bon.agence), libelle(bon.type)].join(' · ')}</span>
+      <span className="note mt-1 block">Passage du {enJour(bon.date)}, à facturer avant le {enJour(bon.echeance)} inclus. Responsable : {bon.responsable.nom}</span>
+      {bon.points.map((point) => <span key={point} className="mt-2 block border-l-2 border-relais pl-2 text-note font-semibold text-alerte">À confirmer : {point}</span>)}
     </Ligne>
   )
 }
@@ -145,7 +145,7 @@ function TropFactures({ agence }: { agence: string }) {
   return (
     <section aria-label="À corriger avant de relancer">
       <h2 className="titre-section">À corriger avant de relancer</h2>
-      <p className="mt-1 mb-4 max-w-2xl text-gris">
+      <p className="mt-2 mb-4 max-w-prose text-gris">
         Factures non réglées, possiblement trop élevées : le client est sous contrat, le montant est celui d'un client sans contrat.
         {donnees && donnees.total.nombre > 0 && ` ${enNombre(donnees.total.nombre)} à vérifier, ${enEuros(donnees.total.montant)} HT en trop au calcul.`}
       </p>
@@ -160,11 +160,11 @@ function TropFactures({ agence }: { agence: string }) {
 function LigneTropFacture({ id, agence, client, facture, date_facture, montant_facture, montant_du, ecart }: TropFacture) {
   return (
     <Ligne id={id} droite={<>
-      <span className="block font-semibold">{enEuros(ecart)} HT en trop ?</span>
-      <span className="block text-sm text-gris">facturé {enEuros(montant_facture)}, calculé {enEuros(montant_du)}</span>
+      <span className="block font-bold">{enEuros(ecart)} HT en trop ?</span>
+      <span className="note mt-1 block">facturé {enEuros(montant_facture)}, calculé {enEuros(montant_du)}</span>
     </>}>
-      <span className="block font-semibold">{client}</span>
-      <span className="block text-sm text-gris">{[id, libelle(agence), `${facture} du ${enJour(date_facture)}`].join(' · ')}</span>
+      <span className="block font-bold">{client}</span>
+      <span className="note mt-1 block">{[id, libelle(agence), `${facture} du ${enJour(date_facture)}`].join(' · ')}</span>
     </Ligne>
   )
 }

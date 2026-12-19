@@ -40,8 +40,8 @@ function Boutons({ pieces, choisie, surChoix }: { pieces: PieceCatalogue[]; choi
     <ul className="space-y-2">
       {pieces.map((piece) => (
         <li key={piece.reference}>
-          <button type="button" aria-pressed={piece.reference === choisie} className="min-h-16 w-full rounded-lg border border-relais bg-white px-4 py-2 text-left active:bg-relais-clair aria-pressed:bg-relais-clair aria-pressed:outline-2 aria-pressed:outline-relais" onClick={() => surChoix(piece)}>
-            <span className="block text-lg font-semibold text-relais">{piece.libelle}</span>
+          <button type="button" aria-pressed={piece.reference === choisie} className="min-h-16 w-full rounded-lg border border-relais bg-feuille px-4 py-2 text-left hover:bg-relais-clair aria-pressed:border-2 aria-pressed:bg-relais-clair" onClick={() => surChoix(piece)}>
+            <span className="block font-semibold text-relais">{piece.libelle}</span>
             <span className="block text-sm text-gris">{piece.reference}</span>
           </button>
         </li>

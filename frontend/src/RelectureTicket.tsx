@@ -18,8 +18,8 @@ export function RelectureTicket({ ticket: recu, surReessai, surRetour, surConfir
   const manque = ceQuiManque(ticket, verifies)
 
   return (
-    <section className="space-y-6">
-      <h2 className="text-2xl font-bold">Ce que Relais a compris</h2>
+    <section className="space-y-4">
+      <h2 className="titre-section">Ce que Relais a compris</h2>
       <LectureSurlignee recu={recu} ticket={ticket} />
       {ticket.mode === 'secours' && <ModeSecours motif={ticket.motif_secours} />}
       {ticket.motif_secours === IA_INJOIGNABLE && <Reessai surReessai={surReessai} />}
@@ -31,9 +31,9 @@ export function RelectureTicket({ ticket: recu, surReessai, surRetour, surConfir
       {ticket.a_confirmer.length > 0 && <PointsAVerifier points={ticket.a_confirmer} verifies={verifies} changer={setVerifies} />}
       {erreur && <Alerte>{erreur}</Alerte>}
       <div className="space-y-2">
-        {manque && <p className="text-alerte">{manque}</p>}
+        {manque && <p className="font-semibold text-alerte">{manque}</p>}
         <button
-          type="button" className="bouton-plein min-h-14 w-full text-lg" disabled={enCours || manque !== null}
+          type="button" className="bouton-plein w-full" disabled={enCours || manque !== null}
           onClick={() => envoyer(() => surConfirmation(sansPointsVerifies(ticket, verifies)))}
         >
           {enCours ? 'Envoi…' : 'Confirmer'}
@@ -90,7 +90,7 @@ function Pieces({ titre, vide, liste, ticket, modifier }: PropsPieces) {
   return (
     <div>
       <h3 className="font-semibold">{titre}</h3>
-      {pieces.length === 0 && <p className="mt-1 text-gris">{vide}</p>}
+      {pieces.length === 0 && <p className="note mt-2 border-y border-filet py-4">{vide}</p>}
       <ul aria-label={titre} className="mt-2 space-y-3">
         {pieces.map((piece, i) => (
           <PieceRelue
@@ -113,23 +113,23 @@ type PropsPiece = { piece: Piece; deplacer: string; modifier: (c: Partial<Piece>
 
 function PieceRelue({ piece, deplacer, modifier, surDeplacement, surRetrait }: PropsPiece) {
   return (
-    <li className="feuille p-4">
+    <li className="feuille">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="font-semibold">{piece.libelle}</p>
           <p className="text-sm text-gris">{piece.reference ?? 'Référence à choisir'}{piece.reference && piece.extrait && ' · référence trouvée'}</p>
         </div>
-        <label className="shrink-0 text-sm text-gris">
+        <label className="note shrink-0 font-semibold">
           Quantité
           <input
-            type="number" inputMode="decimal" min={0} step="any" className="champ mt-1 block w-20 text-center text-lg"
+            type="number" inputMode="decimal" min={0} step="any" className="champ mt-1 block w-20 text-center font-bold"
             value={piece.quantite || ''} onChange={(e) => modifier({ quantite: Number(e.target.value) })}
           />
         </label>
       </div>
-      {piece.extrait && <blockquote className="mt-2 text-gris">« {piece.extrait} »</blockquote>}
+      {piece.extrait && <blockquote className="note mt-2">« {piece.extrait} »</blockquote>}
       {(piece.reference === null || piece.choix.length > 0) && <ChoixPiece candidats={piece.choix} choisie={piece.reference} surChoix={({ reference, libelle }) => modifier({ reference, libelle, confiance: 1 })} />}
-      <div className="mt-2 flex flex-wrap gap-x-6">
+      <div className="mt-3 flex flex-wrap gap-x-4 border-t border-filet text-note">
         {piece.reference !== null && piece.choix.length === 0 && <button type="button" className="lien min-h-11" onClick={() => modifier({ reference: null })}>Changer la référence</button>}
         <button type="button" className="lien min-h-11" onClick={surDeplacement}>{deplacer}</button>
         <button type="button" className="lien min-h-11" onClick={surRetrait}>Retirer</button>
@@ -143,7 +143,7 @@ function Duree({ heures, changer }: { heures: number | null; changer: (heures: n
     <label className="block font-semibold">
       Temps sur place, en heures
       <input
-        type="number" inputMode="decimal" min={0} max={24} step={0.25} className="champ mt-2 block max-w-40 text-lg font-normal"
+        type="number" inputMode="decimal" min={0} max={24} step={0.25} className="champ mt-2 block max-w-40 font-normal"
         value={heures ?? ''} onChange={(e) => changer(Number(e.target.value) || null)}
       />
     </label>
@@ -156,7 +156,7 @@ function Resolu({ resolu, changer }: { resolu: boolean | null; changer: (resolu:
       <legend className="font-semibold">La panne est résolue ?</legend>
       <div className="mt-2 flex gap-3">
         {[{ nom: 'Oui', valeur: true }, { nom: 'Non', valeur: false }].map(({ nom, valeur }) => (
-          <label key={nom} className="flex min-h-12 flex-1 items-center justify-center gap-3 rounded-lg border border-gris/60 bg-white text-lg has-checked:border-relais has-checked:bg-relais-clair">
+          <label key={nom} className="flex min-h-12 flex-1 items-center justify-center gap-3 rounded-lg border border-contour bg-feuille font-semibold has-checked:border-relais has-checked:bg-relais-clair">
             <input type="radio" name="resolu" className="size-5 accent-relais" checked={resolu === valeur} onChange={() => changer(valeur)} />
             {nom}
           </label>

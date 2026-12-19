@@ -12,16 +12,16 @@ export function Recherche({ lien }: { lien: (id: string) => string }) {
 
   return (
     <section aria-label="Recherche de dossier">
-      <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="flex flex-col gap-2 sm:flex-row sm:gap-4">
         <input
           type="search"
           aria-label="Chercher un dossier"
           placeholder="Client, numéro de bon ou machine"
-          className="champ min-h-14 flex-1 text-lg"
+          className="champ flex-1"
           value={texte}
           onChange={(e) => setTexte(e.target.value)}
         />
-        <select aria-label="Agence" className="champ min-h-14 sm:w-48" value={agence} onChange={(e) => setAgence(e.target.value)}>
+        <select aria-label="Agence" className="champ sm:w-52" value={agence} onChange={(e) => setAgence(e.target.value)}>
           <option value="">Toutes les agences</option>
           <option value="idf">Île-de-France</option>
           <option value="lyon">Lyon</option>
@@ -42,14 +42,14 @@ function Resultats({ dossiers, lien }: { dossiers: ResumeDossier[]; lien: (id: s
     <ul className="liste">
       {dossiers.map((d) => (
         <li key={d.id}>
-          <Link to={lien(d.id)} className="grid items-center gap-x-6 gap-y-2 px-5 py-4 transition-colors hover:bg-relais-clair sm:grid-cols-[1fr_auto]">
+          <Link to={lien(d.id)} className="ligne-dossier items-center">
             <span className="min-w-0">
-              <span className="block font-semibold">{d.client.nom}</span>
-              <span className="block text-sm text-gris">{[d.id, libelle(d.agence), d.machine?.type].filter(Boolean).join(' · ')}</span>
+              <span className="block font-bold">{d.client.nom}</span>
+              <span className="note mt-1 block">{[d.id, libelle(d.agence), d.machine?.type].filter(Boolean).join(' · ')}</span>
             </span>
-            <span className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm md:flex-col md:items-end">
               <Etat code={d.etat} />
-              <span className="tabular-nums text-gris">intervention du {enJour(d.date)}</span>
+              <span className="note">intervention du {enJour(d.date)}</span>
             </span>
           </Link>
         </li>

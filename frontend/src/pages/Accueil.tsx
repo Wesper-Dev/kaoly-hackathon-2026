@@ -15,16 +15,16 @@ const PERIODE_MS = 5000
 export function Accueil() {
   return (
     <>
-      <Titre aide="Relais nomme un responsable, prépare la facture et garde la trace de chaque décision.">
-        Chaque dossier a quelqu'un qui le tient.
+      <Titre aide="Relais signale les pièces qui semblent manquer sur la facture et les frais que le contrat couvre déjà.">
+        Un responsable par intervention, jusqu'à la facture validée.
       </Titre>
-      <section aria-labelledby="demo" className="mb-12">
+      <section aria-labelledby="demo" className="mb-8 md:mb-10">
         <h2 id="demo" className="titre-section">Voir la démonstration</h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="mt-4 grid gap-4 md:grid-cols-12 md:gap-6">
           <DepannageADicter />
-          <div className="feuille">
-            <Link to={'/d/' + CAS_REEL} className="lien text-lg">Voir un cas réel</Link>
-            <p className="mt-2 text-gris">Le bon {CAS_REEL}, à Lyon : son historique et la facture préparée, règle par règle, face à celle d'origine.</p>
+          <div className="feuille md:col-span-5">
+            <Link to={'/d/' + CAS_REEL} className="lien w-full justify-between gap-4 pr-1 text-xl font-bold decoration-relais/40 after:size-2.5 after:shrink-0 after:rotate-45 after:border-t-2 after:border-r-2">Voir un cas réel</Link>
+            <p className="mt-1 max-w-prose text-gris">À Lyon, le bon {CAS_REEL} mentionne un compresseur remplacé. La facture en tient-elle compte ?</p>
           </div>
         </div>
       </section>
@@ -58,16 +58,16 @@ function DepannageADicter() {
   }
 
   return (
-    <div className="feuille">
-      <Link to={propose ? '/t?dossier=' + encodeURIComponent(propose.id) : '/t'} className="lien text-lg">Dicter un compte rendu</Link>
-      <p className="mt-2 text-gris">Parler ou taper, relire, confirmer. La facture se prépare seule.</p>
+    <div className="feuille border-t-relais pb-2 md:col-span-7 md:pb-3">
+      <Link to={propose ? '/t?dossier=' + encodeURIComponent(propose.id) : '/t'} className="lien w-full justify-between gap-4 pr-1 text-xl font-bold decoration-relais/40 after:size-2.5 after:shrink-0 after:rotate-45 after:border-t-2 after:border-r-2">Dicter un compte rendu</Link>
+      <p className="mt-1 max-w-prose text-gris">Dicte ou tape ton compte rendu, puis confirme-le. La comptabilité valide la facture.</p>
       {propose && (
         <>
-          <p className="mt-2">{[propose.client.nom, propose.machine?.type].filter(Boolean).join(' · ')} · <span className="whitespace-nowrap">{propose.id}</span></p>
-          {libres!.length > 1 && <button type="button" className="lien min-h-11" onClick={proposerUnAutre}>Un autre dépannage</button>}
+          <p className="mt-4 border-t border-filet pt-3 text-note font-semibold">{[propose.client.nom, propose.machine?.type].filter(Boolean).join(' · ')} · <span className="whitespace-nowrap text-gris">{propose.id}</span></p>
+          {libres!.length > 1 && <button type="button" className="lien min-h-cible text-note" onClick={proposerUnAutre}>Un autre dépannage</button>}
         </>
       )}
-      {libres?.length === 0 && <p className="mt-2">Aucun dépannage n'attend de compte rendu : choisis un dossier dans la liste.</p>}
+      {libres?.length === 0 && <p className="mt-4 border-t border-filet pt-3 text-note font-semibold">Aucun dépannage n'attend de compte rendu : choisis un dossier dans la liste.</p>}
       {!libres && !erreur && <Chargement quoi="des dépannages" />}
       {erreur && <div className="mt-3"><Alerte>{erreur.message}</Alerte></div>}
     </div>
@@ -77,7 +77,7 @@ function DepannageADicter() {
 function DevisSansPreneur() {
   const { donnees: demandes, erreur } = useLecture<DevisEnAttente[]>('/devis/en-attente', PERIODE_MS)
   return (
-    <section aria-labelledby="devis" className="mb-12">
+    <section aria-labelledby="devis" className="mb-8 md:mb-10">
       <h2 id="devis" className="titre-section">Devis sans preneur</h2>
       <p className="mt-1 text-gris">La plus ancienne demande d'abord.</p>
       <div className="mt-4">
@@ -97,12 +97,12 @@ function DevisSansPreneur() {
 function Demande({ dossier, agence, client, objet, transmise_le }: DevisEnAttente) {
   return (
     <li>
-      <Link to={'/d/' + encodeURIComponent(dossier)} className="grid gap-x-6 gap-y-1 px-5 py-4 transition-colors hover:bg-relais-clair sm:grid-cols-[1fr_auto]">
+      <Link to={'/d/' + encodeURIComponent(dossier)} className="ligne-dossier items-center">
         <span className="min-w-0">
-          <span className="block font-semibold break-words">{objet}</span>
-          <span className="block text-sm text-gris">{[client.nom, dossier, libelle(agence)].join(' · ')}</span>
+          <span className="block font-bold">{objet}</span>
+          <span className="note mt-1 block">{[client.nom, dossier, libelle(agence)].join(' · ')}</span>
         </span>
-        <span className="text-sm text-gris">depuis le {enDate(transmise_le)}</span>
+        <span className="note">depuis le {enDate(transmise_le)}</span>
       </Link>
     </li>
   )

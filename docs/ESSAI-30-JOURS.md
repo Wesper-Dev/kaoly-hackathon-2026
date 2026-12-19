@@ -120,7 +120,8 @@ Vous gardez vos outils, la sortie est mensuelle, et le projet de contrat prévoi
 suppression de nos copies sous 30 jours. Avant de payer, exigez que nous vous montrions comment relire vos dossiers sans nous.
 
 **« Mes données partent chez qui ? »**
-Avec l'IA, le fournisseur reçoit notamment le texte brut, le nom et la ville du client et les informations sur la machine. Tant que
+Avec l'IA, le fournisseur reçoit notamment le texte brut, le nom et la ville du client et les informations sur la machine. Une photo de bon papier lui est
+transmise entière, avec tout ce qui y est écrit. Tant que
 son identité, son pays et ses conditions ne sont pas dans l'annexe, restons sur du texte fictif, en mode sans IA.
 
 **« On a déjà l'application terrain, Sage et EBP. »**

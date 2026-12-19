@@ -68,12 +68,16 @@ A dashboard would show the loss a month later. Relais acts when the technician c
    reused on the next jobs; a corrected quantity stays in its own job.
 5. **A quote request in the dictation is recorded on the job at once**, ready for the quotes desk to take. The home page
    lists requests nobody has taken, oldest first. Nobody is notified yet.
-
 6. **Manufacturer warranties, in the Premium plan.** The `/garanties` page lists parts fitted on machines still under warranty, with no claim filed. It
    sorts them by deadline and prepares the claim text. A person checks it and sends it. On the data of 1 December 2026, 18 parts can still be
    claimed, for a **potential** €4,722.50 excl. VAT. Over twelve months, 98 of 138 eligible parts had no claim, a potential €22,538.54, but
    the 60-day deadline has passed for most of them. These are not sums owed. Of the past claims that manufacturers decided, 37 of 51 were
    accepted. That leaves out 11 refused for being late and 22 still waiting.
+7. **What to invoice first.** The `/a-facturer` page lists completed jobs with no invoice found, closest deadline first. The deadline is six weeks
+   after the visit. On 1 December 2026: 317 jobs, €71,509.20 to check, 10 of them due within seven days. It also lists 36 unpaid invoices,
+   €4,922.13 in total, that seem to charge contract customers for work their contract covers.
+8. **A photo of a paper work order becomes text.** The technician reviews that text before going on. It needs the AI: without it, they type or dictate.
+   Our tests use simulated AI answers, not a measured set of real handwritten slips.
 
 **The AI understands and writes. It never computes an amount.** Amounts come from Python rules. Nothing goes to a customer
 without a human approving it.
@@ -136,6 +140,8 @@ alerts, on the 146 disagreements and on absent customers come from `uv run --pro
 | If two people click « Je prends » together, only one gets the quote request | `backend/relais/memoire.py` | `test_api.py` | `POST /api/dossiers/{id}/devis/prendre` |
 | Paris and Lyon feed one model through two connectors | `backend/relais/connecteurs/` | `test_modele.py` | `make db` |
 | The whole journey works in a browser, with a second window on the same job | `frontend/src/pages/` | `frontend/e2e/parcours.spec.ts` | Steps above |
+| Completed jobs with no invoice found are listed by deadline | `backend/relais/a_facturer.py` | `test_a_facturer.py` | `GET /api/a-facturer` |
+| A photo of a work order becomes text to review, and is not stored | `backend/relais/photo.py` | `test_photo.py` | `POST /api/photo` |
 | Parts under manufacturer warranty with no claim filed are listed by deadline | `backend/relais/garanties.py` | `test_garanties.py` | `GET /api/garanties` |
 | A customer can follow their job on a signed public page, with no amount on it | `backend/relais/suivi.py` | `test_suivi.py` | `POST /api/dossiers/{id}/suivi/lien`, then `GET /api/suivi/{token}` |
 | An approved invoice exports as structured XML with the same totals | `backend/relais/facture_electronique.py` | `test_facture_electronique.py` | `GET /api/dossiers/{id}/facture/export.xml` |
@@ -336,7 +342,7 @@ Hosting steps, in French: [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 - **Quantities are often missing from Lyon work orders.** Relais then counts one part and flags it for review.
 - **The live demo starts from scratch every time the service restarts.** Tickets, approvals, corrections and payments entered
   in it are lost. Outside demo mode they are kept, but there is no database migration yet: a copy kept from
-  an older version lacks the warranty tables, and `/garanties` fails on it.
+  an older version lacks the new tables, and the owner, invoicing queue and warranty pages fail on it.
 - **The live demo has no accounts, on purpose.** The event rules forbid any login wall, so anyone can write. Entries are
   signed with a role picked on screen, not a verified identity. The server refuses an approval or a correction from anyone
   outside accounting, but it trusts the name it is given. Writes are capped at 60 a minute per address.
@@ -345,7 +351,8 @@ Hosting steps, in French: [`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
   customer, the type, brand and model of the machine, the list of part families, and up to 40 part names and references from
   the catalogue. If the machine's brand is unknown, the list of brands in the catalogue goes too. Relais adds no staff or
   contact name, no other customer and no amount. The dictated text itself is not filtered: whatever the technician says is sent.
-- **Not built:** reminders, projects and deposits, leak inspections, photos of paper work orders.
+  **A photo of a work order is sent whole**, with everything written on it: names, phone numbers, signature. Relais keeps no copy of the photo.
+- **Not built:** reminders, projects and deposits, leak inspections.
 
 Where we departed from our own specification: [`ECARTS.md`](ECARTS.md).
 

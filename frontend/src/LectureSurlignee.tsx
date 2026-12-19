@@ -15,17 +15,20 @@ api.comprendre = async (texte, id) => {
   return ticket
 }
 
-const COULEURS: Record<EtatPiece, string> = { posee: 'bg-teal-200', 'a-commander': 'bg-amber-200' }
+const COULEURS: Record<EtatPiece, string> = {
+  posee: 'bg-posee border-b-2 border-relais',
+  'a-commander': 'bg-commande border-b-2 border-dotted border-encre',
+}
 
 /** `recu` : le ticket tel que lu. `ticket` : sa version relue, dont les couleurs suivent les corrections. */
 export function LectureSurlignee({ recu, ticket }: { recu: Ticket; ticket: Ticket }) {
   const lecture = lectures.get(recu)
   if (!lecture) return null
   return (
-    <section aria-labelledby="texte-lu" className="feuille space-y-3">
+    <section aria-labelledby="texte-lu" className="feuille space-y-3 border-t-relais">
       <h3 id="texte-lu" className="font-semibold">{recu.mode === 'ia' ? "Ce que l'IA a lu" : 'Ce que Relais a lu'}</h3>
-      <p className="whitespace-pre-wrap break-words text-lg">{surligner(lecture.texte, reperer(lecture.texte, ticket))}</p>
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gris">
+      <p className="text-lg leading-relaxed whitespace-pre-wrap">{surligner(lecture.texte, reperer(lecture.texte, ticket))}</p>
+      <p className="note flex flex-wrap gap-x-4 gap-y-1 border-t border-filet pt-3">
         <span><span aria-hidden="true" className={'mr-1.5 inline-block size-3 rounded-sm ' + COULEURS.posee} />Pièce posée</span>
         <span><span aria-hidden="true" className={'mr-1.5 inline-block size-3 rounded-sm ' + COULEURS['a-commander']} />À commander</span>
         <span>{recu.mode === 'ia' ? "Lu par l'IA" : 'Lu en mode secours, sans IA,'} en {enSecondes(lecture.secondes)}</span>
