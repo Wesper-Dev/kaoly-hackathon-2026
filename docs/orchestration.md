@@ -7,8 +7,7 @@ flowchart LR
     C --> D["<b>4. Four lots</b><br/>Claude Opus<br/>in parallel:<br/>rules, AI + API,<br/>screens, delivery"]
     D --> E["<b>5. GPT reviews</b><br/>code review,<br/>architecture,<br/>two jurors<br/>then fixes"]
     E --> F["<b>6. Docker</b><br/>one image,<br/>tested locally"]
-    F --> G["<b>7. Public URL</b><br/>TO BE VERIFIED"]
-    style G stroke-dasharray: 5 5
+    F --> G["<b>7. Public URL</b><br/>on Boat,<br/>verified"]
 ```
 
 The same diagram as an image: [`orchestration.png`](orchestration.png).
@@ -37,7 +36,7 @@ Each agent runs in its own terminal session in Herdr, a terminal manager. Agent 
 | 4. Build | 4 Claude Opus agents, one lot each | Data and rules, AI and API, screens, delivery | Separate folders, so they can work in parallel |
 | 5. Reviews | GPT agents, which wrote none of the code | Code review ([findings](REVUE.md)), architecture audit ([summary](PASSAGE-A-L-ECHELLE.md)), two jurors, one for business and one for engineering | A different model family does not share the same blind spots |
 | 6. Image | Delivery lot | One Docker image, tested by `docker/test_image.sh` | What we test is what we ship |
-| 7. Public URL | Human team | **To be verified** | Nothing here has been tested online yet |
+| 7. Public URL | Claude pilot session | [Live on Boat](https://box-node-32ded083df3fbd11-8765.on.boat.dev) | Health check, organisers' check, and the 8 browser tests that write nothing pass online. The other 15 ran against the Docker image only |
 
 ## What kept it honest
 

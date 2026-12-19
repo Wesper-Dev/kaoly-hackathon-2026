@@ -73,7 +73,7 @@ the table says otherwise.
 | Orchestration diagram too dense to read | Seven steps in one line, also as an image | **Fixed** |
 | Tests on the 50 real work orders are lenient: their catalogue comes from the expected answers, and no duration is expected | Not changed | **Open** |
 | What the AI adds over the rule-based fallback is not measured on real dictations | Not measured | **Open** |
-| No public URL, no demo link, CI not active | Not changed | **Open** |
+| No public URL, no demo link, CI not active | The app is now online, see the README | **Partly fixed**: no demo link yet, and CI is not active |
 
 # 3. Business juror
 

@@ -7,8 +7,8 @@ un dossier **vierge** montre que rien n'est figé. Voix en français ; sous-titr
 
 - Application en ligne, dans Chrome, en navigation privée. Deux fenêtres : **téléphone** (390 px de large) et **bureau**.
 - Avant chaque prise, remettre la démo à zéro :
-  `curl -X POST -H "X-Relais-Reset: $RELAIS_RESET_JETON" https://ADRESSE/api/demo/reset`. Le jeton se lit dans Render, onglet
-  Environment ; ne pas le montrer à l'écran. **Pas pendant le passage du
+  `curl -X POST -H "X-Relais-Reset: $RELAIS_RESET_JETON" https://ADRESSE/api/demo/reset`. Le jeton se lit dans
+  `~/relais.env`, sur la machine Boat ; ne pas le montrer à l'écran. **Pas pendant le passage du
   public** : cela efface ses saisies. Si `PLAN-2026-0182` est déjà pris, cliquer « Un autre dépannage » à l'accueil ; les montants
   ci-dessous ne valent alors plus.
 - Vérifier que l'IA répond. Si « Mode secours, sans IA » s'affiche, le dire au lieu de parler d'IA.

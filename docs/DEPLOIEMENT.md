@@ -15,7 +15,47 @@ L'application travaille sur une copie de la base de départ, dans `/travail`. Ce
 2. `db/relais.sqlite` est dans le commit : Render construit à partir de GitHub, pas de votre disque.
 3. Le tout est poussé sur la branche à déployer.
 
-## Render, clic par clic
+## Boat : la version en ligne
+
+Adresse actuelle : <https://box-node-32ded083df3fbd11-8765.on.boat.dev>, sur une machine virtuelle Boat.
+
+**La machine s'arrête 12 heures après sa création, soit le 20 décembre 2026 vers 02 h 56 (heure de Paris).** L'adresse ne répond
+plus ensuite. Pour repousser l'arrêt, avant cette heure : `boat extend ID --hours 12`. Commande non essayée ici ; le temps de
+machine peut être facturé.
+
+1. Sur votre ordinateur, créer la machine sans aucun secret du compte, puis y ouvrir un terminal :
+   ```sh
+   boat new --no-env --name relais      # affiche l'identifiant, noté ID ci-dessous
+   boat ssh ID
+   ```
+2. Sur la machine, construire l'image à partir du dépôt public :
+   ```sh
+   git clone https://github.com/Wesper-Dev/kaoly-hackathon-2026.git && cd kaoly-hackathon-2026
+   docker build -t relais .
+   ```
+3. Sur la machine, créer le fichier de réglages, lisible par vous seul et hors du dépôt, puis lancer :
+   ```sh
+   ( umask 077
+     printf 'PORT=8765\nRELAIS_DEMO=1\nRELAIS_SECRET=%s\nRELAIS_RESET_JETON=%s\n' \
+       "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > ~/relais.env )
+   docker run -d --name relais --restart unless-stopped -p 8765:8765 --env-file ~/relais.env relais
+   ```
+   Pour activer l'IA, ajouter `LLM_PROVIDER`, `LLM_MODEL` et `LLM_API_KEY` dans `~/relais.env`. Le conteneur ne relit ce fichier
+   qu'à sa création : `docker rm -f relais`, puis la même commande `docker run`. **Cela efface les saisies de la démo.**
+4. Sur votre ordinateur, publier le port, puis contrôler :
+   ```sh
+   boat host ID 8765 --public           # affiche l'adresse HTTPS
+   curl -s https://ADRESSE/api/sante
+   python3 scripts/check_submission.py --url https://ADRESSE
+   ```
+
+Un `git push` ne met pas cette version à jour : refaire `git pull`, `docker build`, `docker rm -f relais` et `docker run` sur
+la machine. Le jeton de remise à zéro se lit dans `~/relais.env`, sur la machine.
+
+## Solution de repli : Render, clic par clic
+
+Procédure écrite mais jamais exécutée.
+
 
 1. Ouvrir <https://dashboard.render.com> et se connecter avec GitHub.
 2. En haut à droite : **New**, puis **Blueprint**.

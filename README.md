@@ -7,7 +7,7 @@
 |---|---|
 | **Team** | TODO: team name |
 | **Builders** | TODO: teammate 1 · TODO: teammate 2 |
-| **Live app** | TODO: hosted URL |
+| **Live app** | <https://box-node-32ded083df3fbd11-8765.on.boat.dev> |
 | **Demo** | TODO: demo link |
 | **Access** | No login, no account. The interface is in French, because its users are |
 | **AI orchestration chart** | [Below](#how-we-worked-with-ai-agents), details in [`docs/orchestration.md`](docs/orchestration.md) |
@@ -23,8 +23,7 @@ flowchart LR
     C --> D["<b>4. Four lots</b><br/>Claude Opus<br/>in parallel:<br/>rules, AI + API,<br/>screens, delivery"]
     D --> E["<b>5. GPT reviews</b><br/>code review,<br/>architecture,<br/>two jurors<br/>then fixes"]
     E --> F["<b>6. Docker</b><br/>one image,<br/>tested locally"]
-    F --> G["<b>7. Public URL</b><br/>TO BE VERIFIED"]
-    style G stroke-dasharray: 5 5
+    F --> G["<b>7. Public URL</b><br/>on Boat,<br/>verified"]
 ```
 
 - **Tooling.** Each agent runs in its own terminal session in Herdr, a terminal manager. The pilot session splits the work, passes
@@ -71,7 +70,7 @@ without a human approving it.
 
 ## Try it
 
-1. Open the live app (TODO: URL) and search for `LY25-0646`. Relais proposes €1,244.52, with the rule behind each line, and asks
+1. Open the [live app](https://box-node-32ded083df3fbd11-8765.on.boat.dev) and search for `LY25-0646`. Relais proposes €1,244.52, with the rule behind each line, and asks
    you to check the quantity. Reveal the original invoice: €86. It was paid long ago, so this only shows the gap.
 2. Now a job with no invoice yet: `PLAN-2026-0182`, a dishwasher under contract. On the technician screen, type or dictate a
    made-up visit: *« Une pompe de vidange Vulcane 107 à commander. Une heure sur place. Panne non résolue. Le client veut un devis
@@ -299,7 +298,7 @@ Where we departed from our own specification: [`ECARTS.md`](ECARTS.md).
 
 ## Credits
 
-- **Hosting:** Render (Docker). TODO: confirm once deployed.
+- **Hosting:** Boat, a virtual machine running our Docker image. `render.yaml` is a documented fallback, not deployed.
 - **AI at run time:** Claude Sonnet 5.5 through the Anthropic API (`LLM_PROVIDER=anthropic`, `LLM_MODEL=claude-sonnet-5-5`).
   TODO: confirm once the key is set on the live app. OpenRouter is supported too, tested with simulated answers only.
 - **Open source:** FastAPI, Uvicorn, Pydantic, HTTPX, React, React Router, Vite, Tailwind CSS, Playwright, pytest, Ruff, uv.
